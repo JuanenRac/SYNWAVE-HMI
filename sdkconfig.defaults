@@ -1,0 +1,2 @@
+# SYNWAVE-HMI - ESP32-P4. GPL-3.0-or-later.
+CONFIG_IDF_TARGET="esp32p4"
