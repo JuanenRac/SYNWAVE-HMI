@@ -8,6 +8,6 @@ Flow: Touch display (ESP32-P4) -> SYNWAVE-HMI (host-tested core) -> Compute modu
 
 ## Today
 
-A host-tested C++ core with the freshness rule, and a minimal ESP-IDF application that only starts and logs. No screen driver yet.
+A host-tested C++ core with the freshness rule and the front-panel LED control (state to colour and pattern, brightness and current limits read from the configuration file, an abstract strip driver with a simulator), and a minimal ESP-IDF application that only starts and logs. Only the simulator has run: no screen driver and no LED driver for the real strips yet.
 
 ![Architecture](../images/architecture.svg)

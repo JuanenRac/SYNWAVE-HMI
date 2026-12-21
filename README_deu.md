@@ -62,14 +62,14 @@ Es erreicht das Rechenmodul über eine eigene USB-Verbindung ohne Netzwerkadress
 
 ## 🔧 Was heute vorhanden ist
 
-Ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel und eine minimale ESP-IDF-Anwendung, die nur startet und protokolliert. Noch kein Displaytreiber.
+Ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel und der LED-Steuerung der Frontplatte (Zustand zu Farbe und Muster, Helligkeits- und Stromgrenzen aus der Konfigurationsdatei, ein abstrakter Streifentreiber mit Simulator) und eine minimale ESP-IDF-Anwendung, die nur startet und protokolliert. Nur der Simulator wurde ausgeführt: noch kein Displaytreiber und kein Treiber für die echten Streifen.
 
 ## 📊 Projektstatus
 
 | Punkt | Stand |
 |---|---|
 | Grundgerüst, Tests und CI | 🟡 |
-| Funktionen | 💡 |
+| Funktionen | 🟡 |
 | Prüfung auf echter Hardware | 🔴 |
 
 🟡 begonnen, 💡 geplant, 🔴 nicht erfolgt.

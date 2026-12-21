@@ -18,3 +18,7 @@ enable_testing()
 add_executable(test_freshness test_freshness.cpp)
 target_include_directories(test_freshness PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_freshness COMMAND test_freshness)
+
+add_executable(test_led test_led.cpp)
+target_include_directories(test_led PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_led COMMAND test_led)

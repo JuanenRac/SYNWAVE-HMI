@@ -62,14 +62,14 @@ Chega ao módulo de computação por uma ligação USB dedicada, sem endereço d
 
 ## 🔧 O que existe hoje
 
-Um núcleo C++ testado no computador com a regra de validade dos dados e uma aplicação ESP-IDF mínima que apenas arranca e regista. Ainda sem controlador de ecrã.
+Um núcleo C++ testado no computador com a regra de validade dos dados e o controlo dos LED da frente (estado para cor e padrão, limites de brilho e de corrente lidos do ficheiro de configuração, um controlador abstrato de fita com simulador) e uma aplicação ESP-IDF mínima que apenas arranca e regista. Só o simulador foi executado: ainda sem controlador de ecrã nem das fitas reais.
 
 ## 📊 Estado do projeto
 
 | Item | Estado |
 |---|---|
 | Esqueleto, testes e CI | 🟡 |
-| Funcionalidades | 💡 |
+| Funcionalidades | 🟡 |
 | Validação em hardware real | 🔴 |
 
 🟡 iniciado, 💡 previsto, 🔴 por fazer.
