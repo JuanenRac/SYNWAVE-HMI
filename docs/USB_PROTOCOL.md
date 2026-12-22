@@ -4,7 +4,7 @@
 
 One USB cable, the native port of the ESP32-P4. The display shows and asks; the compute module decides.
 
-Code: `core/protocol.hpp`, `core/panel_link.hpp` and `core/state_report.hpp` for the display; `core/link/` for the service, its sample configuration and its `udev` rule.
+Code: `core/protocol.hpp`, `core/panel_link.hpp`, `core/panel_app.hpp`, `core/state_report.hpp` and `main/app_main.cpp` for the display; `core/link/` for the service, its sample configuration and its `udev` rule.
 
 ## Frame
 
@@ -36,8 +36,13 @@ Other messages (measures, alarm detail, spectrum, login, firmware update, logs) 
 
 * 3 s without a frame: the link is lost. The display forgets the state, offers no orders and the service opens the port again, waiting 1 to 30 s.
 * A mute is one order with a new identifier. A repeated identifier in the same session gets the same result and does nothing more. Without an answer it stays unconfirmed; it is never sent again after a reconnection.
-* The mute goes from the service to the supervisor, not through the server. There is no supervisor interface yet, so `synwave-hmi-link` answers `failed`: use the physical button.
+* The mute goes from the service to the supervisor, not through the server ([proposed interface](SUPERVISOR_INTERFACE.md)). No supervisor serves it yet, so without `supervisor.socket` `synwave-hmi-link` answers `failed`: use the physical button.
+* The display never waits to write: without a reader the bytes are dropped. Bytes already in the USB driver when the cable is lost may still be delivered when the port is opened again; the only order there can be among them is a mute.
 * With another protocol version only the greeting, the state and the mute work.
+
+## The firmware
+
+It opens the native USB port (USB Serial/JTAG), greets, answers the heartbeat and follows the received state. There is no screen or LED strip driver and no mute button yet: each change of link, state or order result is written to the console on UART0. Compiled in CI only.
 
 ## What the LEDs show
 

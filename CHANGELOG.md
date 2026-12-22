@@ -6,9 +6,10 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Draft of the USB link between the display and the compute module (`docs/USB_PROTOCOL.md`): framed messages with CRC-32C and COBS, the display end (`core/panel_link.hpp`) and the service `synwave-hmi-link` (`core/link/`), which takes the state from the server of the same computer and answers a mute. Tested on a PC with a simulated port only; nothing has run on real hardware.
+- The firmware opens the native USB port, keeps the link with the compute module and follows the received state (`core/panel_app.hpp`, `main/app_main.cpp`); there is no screen or LED strip driver yet, so changes are written to the console on UART0. It never waits to write. The loop is tested on a PC; the firmware is compiled in CI only.
+- Proposed interface between `synwave-hmi-link` and the supervisor (`docs/SUPERVISOR_INTERFACE.md`): one mute order over a local socket (`supervisor.socket`, `supervisor.timeout_ms`), with a simulated supervisor for the tests. An order without an answer stays unconfirmed. No supervisor serves it yet, and without the socket a mute is answered as failed.
 - The front-panel LEDs follow the received state, and no healthy state is shown without a link, with data older than 3 s or with an RF reading that is missing or contradicts the state.
-- Draft of the USB link between the display and the compute module (`docs/USB_PROTOCOL.md`): framed messages with CRC-32C and COBS, the display end (`core/panel_link.hpp`) and the service `synwave-hmi-link` (`core/link/`), which takes the state from the server of the same computer and answers a mute. Tested on a PC with a simulated port only; nothing has run on real hardware, the firmware does not open the port yet and there is no supervisor interface, so a mute is answered as failed.
-
 
 ## [0.0.2] - First release
 

@@ -8,9 +8,13 @@
 #include "led_driver.hpp"
 #include "link_config.hpp"
 #include "link_service.hpp"
+#include "panel_app.hpp"
 #include "panel_link.hpp"
 #include "server_state.hpp"
+#include "supervisor_link.hpp"
+#include "supervisor_sim.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -320,12 +324,144 @@ int state_from_the_server() {
     return 0;
 }
 
+// The display loop over a port whose other end is the service; `open` false loses the cable.
+struct LoopPort final : SerialPort {
+    LinkService& service;
+    std::uint64_t& now;
+    std::string waiting;
+    bool open = true;
+    bool full = false;
+    LoopPort(LinkService& s, std::uint64_t& clock) : service(s), now(clock) {}
+    std::size_t read(char* data, std::size_t size, std::uint32_t wait_ms) override {
+        if (wait_ms > 0) {
+            now += wait_ms;
+            const std::string down = service.tick(now);
+            waiting += open ? down : std::string();
+        }
+        const std::size_t n = std::min(size, waiting.size());
+        waiting.copy(data, n);
+        waiting.erase(0, n);
+        return n;
+    }
+    bool write(std::string_view data) override {
+        if (full) {
+            return false;
+        }
+        if (open) {
+            waiting += service.receive(data, now);
+        }
+        return true;
+    }
+};
+
+int firmware_loop_follows_the_server() {
+    std::uint64_t now = 0;
+    const auto clock = [&now] { return now; };
+    CachedSource cache;
+    struct Cached final : StateSource {
+        CachedSource& cache;
+        explicit Cached(CachedSource& c) : cache(c) {}
+        StateReport latest(std::uint64_t at) override { return cache.get(at); }
+    } source(cache);
+    SimulatedSupervisor sim;
+    ChannelSupervisor supervisor(sim);
+    LinkService service(source, supervisor);
+    LoopPort port(service, now);
+    PanelApp app(port);
+    PanelView view;
+    // Each second the server is read again, as the service does.
+    const auto run_for = [&](std::uint64_t ms, const char* state, const char* rf) {
+        for (const std::uint64_t end = now + ms; now < end;) {
+            if (state != nullptr && now % 1000 < 20) {
+                cache.set(report(state, rf), now);
+            }
+            view = app.step(clock, 20);
+        }
+    };
+    CHECK(app.step(clock, 20).state == EquipmentState::Unknown);
+    run_for(2000, "TX_ACTIVE", "ACTIVE");
+    CHECK(view.linked && view.state == EquipmentState::Transmitting);
+    run_for(2000, "DISARMED_READY", "MUTED");
+    CHECK(view.state == EquipmentState::Standby);
+    run_for(2000, "TX_ACTIVE", "ACTIVE");
+    CHECK(app.link().mute(now));
+    run_for(500, "TX_ACTIVE", "ACTIVE");
+    CHECK(sim.muted && view.mute == MuteStatus::Completed && view.state == EquipmentState::RfMuted);
+    // The server stops answering: the link stays, the state does not.
+    run_for(4000, nullptr, nullptr);
+    CHECK(view.linked && view.state == EquipmentState::Unknown);
+    run_for(2000, "TX_ACTIVE", "ACTIVE");
+    CHECK(view.state != EquipmentState::Unknown);
+    port.open = false;
+    run_for(3100, "TX_ACTIVE", "ACTIVE");
+    CHECK(!view.linked && view.state == EquipmentState::Unknown);
+    port.open = true;
+    run_for(2000, "DISARMED_READY", "MUTED");
+    CHECK(view.linked && view.state == EquipmentState::Standby);
+    // Nobody reads the port: the bytes are dropped and the loop goes on.
+    port.full = true;
+    run_for(1500, "DISARMED_READY", "MUTED");
+    CHECK(app.dropped_writes() > 0);
+    CHECK(std::string(name_of(view.state)) == "standby" && std::string(name_of(view.mute)) == "completed");
+    return 0;
+}
+
+int supervisor_interface() {
+    CHECK(parse_supervisor_reply("{\"v\":1,\"status\":\"accepted\"}")->status == "accepted");
+    CHECK(parse_supervisor_reply("{\"v\":1,\"status\":\"failed\",\"reason\":\"" + std::string(300, 'a') + "\"}")->reason.size() ==
+          kSupervisorReasonMax);
+    for (const char* bad : {"", "{}", "{\"status\":\"completed\"}", "{\"v\":2,\"status\":\"completed\"}", "{\"v\":1,\"status\":\"done\"}"}) {
+        CHECK(!parse_supervisor_reply(bad));
+    }
+    CHECK(!parse_supervisor_reply(std::string(kSupervisorLineMax + 1, ' ')));
+
+    FakeSource source;
+    source.report = report("TX_ACTIVE", "ACTIVE");
+    SimulatedSupervisor sim;
+    ChannelSupervisor supervisor(sim);
+    LinkService service(source, supervisor);
+    const auto ask = [&](std::uint32_t id) {
+        const std::vector<Frame> got = read(service.receive(frame_bytes(MessageType::Command, id, "{\"action\":\"mute\"}"), 10));
+        return got.empty() ? std::string() : got[0].payload;
+    };
+    CHECK(ask(1).find("\"completed\"") != std::string::npos && sim.muted && sim.requests == 1);
+    sim.mode = SimulatedSupervisor::Mode::Refuses;
+    CHECK(ask(2).find("\"failed\"") != std::string::npos);
+    sim.mode = SimulatedSupervisor::Mode::Unreachable;
+    CHECK(ask(3).find("not reachable") != std::string::npos);
+    // Asked and not answered: nothing is claimed, and a repeat of the order does not ask again.
+    sim.mode = SimulatedSupervisor::Mode::Silent;
+    const int before = sim.requests;
+    CHECK(ask(4).empty() && ask(4).empty() && sim.requests == before + 1);
+    sim.mode = SimulatedSupervisor::Mode::Garbage;
+    CHECK(ask(5).empty());
+    CHECK(sim.handle("{\"v\":1,\"action\":\"arm\"}") == "not an answer\n");
+    sim.mode = SimulatedSupervisor::Mode::Normal;
+    CHECK(sim.handle("{\"v\":1,\"action\":\"arm\"}").find("\"rejected\"") != std::string::npos);
+
+    // On the display an unanswered order ends as unconfirmed.
+    PanelLink panel;
+    std::uint64_t now = 0;
+    run(panel, service, now, 2000);
+    sim.mode = SimulatedSupervisor::Mode::Silent;
+    CHECK(panel.mute(now));
+    run(panel, service, now, 4000);
+    CHECK(panel.linked(now) && panel.mute_status() == MuteStatus::Unconfirmed);
+    return 0;
+}
+
 int configuration() {
     const LinkConfigResult r = parse_link_config("# comment\r\nlink.port=/dev/x\nserver.port = 9000\nserver.token_file=/run/t\nserver.poll_ms=500\n");
     CHECK(r.rejected == 0 && r.config.port == "/dev/x" && r.config.server_port == 9000 && r.config.poll_ms == 500);
     // The token never leaves this computer in clear text.
     const LinkConfigResult bad = parse_link_config("server.address=192.168.1.5\nserver.port=0\nserver.poll_ms=10000\nunknown=1\nnonsense\n");
     CHECK(bad.rejected == 5 && bad.config.server_address == "127.0.0.1" && bad.config.server_port == 8470);
+    CHECK(r.config.supervisor_socket.empty() && r.config.supervisor_timeout_ms == 500);
+    const LinkConfigResult sup = parse_link_config("supervisor.socket=/run/s.sock\nsupervisor.timeout_ms=200\n");
+    CHECK(sup.rejected == 0 && sup.config.supervisor_socket == "/run/s.sock" && sup.config.supervisor_timeout_ms == 200);
+    const LinkConfigResult worse = parse_link_config("supervisor.socket=relative\nsupervisor.socket=/" + std::string(120, 'a') +
+                                                     "\nsupervisor.timeout_ms=5000\nsupervisor.timeout_ms=10\n");
+    CHECK(worse.rejected == 4 && worse.config.supervisor_socket.empty() && worse.config.supervisor_timeout_ms == 500);
     return 0;
 }
 
@@ -340,7 +476,9 @@ int main(int argc, char** argv) {
                           {"json_reader", json_reader},             {"view_of_each_state", view_of_each_state},
                           {"data_older_than_3_s", data_older_than_3_s}, {"session_on_a_simulated_port", session_on_a_simulated_port},
                           {"mute_orders", mute_orders},             {"commands_on_the_service", commands_on_the_service},
-                          {"state_from_the_server", state_from_the_server}, {"configuration", configuration}};
+                          {"state_from_the_server", state_from_the_server}, {"configuration", configuration},
+                          {"firmware_loop_follows_the_server", firmware_loop_follows_the_server},
+                          {"supervisor_interface", supervisor_interface}};
     const std::string wanted = argc > 1 ? argv[1] : "";
     int ran = 0;
     for (const Case& c : cases) {

@@ -54,7 +54,9 @@ foreach(link_case IN ITEMS
     mute_orders
     commands_on_the_service
     state_from_the_server
-    configuration)
+    configuration
+    firmware_loop_follows_the_server
+    supervisor_interface)
   add_test(NAME test_link_${link_case} COMMAND test_link ${link_case})
 endforeach()
 
@@ -66,4 +68,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_libraries(synwave-hmi-link PRIVATE Threads::Threads)
   add_test(NAME synwave_hmi_link_needs_a_configuration COMMAND synwave-hmi-link)
   set_tests_properties(synwave_hmi_link_needs_a_configuration PROPERTIES WILL_FAIL TRUE)
+
+  # The supervisor channel on a real local socket, against the simulated supervisor.
+  add_executable(test_supervisor_socket test_supervisor_socket.cpp)
+  target_include_directories(test_supervisor_socket PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core" "${CMAKE_CURRENT_SOURCE_DIR}/../core/link")
+  target_link_libraries(test_supervisor_socket PRIVATE Threads::Threads)
+  add_test(NAME test_supervisor_socket COMMAND test_supervisor_socket)
 endif()

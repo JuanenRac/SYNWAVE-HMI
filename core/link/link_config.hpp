@@ -21,6 +21,8 @@ struct LinkConfig {
     std::uint16_t server_port = 8470;
     std::string token_file;              // token of a user with the right to read; never written in this file
     std::uint32_t poll_ms = 1000;        // 200..2000, so that the state never looks old between two polls
+    std::string supervisor_socket;       // local socket of the supervisor; empty: none, a mute is answered as failed
+    std::uint32_t supervisor_timeout_ms = 500;  // 50..2000, under the 3 s the display waits
 };
 
 struct LinkConfigResult {
@@ -55,6 +57,10 @@ inline LinkConfigResult parse_link_config(std::string_view text) {
             result.config.token_file = val;
         } else if (key == "server.poll_ms" && detail::parse_uint(val, 2000, n) && n >= 200) {
             result.config.poll_ms = n;
+        } else if (key == "supervisor.socket" && val.size() > 1 && val.size() <= 100 && val.front() == '/') {
+            result.config.supervisor_socket = val;
+        } else if (key == "supervisor.timeout_ms" && detail::parse_uint(val, 2000, n) && n >= 50) {
+            result.config.supervisor_timeout_ms = n;
         } else {
             ++result.rejected;
         }

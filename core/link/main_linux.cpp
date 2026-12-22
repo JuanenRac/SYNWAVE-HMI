@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -30,6 +31,7 @@
 #include "link_config.hpp"
 #include "link_service.hpp"
 #include "server_state.hpp"
+#include "supervisor_socket_linux.hpp"
 
 namespace {
 
@@ -192,8 +194,14 @@ int main(int argc, char** argv) {
     std::signal(SIGTERM, on_signal);
 
     ServerSource source(parsed.config);
-    NoSupervisor supervisor;
-    LinkService service(source, supervisor);
+    UnixSocketChannel channel(parsed.config.supervisor_socket, parsed.config.supervisor_timeout_ms);
+    std::unique_ptr<Supervisor> supervisor;
+    if (parsed.config.supervisor_socket.empty()) {
+        supervisor = std::make_unique<NoSupervisor>();
+    } else {
+        supervisor = std::make_unique<ChannelSupervisor>(channel);
+    }
+    LinkService service(source, *supervisor);
     int fd = -1;
     std::uint64_t retry_ms = 1000;  // 1 to 30 s, growing while the display does not answer
     while (g_stop == 0) {

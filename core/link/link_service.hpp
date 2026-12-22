@@ -27,8 +27,8 @@ public:
 };
 
 struct MuteOutcome {
-    const char* status;  // accepted, in_progress, completed, rejected or failed
-    const char* reason;
+    std::string status;  // accepted, in_progress, completed, rejected or failed; empty: nothing is known
+    std::string reason;
 };
 
 class Supervisor {
@@ -37,7 +37,7 @@ public:
     virtual MuteOutcome mute() = 0;
 };
 
-// Until the supervisor of the equipment has an interface, a mute is answered as failed, never as done.
+// Without a configured supervisor a mute is answered as failed, never as done.
 class NoSupervisor final : public Supervisor {
 public:
     MuteOutcome mute() override { return {"failed", "no supervisor connected: use the physical button"}; }
@@ -66,9 +66,14 @@ public:
                 case MessageType::Ping:
                     out += encode(MessageType::Pong, 0, {});
                     break;
-                case MessageType::Command:
-                    out += encode(MessageType::CommandResult, frame.command_id, command(frame));
+                case MessageType::Command: {
+                    // No result when nothing is known: the display then keeps the order as unconfirmed.
+                    std::string result = command(frame);
+                    if (!result.empty()) {
+                        out += encode(MessageType::CommandResult, frame.command_id, std::move(result));
+                    }
                     break;
+                }
                 default:
                     break;
             }
@@ -135,7 +140,7 @@ private:
         return encode(MessageType::State, 0, to_json(report));
     }
 
-    static std::string answer(const char* status, const char* reason) {
+    static std::string answer(std::string_view status, std::string_view reason) {
         return "{\"status\":" + json::quote(status) + ",\"reason\":" + json::quote(reason) + "}";
     }
 
@@ -158,7 +163,7 @@ private:
             if (status == "accepted" || status == "in_progress" || status == "completed") {
                 mute_requested_ = true;
             }
-            result = answer(outcome.status, outcome.reason);
+            result = status.empty() ? std::string() : answer(outcome.status, outcome.reason);
         }
         results_.emplace_back(frame.command_id, result);
         if (results_.size() > kCommandsKept) {
