@@ -6,6 +6,12 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Screen of the display (LVGL 9, JD9165 panel and GT911 touch): status with the request to mute behind a question, network, server, settings, update and about pages (`main/`, `docs/PANEL.md`). No order on it arms or transmits. Compiled in CI and drawn by a simulator only; nothing has run on a display.
+- Five colour themes, the main one in white, silver, red and black, and the texts in eight languages with their fonts (`core/themes.hpp`, `core/screen_text.hpp`, `tools/make_fonts.py`).
+- Wi-Fi through the ESP32-C6 (search, join, forget) and the cable network with DHCP.
+- The server over the network as a second data source (the USB link stays the default): the state and the request to mute of SYNWAVE-SERVER, silent only when confirmed; plain HTTP is refused unless switched on.
+- Program updates from the newest GitHub release or from a package sent to the screen, both off by default, with Ed25519 signature, version and project checks and rollback; `tools/sign_firmware.mjs` and `tools/send_package.py`.
+- Screen simulator (`tests/screens/`) with its workflow, a workflow that keeps the firmware images of a pull request, and host tests of the settings, texts, server answers and update checks.
 - Draft of the USB link between the display and the compute module (`docs/USB_PROTOCOL.md`): framed messages with CRC-32C and COBS, the display end (`core/panel_link.hpp`) and the service `synwave-hmi-link` (`core/link/`), which takes the state from the server of the same computer and answers a mute. Tested on a PC with a simulated port only; nothing has run on real hardware.
 - The firmware opens the native USB port, keeps the link with the compute module and follows the received state (`core/panel_app.hpp`, `main/app_main.cpp`); there is no screen or LED strip driver yet, so changes are written to the console on UART0. It never waits to write. The loop is tested on a PC; the firmware is compiled in CI only.
 - Proposed interface between `synwave-hmi-link` and the supervisor (`docs/SUPERVISOR_INTERFACE.md`): one mute order over a local socket (`supervisor.socket`, `supervisor.timeout_ms`), with a simulated supervisor for the tests. An order without an answer stays unconfirmed. No supervisor serves it yet, and without the socket a mute is answered as failed.

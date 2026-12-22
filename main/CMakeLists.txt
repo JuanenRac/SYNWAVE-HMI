@@ -3,4 +3,9 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
-idf_component_register(SRCS "app_main.cpp" INCLUDE_DIRS "../core" PRIV_REQUIRES esp_app_format esp_driver_usb_serial_jtag esp_timer log)
+# It names no requirement, so that it sees every component and the managed ones.
+file(GLOB SYNWAVE_FONTS "${CMAKE_CURRENT_LIST_DIR}/fonts/*.c")
+idf_component_register(SRCS "app_main.cpp" "board.c" "net.cpp" "store.cpp" "ui.cpp" "update.cpp" "wifi.c" ${SYNWAVE_FONTS}
+                       INCLUDE_DIRS "." "../core")
+# LVGL calls the allocator of board.c (CONFIG_LV_USE_CUSTOM_MALLOC): the linker has to take it before it looks for it
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-u lv_mem_init")
