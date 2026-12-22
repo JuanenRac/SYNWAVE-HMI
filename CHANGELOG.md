@@ -9,6 +9,7 @@ All notable changes to this project are documented here.
 - Front-panel LED control, host-tested with a simulator only (nothing has run on real hardware): a model that turns the equipment state (transmitting, RF mute, alarm, standby, unknown) into a colour and a pattern in the SYNWAVE colours, an estimate of the strip current, a limiter that always keeps the estimate under the configured limit, an abstract strip driver with a host simulator, and a controller that sends only changed frames.
 - LED settings read from the configuration file (`led.enabled`, `led.count`, `led.brightness`, `led.max_current_ma`, `led.data_gpio`) with conservative defaults (brightness 64, 500 mA, 56 LEDs, GPIO4) and hard ceilings; a sample file and the wiring notes are in `docs/`.
 - Regression tests of the effects, the limits, the configuration parser and the controller.
+- Coverage-gap tests of the LED model, each registered in `ctest` by name: strips with 0, 1 and 2 LEDs (including the chase), a current limit of 0 mA and a limit equal to the idle current, the budget check with the strip disabled, the limit flag and estimate after an unchanged frame or a failed send, times next to the 32-bit wrap, and duplicate, empty and malformed keys in the configuration text.
 
 ### Changed
 
