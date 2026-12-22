@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Draft of the USB link between the display and the compute module (`docs/USB_PROTOCOL.md`): framed messages with CRC-32C and COBS, the display end (`core/panel_link.hpp`) and the service `synwave-hmi-link` (`core/link/`), which takes the state from the server of the same computer and answers a mute. Tested on a PC with a simulated port only; nothing has run on real hardware, the firmware does not open the port yet and there is no supervisor interface, so a mute is answered as failed.
+- The front-panel LEDs follow the received state, and no healthy state is shown without a link, with data older than 3 s or with an RF reading that is missing or contradicts the state.
 - Manual package build (`package-build.yml`, started by hand): the ESP32-P4 images (application and complete), with `SHA256SUMS` and a build-provenance attestation. The files are not signed and no release is published by it.
 - Front-panel LED control, host-tested with a simulator only (nothing has run on real hardware): a model that turns the equipment state (transmitting, RF mute, alarm, standby, unknown) into a colour and a pattern in the SYNWAVE colours, an estimate of the strip current, a limiter that always keeps the estimate under the configured limit, an abstract strip driver with a host simulator, and a controller that sends only changed frames.
 - LED settings read from the configuration file (`led.enabled`, `led.count`, `led.brightness`, `led.max_current_ma`, `led.data_gpio`) with conservative defaults (brightness 64, 500 mA, 56 LEDs, GPIO4) and hard ceilings; a sample file and the wiring notes are in `docs/`.

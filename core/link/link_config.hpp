@@ -1,0 +1,65 @@
+// =============================================================================
+// SYNWAVE - core/link/link_config.hpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// Settings of synwave-hmi-link, read from its configuration file (key=value lines).
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+#include "led_config.hpp"
+
+namespace synwave::hmi {
+
+struct LinkConfig {
+    std::string port = "/dev/synwave-hmi";
+    std::string server_address = "127.0.0.1";  // plain HTTP: only this computer (127.x.x.x)
+    std::uint16_t server_port = 8470;
+    std::string token_file;              // token of a user with the right to read; never written in this file
+    std::uint32_t poll_ms = 1000;        // 200..2000, so that the state never looks old between two polls
+};
+
+struct LinkConfigResult {
+    LinkConfig config;
+    std::uint32_t rejected = 0;  // unknown keys and bad values (the default is kept)
+};
+
+inline LinkConfigResult parse_link_config(std::string_view text) {
+    LinkConfigResult result;
+    std::size_t pos = 0;
+    while (pos <= text.size()) {
+        std::size_t end = text.find('\n', pos);
+        if (end == std::string_view::npos) {
+            end = text.size();
+        }
+        const std::string_view line = detail::trim(text.substr(pos, end - pos));
+        pos = end + 1;
+        if (line.empty() || line.front() == '#') {
+            continue;
+        }
+        const std::size_t eq = line.find('=');
+        const std::string_view key = eq == std::string_view::npos ? line : detail::trim(line.substr(0, eq));
+        const std::string_view val = eq == std::string_view::npos ? std::string_view() : detail::trim(line.substr(eq + 1));
+        std::uint32_t n = 0;
+        if (key == "link.port" && !val.empty()) {
+            result.config.port = val;
+        } else if (key == "server.address" && val.substr(0, 4) == "127.") {
+            result.config.server_address = val;
+        } else if (key == "server.port" && detail::parse_uint(val, 65535, n) && n > 0) {
+            result.config.server_port = static_cast<std::uint16_t>(n);
+        } else if (key == "server.token_file" && !val.empty()) {
+            result.config.token_file = val;
+        } else if (key == "server.poll_ms" && detail::parse_uint(val, 2000, n) && n >= 200) {
+            result.config.poll_ms = n;
+        } else {
+            ++result.rejected;
+        }
+    }
+    return result;
+}
+
+}  // namespace synwave::hmi

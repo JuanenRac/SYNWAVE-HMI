@@ -1,0 +1,352 @@
+// =============================================================================
+// SYNWAVE - tests/test_link.cpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// Both ends of the USB link on a simulated port: frames, noise, the 3 s rule, the mute and the server mapping.
+// Run with no argument for everything, or with the name of one case.
+#include "led_driver.hpp"
+#include "link_config.hpp"
+#include "link_service.hpp"
+#include "panel_link.hpp"
+#include "server_state.hpp"
+
+#include <cstdio>
+#include <string>
+
+#define CHECK(condition) do { if (!(condition)) { std::printf("FAIL line %d\n", __LINE__); return 1; } } while (false)
+
+using namespace synwave::hmi;
+
+namespace {
+
+struct FakeSource final : StateSource {
+    StateReport report;
+    StateReport latest(std::uint64_t) override { return report; }
+};
+
+struct FakeSupervisor final : Supervisor {
+    int calls = 0;
+    MuteOutcome mute() override {
+        ++calls;
+        return {"accepted", ""};
+    }
+};
+
+StateReport report(const char* state, const char* rf, const char* alarm = "NONE", std::uint32_t age = 0, bool mute = false) {
+    StateReport r;
+    r.state = state;
+    r.rf = rf;
+    r.alarm = alarm;
+    r.age_ms = age;
+    r.mute_requested = mute;
+    return r;
+}
+
+// Moves the bytes both ways for `ms` milliseconds; `cable` false loses everything.
+void run(PanelLink& panel, LinkService& service, std::uint64_t& now, std::uint64_t ms, bool cable = true) {
+    for (const std::uint64_t end = now + ms; now < end; now += 50) {
+        const std::string up = panel.tick(now);
+        const std::string down = service.tick(now);
+        if (cable) {
+            panel.receive(down, now);
+            panel.receive(service.receive(up, now), now);
+        }
+    }
+}
+
+std::string frame_bytes(MessageType type, std::uint32_t id, const std::string& payload, std::uint8_t version = kProtocolVersion) {
+    Frame f;
+    f.version = version;
+    f.type = type;
+    f.command_id = id;
+    f.payload = payload;
+    return encode_frame(f);
+}
+
+std::vector<Frame> read(const std::string& bytes) { return FrameReader().feed(bytes); }
+
+int frame_format() {
+    CHECK(crc32c("123456789") == 0xE3069283u);
+    // Payload lengths around the COBS block size, with and without zero bytes, and the largest one.
+    for (const std::size_t n : {0u, 1u, 245u, 246u, 247u, 253u, 254u, 255u, 500u, 4096u}) {
+        for (const char fill : {'a', '\0'}) {
+            const std::string data(n, fill);
+            const std::string encoded = cobs_encode(data);
+            CHECK(encoded.find('\0') == std::string::npos);
+            CHECK(cobs_decode(encoded) == data);
+            const std::string wire = frame_bytes(MessageType::State, 7, data);
+            CHECK(!wire.empty() && wire.back() == '\0' && wire.find('\0') == wire.size() - 1);
+            CHECK(wire.size() <= kMaxEncoded + 1);
+            const std::vector<Frame> got = read(wire);
+            CHECK(got.size() == 1 && got[0].payload == data && got[0].command_id == 7 && got[0].type == MessageType::State);
+        }
+    }
+    CHECK(encode_frame(Frame{1, MessageType::State, 0, 0, std::string(kMaxPayload + 1, 'a')}).empty());
+    return 0;
+}
+
+int noise_and_cuts() {
+    FrameReader reader;
+    const std::string good = frame_bytes(MessageType::Ping, 0, "{}");
+    // Boot text, a cut frame, a damaged frame and an endless line: each is dropped and the next frame is read.
+    CHECK(reader.feed("ESP-ROM: boot message\r\n").empty());
+    CHECK(reader.feed(std::string(1, '\0')).empty());
+    CHECK(reader.feed(good.substr(0, good.size() / 2)).empty());
+    CHECK(reader.feed(std::string(1, '\0') + good).size() == 1);
+    std::string damaged = good;
+    damaged[3] = static_cast<char>(damaged[3] ^ 0x10);
+    CHECK(reader.feed(damaged).empty());
+    CHECK(reader.feed(std::string(3 * kMaxEncoded, 'x') + '\0').empty());
+    CHECK(reader.feed(good).size() == 1);
+    CHECK(reader.dropped() >= 4);
+    // A frame given byte by byte.
+    std::size_t got = 0;
+    for (const char c : good) {
+        got += reader.feed(std::string_view(&c, 1)).size();
+    }
+    CHECK(got == 1);
+    // Random bytes with a fixed seed never produce a frame and never stop the reader.
+    std::uint32_t seed = 12345;
+    std::string junk;
+    for (int i = 0; i < 100000; ++i) {
+        seed = seed * 1103515245u + 12345u;
+        junk.push_back(static_cast<char>(seed >> 16));
+    }
+    CHECK(reader.feed(junk).empty());
+    CHECK(reader.feed(std::string(1, '\0') + good).size() == 1);
+    return 0;
+}
+
+int json_reader() {
+    CHECK(json::parse("{\"a\":[1,-2.5e2,true,null,\"\\u00e9\\n\"]}"));
+    for (const char* bad : {"", "{", "{}x", "{\"a\":1,\"a\":2}", "{\"a\":01}", "{'a':1}", "[1,]", "\"\x01\"", "nul", "{\"a\" 1}"}) {
+        CHECK(!json::parse(bad));
+    }
+    CHECK(!json::parse(std::string(100000, '[')));
+    CHECK(json::parse(json::quote("a\"b\\c\n\x02"))->text == "a\"b\\c\n\x02");
+    return 0;
+}
+
+int view_of_each_state() {
+    const auto view = [](const StateReport& r) { return panel_state(r, 0); };
+    CHECK(view(report("TX_ACTIVE", "ACTIVE")) == EquipmentState::Transmitting);
+    CHECK(view(report("ARMED_MUTED", "MUTED")) == EquipmentState::RfMuted);
+    CHECK(view(report("TX_ACTIVE", "ACTIVE", "NONE", 0, true)) == EquipmentState::RfMuted);
+    CHECK(view(report("TX_ACTIVE", "MUTED")) == EquipmentState::RfMuted);
+    CHECK(view(report("DISARMED_READY", "MUTED")) == EquipmentState::Standby);
+    CHECK(view(report("DISARMED_READY", "MUTED", "WARNING")) == EquipmentState::Standby);
+    CHECK(view(report("FAULT_LATCHED", "FAULT-MUTED")) == EquipmentState::Alarm);
+    CHECK(view(report("TX_ACTIVE", "ACTIVE", "ERROR")) == EquipmentState::Alarm);
+    CHECK(view(report("ARMED_MUTED", "MUTED", "CRITICAL")) == EquipmentState::Alarm);
+    // Unknown wins: no report, unlisted or unknown states, unread RF and contradictions.
+    CHECK(panel_state(std::nullopt, 0) == EquipmentState::Unknown);
+    for (const char* state : {"UNKNOWN", "BOOT_SAFE", "DISCOVERY", "SELF_TEST", "CONFIG_STAGING", "ARM_PENDING", "RECOVERY_CHECK", "SOMETHING"}) {
+        CHECK(view(report(state, "MUTED", "CRITICAL")) == EquipmentState::Unknown);
+    }
+    CHECK(view(report("TX_ACTIVE", "UNKNOWN")) == EquipmentState::Unknown);
+    CHECK(view(report("DISARMED_READY", "ACTIVE")) == EquipmentState::Unknown);
+    CHECK(view(report("ARMED_MUTED", "ACTIVE")) == EquipmentState::Unknown);
+    CHECK(view(report("DISARMED_READY", "MUTED", "UNKNOWN")) == EquipmentState::Unknown);
+    return 0;
+}
+
+int data_older_than_3_s() {
+    const StateReport tx = report("TX_ACTIVE", "ACTIVE");
+    CHECK(panel_state(tx, 3000) == EquipmentState::Transmitting);
+    CHECK(panel_state(tx, 3001) == EquipmentState::Unknown);
+    // The age the compute module reports and the time on the display add up.
+    CHECK(panel_state(report("TX_ACTIVE", "ACTIVE", "NONE", 2000), 1000) == EquipmentState::Transmitting);
+    CHECK(panel_state(report("TX_ACTIVE", "ACTIVE", "NONE", 2000), 1001) == EquipmentState::Unknown);
+    CHECK(panel_state(report("DISARMED_READY", "MUTED", "NONE", 0xFFFFFFFFu), 0xFFFFFFFFFFull) == EquipmentState::Unknown);
+    // An alarm seen 3 s ago is not repeated as current either.
+    CHECK(panel_state(report("FAULT_LATCHED", "FAULT-MUTED"), 3001) == EquipmentState::Unknown);
+    CHECK(!parse_state_report("{\"state\":\"TX_ACTIVE\",\"rf\":\"ACTIVE\",\"alarm\":\"NONE\"}"));
+    CHECK(!parse_state_report("{\"state\":\"TX_ACTIVE\",\"rf\":\"ACTIVE\",\"alarm\":\"NONE\",\"age_ms\":-1}"));
+    CHECK(parse_state_report(to_json(report("TX_ACTIVE", "ACTIVE", "NONE", 5, true)))->mute_requested);
+    return 0;
+}
+
+int session_on_a_simulated_port() {
+    FakeSource source;
+    source.report = report("TX_ACTIVE", "ACTIVE");
+    FakeSupervisor supervisor;
+    LinkService service(source, supervisor);
+    PanelLink panel;
+    std::uint64_t now = 0;
+    CHECK(panel.led_state(now) == EquipmentState::Unknown);
+    CHECK(!panel.mute(now));
+    run(panel, service, now, 2000);
+    CHECK(panel.linked(now) && service.linked(now));
+    CHECK(panel.led_state(now) == EquipmentState::Transmitting);
+    CHECK(panel.peer_version() == kProtocolVersion);
+
+    // The LEDs follow the state: white while transmitting, the chase once the link is gone.
+    LedSimulator strip;
+    LedConfig config;
+    config.brightness = 255;
+    config.max_current_ma = 1000;
+    config.led_count = 8;
+    LedController leds(strip, config);
+    leds.update(panel.led_state(now), static_cast<std::uint32_t>(now));
+    CHECK(strip.last().front() == kWhite && strip.last().back() == kWhite);
+
+    run(panel, service, now, 1900, false);
+    CHECK(panel.led_state(now) == EquipmentState::Transmitting);  // still inside the 3 s
+    run(panel, service, now, 1000, false);
+    CHECK(panel.led_state(now) == EquipmentState::Unknown);
+    CHECK(!panel.linked(now) && !service.linked(now) && service.silent(now));
+    leds.update(panel.led_state(now), static_cast<std::uint32_t>(now));
+    CHECK(strip.last().front() != strip.last().back());
+
+    // Back: a greeting, the whole state again, nothing old.
+    source.report = report("DISARMED_READY", "MUTED");
+    run(panel, service, now, 2000);
+    CHECK(panel.led_state(now) == EquipmentState::Standby);
+
+    // The link is fine but the data behind it is old.
+    source.report = report("DISARMED_READY", "MUTED", "NONE", 3500);
+    run(panel, service, now, 1500);
+    CHECK(panel.linked(now) && panel.led_state(now) == EquipmentState::Unknown);
+
+    // A state that cannot be read does not leave the previous one on the panel.
+    source.report = report("DISARMED_READY", "MUTED");
+    run(panel, service, now, 1500);
+    panel.receive(frame_bytes(MessageType::State, 0, "{\"state\":"), now);
+    CHECK(panel.led_state(now) == EquipmentState::Unknown);
+    return 0;
+}
+
+int mute_orders() {
+    FakeSource source;
+    source.report = report("TX_ACTIVE", "ACTIVE");
+    FakeSupervisor supervisor;
+    LinkService service(source, supervisor);
+    PanelLink panel;
+    std::uint64_t now = 0;
+    run(panel, service, now, 2000);
+    CHECK(panel.mute(now));
+    CHECK(panel.mute_status() == MuteStatus::Pending);
+    run(panel, service, now, 500);
+    CHECK(supervisor.calls == 1 && panel.mute_status() == MuteStatus::Accepted);
+    CHECK(panel.led_state(now) == EquipmentState::RfMuted);
+    // Out of service: the request is forgotten, so the next transmission is shown as such.
+    source.report = report("DISARMED_READY", "MUTED");
+    run(panel, service, now, 1500);
+    CHECK(panel.led_state(now) == EquipmentState::Standby);
+    source.report = report("TX_ACTIVE", "ACTIVE");
+    run(panel, service, now, 1500);
+    CHECK(panel.led_state(now) == EquipmentState::Transmitting);
+
+    // Without an answer the order stays unconfirmed and is not sent again after the link returns.
+    run(panel, service, now, 1000);
+    CHECK(panel.mute(now));
+    run(panel, service, now, 5000, false);
+    CHECK(panel.mute_status() == MuteStatus::Unconfirmed);
+    run(panel, service, now, 2000);
+    CHECK(supervisor.calls == 1 && panel.mute_status() == MuteStatus::Unconfirmed);
+    return 0;
+}
+
+int commands_on_the_service() {
+    FakeSource source;
+    FakeSupervisor supervisor;
+    LinkService service(source, supervisor);
+    const auto ask = [&](std::uint32_t id, const char* payload, std::uint8_t version = kProtocolVersion) {
+        const std::vector<Frame> got = read(service.receive(frame_bytes(MessageType::Command, id, payload, version), 10));
+        return got.size() == 1 && got[0].type == MessageType::CommandResult && got[0].command_id == id ? got[0].payload : std::string();
+    };
+    const std::string first = ask(5, "{\"action\":\"mute\"}");
+    CHECK(first.find("\"accepted\"") != std::string::npos);
+    CHECK(ask(5, "{\"action\":\"mute\"}") == first && supervisor.calls == 1);
+    CHECK(ask(6, "{\"action\":\"arm\"}").find("\"rejected\"") != std::string::npos);
+    CHECK(ask(7, "garbage").find("\"rejected\"") != std::string::npos);
+    CHECK(ask(0, "{\"action\":\"mute\"}").find("\"rejected\"") != std::string::npos);
+    CHECK(supervisor.calls == 1);
+    // Another protocol version still gets the mute.
+    CHECK(ask(8, "{\"action\":\"mute\"}", 9).find("\"accepted\"") != std::string::npos && supervisor.calls == 2);
+    // A greeting starts a new session: the same identifier is a new order.
+    service.receive(frame_bytes(MessageType::Hello, 0, ""), 20);
+    CHECK(!ask(5, "{\"action\":\"mute\"}").empty() && supervisor.calls == 3);
+
+    NoSupervisor none;
+    LinkService alone(source, none);
+    const std::vector<Frame> got = read(alone.receive(frame_bytes(MessageType::Command, 1, "{\"action\":\"mute\"}"), 0));
+    CHECK(got.size() == 1 && got[0].payload.find("\"failed\"") != std::string::npos);
+    return 0;
+}
+
+std::string answer(const std::string& data) { return "{\"request_id\":\"x\",\"status\":\"ok\",\"data\":" + data + "}"; }
+
+int state_from_the_server() {
+    const auto system = [](const char* health, const char* state, const char* rf) {
+        return answer(std::string("{\"health\":\"") + health + "\",\"transmitter\":{\"state\":\"" + state + "\",\"rf_condition\":\"" + rf +
+                      "\",\"transmit\":\"inhibited\",\"blockers\":[]},\"config_generation\":0,\"simulated\":true}");
+    };
+    const std::string readings = answer("{\"readings\":[{\"age_ms\":20},{\"age_ms\":900}]}");
+    const std::string quiet = answer("{\"alarms\":[{\"severity\":\"CRITICAL\",\"active\":false}]}");
+
+    StateReport r = report_from_server(system("ONLINE", "STOPPED", "MUTED"), readings, quiet);
+    CHECK(r.state == "DISARMED_READY" && r.rf == "MUTED" && r.alarm == "NONE" && r.age_ms == 900);
+    CHECK(panel_state(r, 0) == EquipmentState::Standby);
+    CHECK(report_from_server(system("ONLINE", "READY_MUTED", "MUTED"), readings, quiet).state == "ARMED_MUTED");
+    CHECK(report_from_server(system("ONLINE", "TX_ACTIVE", "ACTIVE"), readings, quiet).state == "TX_ACTIVE");
+    CHECK(report_from_server(system("CRITICAL", "FAULT_MUTED", "FAULT-MUTED"), readings, quiet).alarm == "CRITICAL");
+    r = report_from_server(system("ONLINE", "STOPPED", "MUTED"), readings,
+                           answer("{\"alarms\":[{\"severity\":\"WARNING\",\"active\":true},{\"severity\":\"ERROR\",\"active\":true}]}"));
+    CHECK(r.alarm == "ERROR" && panel_state(r, 0) == EquipmentState::Alarm);
+
+    // Anything missing or not understood is unknown.
+    const std::string good = system("ONLINE", "STOPPED", "MUTED");
+    for (const StateReport& bad : {report_from_server("", readings, quiet), report_from_server(good, "", quiet),
+                                   report_from_server(good, readings, ""), report_from_server(good, answer("{\"readings\":[]}"), quiet),
+                                   report_from_server(good, answer("{\"readings\":[{\"quality\":\"UNAVAILABLE\"}]}"), quiet),
+                                   report_from_server(system("UNKNOWN", "STOPPED", "MUTED"), readings, quiet),
+                                   report_from_server(system("ONLINE", "NEW_STATE", "MUTED"), readings, quiet),
+                                   report_from_server(good, readings, answer("{\"alarms\":[{\"severity\":\"BAD\",\"active\":true}]}")),
+                                   report_from_server("{\"status\":\"error\",\"data\":{}}", readings, quiet)}) {
+        CHECK(bad.state == "UNKNOWN" && panel_state(bad, 0) == EquipmentState::Unknown);
+    }
+
+    CachedSource cache;
+    CHECK(panel_state(cache.get(0), 0) == EquipmentState::Unknown);
+    cache.set(report("DISARMED_READY", "MUTED", "NONE", 900), 1000);
+    CHECK(cache.get(3100).age_ms == 3000 && panel_state(cache.get(3100), 0) == EquipmentState::Standby);
+    CHECK(panel_state(cache.get(3101), 0) == EquipmentState::Unknown);
+    return 0;
+}
+
+int configuration() {
+    const LinkConfigResult r = parse_link_config("# comment\r\nlink.port=/dev/x\nserver.port = 9000\nserver.token_file=/run/t\nserver.poll_ms=500\n");
+    CHECK(r.rejected == 0 && r.config.port == "/dev/x" && r.config.server_port == 9000 && r.config.poll_ms == 500);
+    // The token never leaves this computer in clear text.
+    const LinkConfigResult bad = parse_link_config("server.address=192.168.1.5\nserver.port=0\nserver.poll_ms=10000\nunknown=1\nnonsense\n");
+    CHECK(bad.rejected == 5 && bad.config.server_address == "127.0.0.1" && bad.config.server_port == 8470);
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    struct Case {
+        const char* name;
+        int (*run)();
+    };
+    const Case cases[] = {{"frame_format", frame_format},           {"noise_and_cuts", noise_and_cuts},
+                          {"json_reader", json_reader},             {"view_of_each_state", view_of_each_state},
+                          {"data_older_than_3_s", data_older_than_3_s}, {"session_on_a_simulated_port", session_on_a_simulated_port},
+                          {"mute_orders", mute_orders},             {"commands_on_the_service", commands_on_the_service},
+                          {"state_from_the_server", state_from_the_server}, {"configuration", configuration}};
+    const std::string wanted = argc > 1 ? argv[1] : "";
+    int ran = 0;
+    for (const Case& c : cases) {
+        if (wanted.empty() || wanted == c.name) {
+            ++ran;
+            if (c.run() != 0) {
+                std::printf("case %s\n", c.name);
+                return 1;
+            }
+        }
+    }
+    return ran > 0 ? 0 : 1;
+}
