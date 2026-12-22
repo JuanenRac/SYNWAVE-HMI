@@ -321,6 +321,18 @@ static int test_config_rejects_zero_current() {
     return 0;
 }
 
+static int test_config_rejects_usb_pins() {
+    // GPIO24/25 are the native USB port: taking one of them would cut the display off from the compute module.
+    for (const char* line : {"led.data_gpio=24", "led.data_gpio=25"}) {
+        const LedConfigResult r = parse_led_config(line);
+        CHECK(r.applied == 0 && r.rejected == 1 && r.config.data_gpio == 4);
+        CHECK(r.first_error != nullptr && std::string(r.first_error).find("USB") != std::string::npos);
+    }
+    CHECK(parse_led_config("led.data_gpio=23").config.data_gpio == 23);
+    CHECK(parse_led_config("led.data_gpio=26").config.data_gpio == 26);
+    return 0;
+}
+
 static int test_gap_zero_current_limit() {
     // A limit of 0 mA can never be met by a strip with LEDs (each one idles at 1 mA): all dark and reported.
     LedConfig c;
@@ -557,6 +569,7 @@ static const TestCase kCases[] = {
     {"controller", test_controller},
     {"gap_tiny_strips", test_gap_tiny_strips},
     {"config_rejects_zero_current", test_config_rejects_zero_current},
+    {"config_rejects_usb_pins", test_config_rejects_usb_pins},
     {"gap_zero_current_limit", test_gap_zero_current_limit},
     {"gap_disabled_over_budget", test_gap_disabled_over_budget},
     {"gap_last_limited_after_unchanged", test_gap_last_limited_after_unchanged},
