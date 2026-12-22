@@ -6,6 +6,12 @@
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "freshness.hpp"
+#include "sdkconfig.h"
+
+// The panel of the equipment carries an ESP32-P4 of revision 3.x; an image built for older revisions does not run on it.
+#if defined(CONFIG_ESP32P4_SELECTS_REV_LESS_V3) || CONFIG_ESP32P4_REV_MIN_FULL < 300
+#error "SYNWAVE-HMI must be built for ESP32-P4 revision 3.0 or later (delete sdkconfig and rebuild from sdkconfig.defaults)"
+#endif
 
 static const char* const TAG = "synwave_hmi";
 
