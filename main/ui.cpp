@@ -274,7 +274,15 @@ void Ui::rebuild() {
     lv_obj_set_pos(content_, kMenu, kBar);
     lv_obj_set_size(content_, BOARD_W - kMenu, BOARD_H - kBar);
     building_fixed_ = false;
+    show_link();
     build_page();
+}
+
+void Ui::show_link() {
+    const std::string source = tr(as_int(model_.settings.source == Source::Usb ? Text::src_usb : Text::src_net));
+    lv_label_set_text(link_label_,
+                      (source + ": " + tr(as_int(model_.linked ? Text::link_ok : Text::link_none))).c_str());
+    lv_obj_align(link_label_, LV_ALIGN_RIGHT_MID, -20, 0);
 }
 
 std::string Ui::page_key() const {
@@ -323,10 +331,7 @@ void Ui::update(const Model& model) {
         rebuild();
         return;
     }
-    const std::string source = tr(as_int(model_.settings.source == Source::Usb ? Text::src_usb : Text::src_net));
-    lv_label_set_text(link_label_,
-                      (source + ": " + tr(as_int(model_.linked ? Text::link_ok : Text::link_none))).c_str());
-    lv_obj_align(link_label_, LV_ALIGN_RIGHT_MID, -20, 0);
+    show_link();
     // never under a person who is typing
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
     if (!typing && page_key() != key_) {

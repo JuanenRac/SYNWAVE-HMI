@@ -76,8 +76,6 @@ def main() -> int:
     for column, lang, family in ((6, "ja", "noto-sans-jp"), (7, "zh", "noto-sans-sc")):
         wanted = {c for row in rows for c in row[column] if ord(c) >= 0x2E80}
         wanted |= names if lang == "ja" else set("中文")
-        if lang == "zh":
-            wanted -= set("日本語")
         plan = [["--font", path, "--symbols", symbols] for path, symbols in slices(family, wanted)]
         for tag, size in SIZES.items():
             convert(f"synwave_font_{lang}_{tag}", size, [["--font", inter, "-r", "0x20-0x7F,0xB0,0x2014,0x2026"], *plan])

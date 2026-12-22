@@ -16,6 +16,17 @@
 #include "themes.hpp"
 #include "ui.hpp"
 
+LV_FONT_DECLARE(synwave_font_latin_s);
+LV_FONT_DECLARE(synwave_font_latin_m);
+LV_FONT_DECLARE(synwave_font_latin_l);
+LV_FONT_DECLARE(synwave_font_ja_s);
+LV_FONT_DECLARE(synwave_font_ja_m);
+LV_FONT_DECLARE(synwave_font_ja_l);
+LV_FONT_DECLARE(synwave_font_zh_s);
+LV_FONT_DECLARE(synwave_font_zh_m);
+LV_FONT_DECLARE(synwave_font_zh_l);
+LV_FONT_DECLARE(synwave_font_names);
+
 namespace {
 
 using namespace synwave::hmi;
@@ -79,6 +90,33 @@ Model sample() {
     return m;
 }
 
+// Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.
+void check_glyphs() {
+    const lv_font_t* const latin[] = {&synwave_font_latin_s, &synwave_font_latin_m, &synwave_font_latin_l};
+    const lv_font_t* const japanese[] = {&synwave_font_ja_s, &synwave_font_ja_m, &synwave_font_ja_l};
+    const lv_font_t* const chinese[] = {&synwave_font_zh_s, &synwave_font_zh_m, &synwave_font_zh_l};
+    const auto need = [](const lv_font_t* font, const char* words, const char* where) {
+        for (std::uint32_t at = 0; words[at] != '\0';) {
+            const std::uint32_t letter = lv_text_encoded_next(words, &at);
+            lv_font_glyph_dsc_t glyph;
+            if (!lv_font_get_glyph_dsc(font, &glyph, letter, 0)) {
+                std::fprintf(stderr, "no glyph U+%04X for %s\n", static_cast<unsigned>(letter), where);
+                ++g_failures;
+            }
+        }
+    };
+    for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
+        const std::string code = kLanguages[static_cast<std::size_t>(language)];
+        const auto& fonts = code == "ja" ? japanese : (code == "zh" ? chinese : latin);
+        for (const TextRow& row : kTexts) {
+            for (const lv_font_t* font : fonts) {
+                need(font, row.words[static_cast<std::size_t>(language)], row.key);
+            }
+        }
+        need(&synwave_font_names, kLanguageNames[static_cast<std::size_t>(language)], "a language name");
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -88,6 +126,7 @@ int main(int argc, char** argv) {
     }
     const std::string out = argv[1];
     lv_init();
+    check_glyphs();
     lv_tick_set_cb(tick);
     lv_display_t* display = lv_display_create(kWidth, kHeight);
     lv_display_set_flush_cb(display, flush);
