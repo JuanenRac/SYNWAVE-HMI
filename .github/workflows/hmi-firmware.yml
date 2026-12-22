@@ -1,0 +1,56 @@
+# =============================================================================
+# SYNWAVE - Firmware images to try on a display
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+# Builds the ESP32-P4 application of a pull request and keeps the images (application and complete) as an artifact, so
+# that a change can be tried on a display before it is merged. Unsigned; it publishes and releases nothing.
+
+name: Firmware images
+
+on:
+  pull_request:
+    paths: ["main/**", "core/**", "CMakeLists.txt", "sdkconfig.defaults", ".github/workflows/hmi-firmware.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hmi-firmware-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  images:
+    name: Build the images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container: espressif/idf:v5.5.5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$IDF_PATH/export.sh"
+          idf.py set-target esp32p4
+          idf.py build
+          idf.py merge-bin -o merged.bin
+          version="$(python3 -c "import json; print(json.load(open('synwave.project.json', encoding='utf-8'))['version'])")"
+          mkdir -p out
+          cp build/synwave_hmi.bin "out/synwave-hmi-$version-esp32p4-app.bin"
+          cp build/merged.bin "out/synwave-hmi-$version-esp32p4-complete.bin"
+          (cd out && sha256sum ./*.bin > SHA256SUMS)
+          idf.py size
+
+      - name: Keep the images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: synwave-hmi-images
+          path: out/*
+          retention-days: 30
+          if-no-files-found: error

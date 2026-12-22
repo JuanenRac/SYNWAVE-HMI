@@ -75,3 +75,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_libraries(test_supervisor_socket PRIVATE Threads::Threads)
   add_test(NAME test_supervisor_socket COMMAND test_supervisor_socket)
 endif()
+
+# The screen without hardware: settings, themes, texts, server answers and what an update must pass.
+add_executable(test_panel_core test_panel_core.cpp)
+target_include_directories(test_panel_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_panel_core COMMAND test_panel_core)

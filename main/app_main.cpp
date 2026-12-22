@@ -3,17 +3,32 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <mutex>
+#include <string>
 #include <string_view>
+#include <vector>
 
+#include "board.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
+#include "esp_lvgl_port.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "net.hpp"
 #include "panel_app.hpp"
 #include "sdkconfig.h"
+#include "store.hpp"
+#include "ui.hpp"
+#include "update.hpp"
+#include "wifi.h"
 
 // The panel of the equipment carries an ESP32-P4 of revision 3.x; an image built for older revisions does not run on it.
 #if defined(CONFIG_ESP32P4_SELECTS_REV_LESS_V3) || CONFIG_ESP32P4_REV_MIN_FULL < 300
@@ -22,12 +37,22 @@
 
 namespace {
 
+using namespace synwave::hmi;
+
 const char* const TAG = "synwave_hmi";
 
 constexpr std::uint32_t kReadWaitMs = 20;
+constexpr std::uint64_t kDrawEveryMs = 200;
+constexpr std::uint64_t kConfirmAfterMs = 60000;
+
+#if CONFIG_SYNWAVE_LCD_PANEL_OLD
+constexpr const char* kBoard = "Guition JC1060P470C (ESP32-P4 rev 3), old panel";
+#else
+constexpr const char* kBoard = "Guition JC1060P470C (ESP32-P4 rev 3), new panel";
+#endif
 
 // The native USB port (USB Serial/JTAG), the link with the compute module. The console stays on UART0.
-class UsbPort final : public synwave::hmi::SerialPort {
+class UsbPort final : public SerialPort {
 public:
     bool open() {
         usb_serial_jtag_driver_config_t config = {};
@@ -46,24 +71,277 @@ public:
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time() / 1000); }
 
-}  // namespace
+std::mutex g_lock;  // guards the settings and the list of networks
+Settings g_settings;
+std::vector<Network> g_networks;
+bool g_scanning = false;
+std::atomic<bool> g_usb_mute{false};
+QueueHandle_t g_jobs = nullptr;  // slow work, one at a time, away from the drawing
 
-// There is no screen or LED strip driver yet: what there is to show goes to the console when it changes.
-extern "C" void app_main(void) {
-    static UsbPort port;
-    static synwave::hmi::PanelApp app(port);
-    if (!port.open()) {
-        ESP_LOGE(TAG, "cannot open the USB port: no data source (unknown)");
+void later(std::function<void()> job) {
+    auto* kept = new std::function<void()>(std::move(job));
+    if (xQueueSend(g_jobs, &kept, 0) != pdTRUE) {
+        delete kept;
+    }
+}
+
+void work(void*) {
+    for (;;) {
+        std::function<void()>* job = nullptr;
+        if (xQueueReceive(g_jobs, &job, portMAX_DELAY) == pdTRUE) {
+            (*job)();
+            delete job;
+        }
+    }
+}
+
+// Changes the settings, hands them to whoever uses them and saves them.
+void change(const std::function<void(Settings&)>& edit) {
+    Settings copy;
+    {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        edit(g_settings);
+        copy = g_settings;
+    }
+    net::configure(copy);
+    update::switches(copy.update_github, copy.update_package);
+    board_backlight(copy.brightness);
+    later([copy] {
+        if (!store::save(copy)) {
+            ESP_LOGW(TAG, "the settings could not be saved");
+        }
+    });
+}
+
+void join_saved() {
+    std::string ssid;
+    std::string password;
+    {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        ssid = g_settings.wifi_ssid;
+        password = g_settings.wifi_password;
+    }
+    if (ssid.empty()) {
+        wave_wifi_leave();
         return;
     }
-    ESP_LOGI(TAG, "SYNWAVE-HMI %s started, waiting for the compute module (unknown)", esp_app_get_description()->version);
-    synwave::hmi::PanelView shown;
+    const esp_err_t error = wave_wifi_join(ssid.c_str(), password.c_str());
+    if (error != ESP_OK) {
+        ESP_LOGW(TAG, "Wi-Fi not started: %s", esp_err_to_name(error));
+    }
+}
+
+void search() {
+    static wifi_network_t list[20];
+    const int count = wave_wifi_scan(list, 20);
+    const std::lock_guard<std::mutex> lock(g_lock);
+    g_networks.clear();
+    for (int i = 0; i < count; ++i) {
+        g_networks.push_back({list[i].ssid, list[i].rssi, list[i].secure != 0});
+    }
+    g_scanning = false;
+}
+
+Actions actions() {
+    Actions a;
+    a.mute = [] {
+        Source source;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            source = g_settings.source;
+        }
+        if (source == Source::Usb) {
+            g_usb_mute = true;
+        } else {
+            net::mute();
+        }
+    };
+    a.set_language = [](int v) { change([v](Settings& s) { s.language = v; }); };
+    a.set_theme = [](int v) { change([v](Settings& s) { s.theme = v; }); };
+    a.set_brightness = [](int v) { change([v](Settings& s) { s.brightness = clamp_brightness(v); }); };
+    a.scan = [] {
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (g_scanning) {
+                return;
+            }
+            g_scanning = true;
+        }
+        later(search);
+    };
+    a.join = [](const std::string& ssid, const std::string& password) {
+        change([&](Settings& s) {
+            s.wifi_ssid = ssid;
+            s.wifi_password = password;
+        });
+        later(join_saved);
+    };
+    a.forget = [] {
+        change([](Settings& s) {
+            s.wifi_ssid.clear();
+            s.wifi_password.clear();
+        });
+        later(join_saved);
+    };
+    a.set_server = [](const std::string& url, const std::string& token) {
+        change([&](Settings& s) {
+            // a token belongs to its server: another address does not get it
+            if (url != s.server_url || !token.empty()) {
+                s.token = token;
+            }
+            s.server_url = url;
+        });
+    };
+    a.set_allow_http = [](bool on) { change([on](Settings& s) { s.allow_plain_http = on; }); };
+    a.set_source = [](Source v) { change([v](Settings& s) { s.source = v; }); };
+    a.set_update_github = [](bool on) { change([on](Settings& s) { s.update_github = on; }); };
+    a.set_update_package = [](bool on) { change([on](Settings& s) { s.update_package = on; }); };
+    a.check_update = [] { later(update::check); };
+    a.install_update = [] { later(update::install); };
+    a.receive = [](bool open) { later([open] { update::receive(open); }); };
+    return a;
+}
+
+UpdatePhase phase_of(update::Phase phase) {
+    switch (phase) {
+        case update::Phase::Checking: return UpdatePhase::Checking;
+        case update::Phase::UpToDate: return UpdatePhase::UpToDate;
+        case update::Phase::Available: return UpdatePhase::Available;
+        case update::Phase::Downloading: return UpdatePhase::Downloading;
+        case update::Phase::Ready: return UpdatePhase::Ready;
+        case update::Phase::Failed: return UpdatePhase::Failed;
+        case update::Phase::Waiting: return UpdatePhase::Waiting;
+        default: return UpdatePhase::Idle;
+    }
+}
+
+NetMute mute_of(MuteStatus status) {
+    switch (status) {
+        case MuteStatus::Pending:
+        case MuteStatus::Accepted:
+        case MuteStatus::InProgress: return NetMute::Pending;
+        case MuteStatus::Completed: return NetMute::Confirmed;
+        case MuteStatus::Rejected:
+        case MuteStatus::Failed: return NetMute::Failed;
+        case MuteStatus::Unconfirmed: return NetMute::Unconfirmed;
+        default: return NetMute::None;
+    }
+}
+
+Model model_of(const PanelView& usb, unsigned dropped) {
+    Model m;
+    {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        m.settings = g_settings;
+        m.networks = g_networks;
+        m.scanning = g_scanning;
+    }
+    m.token_saved = !m.settings.token.empty();
+    m.settings.token.clear();
+    m.settings.wifi_password.clear();
+    if (m.settings.source == Source::Usb) {
+        m.linked = usb.linked;
+        m.state = usb.state;
+        m.mute = mute_of(usb.mute);
+        m.can_mute = usb.linked;
+    } else {
+        const net::Snapshot s = net::snapshot(now_ms());
+        m.linked = s.linked;
+        m.state = s.state;
+        m.mute = s.mute;
+        m.can_mute = s.may_mute;
+    }
+    char address[20] = "";
+    wave_wifi_address(address, sizeof address);
+    m.wifi_address = address;
+    board_ethernet_address(address, sizeof address);
+    m.cable_text = address;
+    const update::Status u = update::status();
+    m.update = phase_of(u.phase);
+    m.update_version = u.version;
+    m.update_reason = u.reason;
+    m.update_percent = u.percent;
+    m.receive_code = u.code;
+    m.version = esp_app_get_description()->version;
+    m.board = kBoard;
+    m.dropped_frames = dropped;
+    return m;
+}
+
+Ui* start_screen() {
+    lv_display_t* display = nullptr;
+    esp_err_t error = board_display_start();
+    if (error == ESP_OK) {
+        error = board_lvgl_start(&display);
+    }
+    if (error != ESP_OK) {
+        ESP_LOGE(TAG, "no screen: %s", esp_err_to_name(error));
+        return nullptr;
+    }
+    int address = 0;
+    if (board_i2c_start() != ESP_OK || board_touch_start(display, &address) != ESP_OK) {
+        ESP_LOGW(TAG, "no touch: the screen only shows");
+    }
+    static Ui* ui = nullptr;
+    if (lvgl_port_lock(0)) {
+        ui = new Ui(model_of(PanelView(), 0), actions());
+        ui->start();
+        lvgl_port_unlock();
+    }
+    return ui;
+}
+
+}  // namespace
+
+extern "C" void app_main(void) {
+    g_settings = store::load();
+    g_jobs = xQueueCreate(8, sizeof(std::function<void()>*));
+    update::switches(g_settings.update_github, g_settings.update_package);
+
+    Ui* ui = start_screen();
+    if (ui != nullptr) {
+        vTaskDelay(pdMS_TO_TICKS(150));  // the first picture is drawn before the light goes on
+        board_backlight(g_settings.brightness);
+    }
+    const esp_err_t cable = board_ethernet_start(nullptr);
+    if (cable != ESP_OK) {
+        ESP_LOGW(TAG, "no cable network: %s", esp_err_to_name(cable));
+    }
+    xTaskCreate(work, "jobs", 12288, nullptr, 4, nullptr);
+    net::start(g_settings);
+    later(join_saved);
+
+    static UsbPort port;
+    static PanelApp app(port);
+    const bool usb = port.open();
+    if (!usb) {
+        ESP_LOGE(TAG, "cannot open the USB port: no data from the compute module (unknown)");
+    }
+    ESP_LOGI(TAG, "SYNWAVE-HMI %s started", esp_app_get_description()->version);
+
+    std::uint64_t drawn = 0;
+    PanelView view;
+    bool confirmed = false;
     for (;;) {
-        const synwave::hmi::PanelView view = app.step(now_ms, kReadWaitMs);
-        if (view != shown) {
-            shown = view;
-            ESP_LOGI(TAG, "link %s, state %s, mute %s", view.linked ? "up" : "down", synwave::hmi::name_of(view.state),
-                     synwave::hmi::name_of(view.mute));
+        if (usb) {
+            if (g_usb_mute.exchange(false)) {
+                app.link().mute(now_ms());
+            }
+            view = app.step(now_ms, kReadWaitMs);
+        } else {
+            vTaskDelay(pdMS_TO_TICKS(kReadWaitMs));
+        }
+        const std::uint64_t now = now_ms();
+        if (ui != nullptr && now - drawn >= kDrawEveryMs && lvgl_port_lock(50)) {
+            drawn = now;
+            ui->update(model_of(view, app.link().dropped_frames()));
+            lvgl_port_unlock();
+        }
+        update::tick();
+        // a new version is kept only after a minute with the screen up
+        if (!confirmed && ui != nullptr && now > kConfirmAfterMs) {
+            confirmed = true;
+            update::confirm_running();
         }
     }
 }
