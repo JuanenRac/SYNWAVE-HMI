@@ -24,6 +24,9 @@ struct LedConfig {
 constexpr std::uint16_t kLedCountMax = 256;
 constexpr std::uint16_t kLedCurrentCeilingMa = 1000;
 constexpr std::uint8_t kLedGpioMax = 54;
+// GPIO24 and GPIO25 are the native USB port of the display, its only link with the compute module.
+constexpr std::uint8_t kUsbGpioFirst = 24;
+constexpr std::uint8_t kUsbGpioLast = 25;
 
 struct LedConfigResult {
     LedConfig config;
@@ -120,6 +123,12 @@ inline LedConfigResult parse_led_config(std::string_view text) {
             }
         } else if (key == "led.data_gpio") {
             ok = detail::parse_uint(val, kLedGpioMax, n);
+            if (ok && n >= kUsbGpioFirst && n <= kUsbGpioLast) {
+                ok = false;
+                if (result.first_error == nullptr) {
+                    result.first_error = "led.data_gpio cannot be 24 or 25 (USB port of the display)";
+                }
+            }
             if (ok) {
                 result.config.data_gpio = static_cast<std::uint8_t>(n);
             }

@@ -14,6 +14,8 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- `led.data_gpio=24` and `25` are now refused (the default, GPIO4, stays): they are the native USB port of the display, its only link with the compute module. The wiring notes now say that the strips have a 5 V output of their own on the carrier board, separate from the USB of the display, and that the FAULT and RF LEDs are wired to the safety circuit and not driven by this software. Host-tested only; nothing has been verified on real hardware.
+
 - LED effects no longer jump in phase when the 32-bit millisecond tick wraps (every 49.7 days): the controller extends the tick to a 64-bit time and `render_frame` takes a 64-bit time. Host-tested only (`clock_wrap_keeps_phase`); nothing has been verified on real hardware.
 
 - `led.max_current_ma=0` is now rejected by the configuration parser with a clear reason (`first_error`) and the default of 500 mA stays: a 0 mA limit could never be met, so every LED would be off and the strip always over budget. The budget check with the strip disabled is unchanged (it is still computed). Host-tested only (`config_rejects_zero_current`); nothing has been verified on real hardware.

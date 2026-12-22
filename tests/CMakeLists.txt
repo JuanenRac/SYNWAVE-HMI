@@ -31,6 +31,7 @@ add_test(NAME test_build_settings COMMAND test_build_settings)
 foreach(gap_case IN ITEMS
     gap_tiny_strips
     config_rejects_zero_current
+    config_rejects_usb_pins
     gap_zero_current_limit
     gap_disabled_over_budget
     gap_last_limited_after_unchanged
