@@ -96,8 +96,14 @@ void check_glyphs() {
     const lv_font_t* const japanese[] = {&synwave_font_ja_s, &synwave_font_ja_m, &synwave_font_ja_l};
     const lv_font_t* const chinese[] = {&synwave_font_zh_s, &synwave_font_zh_m, &synwave_font_zh_l};
     const auto need = [](const lv_font_t* font, const char* words, const char* where) {
-        for (std::uint32_t at = 0; words[at] != '\0';) {
-            const std::uint32_t letter = lv_text_encoded_next(words, &at);
+        for (std::size_t at = 0; words[at] != '\0';) {
+            // UTF-8: the first byte says how many follow.
+            const auto first = static_cast<unsigned char>(words[at++]);
+            const int more = first >= 0xF0 ? 3 : (first >= 0xE0 ? 2 : (first >= 0xC0 ? 1 : 0));
+            std::uint32_t letter = more == 0 ? first : first & (0x3Fu >> more);
+            for (int i = 0; i < more; ++i) {
+                letter = (letter << 6) | (static_cast<unsigned char>(words[at++]) & 0x3Fu);
+            }
             lv_font_glyph_dsc_t glyph;
             if (!lv_font_get_glyph_dsc(font, &glyph, letter, 0)) {
                 std::fprintf(stderr, "no glyph U+%04X for %s\n", static_cast<unsigned>(letter), where);
