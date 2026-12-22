@@ -11,6 +11,10 @@ All notable changes to this project are documented here.
 - Regression tests of the effects, the limits, the configuration parser and the controller.
 - Coverage-gap tests of the LED model, each registered in `ctest` by name: strips with 0, 1 and 2 LEDs (including the chase), a current limit of 0 mA and a limit equal to the idle current, the budget check with the strip disabled, the limit flag and estimate after an unchanged frame or a failed send, times next to the 32-bit wrap, and duplicate, empty and malformed keys in the configuration text.
 
+### Fixed
+
+- LED effects no longer jump in phase when the 32-bit millisecond tick wraps (every 49.7 days): the controller extends the tick to a 64-bit time and `render_frame` takes a 64-bit time. Host-tested only (`clock_wrap_keeps_phase`); nothing has been verified on real hardware.
+
 ### Changed
 
 - The project manifest now declares `evidence: simulator`: the front-panel LED model, the current limiter, the configuration parser and the controller are tested on the host against a strip simulator with injectable send failures (`tests/test_led.cpp`, run by `ctest` in CI). The front panel has not been validated on real hardware: the project stays hardware bound and maturity stays scaffolding.
