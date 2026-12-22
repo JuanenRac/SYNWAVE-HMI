@@ -51,4 +51,4 @@ The estimate counts about 20 mA per colour channel at full level plus about 1 mA
 
 - The ESP32-P4 driver (RMT or SPI timing for WS2812B) is not written: only the abstract driver and the simulator exist.
 - The carrier board output that feeds the strips is not designed yet. Check the current at the configured limit and the signal quality through the level shifter on real hardware.
-- The link between the equipment state in the server and the panel state (RF mute, alarm) is not wired yet.
+- The state received over the USB link is turned into the panel state by `core/state_report.hpp` (see [USB_PROTOCOL.md](USB_PROTOCOL.md)); the firmware does not open the port yet, so the strips of a real panel would not follow it.

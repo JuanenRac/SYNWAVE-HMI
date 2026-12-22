@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The front-panel LEDs follow the received state, and no healthy state is shown without a link, with data older than 3 s or with an RF reading that is missing or contradicts the state.
+- Draft of the USB link between the display and the compute module (`docs/USB_PROTOCOL.md`): framed messages with CRC-32C and COBS, the display end (`core/panel_link.hpp`) and the service `synwave-hmi-link` (`core/link/`), which takes the state from the server of the same computer and answers a mute. Tested on a PC with a simulated port only; nothing has run on real hardware, the firmware does not open the port yet and there is no supervisor interface, so a mute is answered as failed.
+
+
 ## [0.0.2] - First release
 
 ### Added

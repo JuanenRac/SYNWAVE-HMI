@@ -40,3 +40,30 @@ foreach(gap_case IN ITEMS
     gap_config_keys)
   add_test(NAME test_led_${gap_case} COMMAND test_led ${gap_case})
 endforeach()
+
+# The USB link: both ends on a simulated port, one test for each case.
+add_executable(test_link test_link.cpp)
+target_include_directories(test_link PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core" "${CMAKE_CURRENT_SOURCE_DIR}/../core/link")
+foreach(link_case IN ITEMS
+    frame_format
+    noise_and_cuts
+    json_reader
+    view_of_each_state
+    data_older_than_3_s
+    session_on_a_simulated_port
+    mute_orders
+    commands_on_the_service
+    state_from_the_server
+    configuration)
+  add_test(NAME test_link_${link_case} COMMAND test_link ${link_case})
+endforeach()
+
+# The service itself needs Linux (serial port and sockets); it is compiled here so that CI checks it.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  find_package(Threads REQUIRED)
+  add_executable(synwave-hmi-link ../core/link/main_linux.cpp)
+  target_include_directories(synwave-hmi-link PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core" "${CMAKE_CURRENT_SOURCE_DIR}/../core/link")
+  target_link_libraries(synwave-hmi-link PRIVATE Threads::Threads)
+  add_test(NAME synwave_hmi_link_needs_a_configuration COMMAND synwave-hmi-link)
+  set_tests_properties(synwave_hmi_link_needs_a_configuration PROPERTIES WILL_FAIL TRUE)
+endif()

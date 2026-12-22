@@ -1,0 +1,185 @@
+// =============================================================================
+// SYNWAVE - core/link/link_service.hpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The compute-module end of the USB link (synwave-hmi-link): bytes in, bytes out. It reports the state it is given,
+// and passes a mute straight to the supervisor, never through the server.
+#pragma once
+
+#include <cstdint>
+#include <deque>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "panel_link.hpp"
+#include "protocol.hpp"
+#include "state_report.hpp"
+
+namespace synwave::hmi {
+
+class StateSource {
+public:
+    virtual ~StateSource() = default;
+    // The last state known, with age_ms counted up to now. Must not block.
+    virtual StateReport latest(std::uint64_t now_ms) = 0;
+};
+
+struct MuteOutcome {
+    const char* status;  // accepted, in_progress, completed, rejected or failed
+    const char* reason;
+};
+
+class Supervisor {
+public:
+    virtual ~Supervisor() = default;
+    virtual MuteOutcome mute() = 0;
+};
+
+// Until the supervisor of the equipment has an interface, a mute is answered as failed, never as done.
+class NoSupervisor final : public Supervisor {
+public:
+    MuteOutcome mute() override { return {"failed", "no supervisor connected: use the physical button"}; }
+};
+
+constexpr std::size_t kCommandsKept = 64;
+
+class LinkService {
+public:
+    LinkService(StateSource& source, Supervisor& supervisor) : source_(source), supervisor_(supervisor) {}
+
+    // Returns the bytes to write to the port in answer.
+    std::string receive(std::string_view bytes, std::uint64_t now_ms) {
+        std::string out;
+        for (const Frame& frame : reader_.feed(bytes)) {
+            heard_ = true;
+            last_heard_ms_ = now_ms;
+            switch (frame.type) {
+                case MessageType::Hello:
+                    // A new session: results of the previous one are not given again.
+                    results_.clear();
+                    mute_requested_ = false;
+                    out += encode(MessageType::HelloAck, 0, "{\"protocol\":1}");
+                    out += state_frame(now_ms);
+                    break;
+                case MessageType::Ping:
+                    out += encode(MessageType::Pong, 0, {});
+                    break;
+                case MessageType::Command:
+                    out += encode(MessageType::CommandResult, frame.command_id, command(frame));
+                    break;
+                default:
+                    break;
+            }
+        }
+        return out;
+    }
+
+    // Call often: the state goes out on change and every second, with a heartbeat.
+    std::string tick(std::uint64_t now_ms) {
+        std::string out;
+        const StateReport report = current(now_ms);
+        const std::string key = report.state + '|' + report.rf + '|' + report.alarm + (report.mute_requested ? "|m" : "|");
+        if (!sent_ || key != last_key_ || now_ms - state_at_ms_ >= kHeartbeatMs) {
+            out += state_frame(now_ms);
+        }
+        if (!sent_ping_ || now_ms - ping_at_ms_ >= kHeartbeatMs) {
+            sent_ping_ = true;
+            ping_at_ms_ = now_ms;
+            out += encode(MessageType::Ping, 0, {});
+        }
+        return out;
+    }
+
+    // Starts again after the port was closed and opened.
+    void reset(std::uint64_t now_ms) {
+        reader_.reset();
+        results_.clear();
+        heard_ = false;
+        sent_ = false;
+        sent_ping_ = false;
+        mute_requested_ = false;
+        last_heard_ms_ = now_ms;
+    }
+
+    bool linked(std::uint64_t now_ms) const { return heard_ && now_ms - last_heard_ms_ <= kLinkLostMs; }
+    // True when nothing was received for 3 s since the last frame or the last reset: the port should be opened again.
+    bool silent(std::uint64_t now_ms) const { return now_ms - last_heard_ms_ > kLinkLostMs; }
+    std::uint32_t dropped_frames() const { return reader_.dropped(); }
+
+private:
+    std::string encode(MessageType type, std::uint32_t command_id, std::string payload) {
+        Frame frame;
+        frame.type = type;
+        frame.sequence = sequence_++;
+        frame.command_id = command_id;
+        frame.payload = std::move(payload);
+        return encode_frame(frame);
+    }
+
+    StateReport current(std::uint64_t now_ms) {
+        StateReport report = source_.latest(now_ms);
+        if (report.state != "TX_ACTIVE" && report.state != "ARMED_MUTED" && report.state != "UNKNOWN") {
+            mute_requested_ = false;  // out of service
+        }
+        report.mute_requested = mute_requested_;
+        return report;
+    }
+
+    std::string state_frame(std::uint64_t now_ms) {
+        const StateReport report = current(now_ms);
+        last_key_ = report.state + '|' + report.rf + '|' + report.alarm + (report.mute_requested ? "|m" : "|");
+        state_at_ms_ = now_ms;
+        sent_ = true;
+        return encode(MessageType::State, 0, to_json(report));
+    }
+
+    static std::string answer(const char* status, const char* reason) {
+        return "{\"status\":" + json::quote(status) + ",\"reason\":" + json::quote(reason) + "}";
+    }
+
+    std::string command(const Frame& frame) {
+        if (frame.command_id == 0) {
+            return answer("rejected", "a command needs an identifier");
+        }
+        for (const auto& known : results_) {
+            if (known.first == frame.command_id) {
+                return known.second;  // a repeat gets the same result and nothing happens again
+            }
+        }
+        const auto doc = json::parse(frame.payload);
+        std::string result;
+        if (!doc || doc->string_at("action") != "mute") {
+            result = answer("rejected", frame.version == kProtocolVersion ? "action not available" : "different protocol version: only mute");
+        } else {
+            const MuteOutcome outcome = supervisor_.mute();
+            const std::string_view status = outcome.status;
+            if (status == "accepted" || status == "in_progress" || status == "completed") {
+                mute_requested_ = true;
+            }
+            result = answer(outcome.status, outcome.reason);
+        }
+        results_.emplace_back(frame.command_id, result);
+        if (results_.size() > kCommandsKept) {
+            results_.pop_front();
+        }
+        return result;
+    }
+
+    StateSource& source_;
+    Supervisor& supervisor_;
+    FrameReader reader_;
+    std::deque<std::pair<std::uint32_t, std::string>> results_;
+    std::string last_key_;
+    std::uint64_t last_heard_ms_ = 0;
+    std::uint64_t state_at_ms_ = 0;
+    std::uint64_t ping_at_ms_ = 0;
+    std::uint16_t sequence_ = 0;
+    bool heard_ = false;
+    bool sent_ = false;
+    bool sent_ping_ = false;
+    bool mute_requested_ = false;
+};
+
+}  // namespace synwave::hmi
