@@ -250,20 +250,292 @@ static int test_controller() {
     return 0;
 }
 
-int main() {
+// ---- Coverage gaps: tiny strips, zero limit, disabled strip, controller flags, time wrap, config keys ----
+
+static bool is_default_config(const LedConfig& c) {
+    return c.enabled && c.led_count == 56 && c.brightness == 64 && c.max_current_ma == 500 && c.data_gpio == 4;
+}
+
+static const EquipmentState kAllStates[] = {EquipmentState::Unknown, EquipmentState::Standby,
+                                            EquipmentState::Transmitting, EquipmentState::RfMuted,
+                                            EquipmentState::Alarm};
+
+static int test_gap_tiny_strips() {
+    // No LEDs at all: every state, including the chase (which divides by the LED count), gives an empty frame.
+    LedConfig zero = small_config();
+    zero.led_count = 0;
+    for (EquipmentState s : kAllStates) {
+        for (std::uint32_t t = 0; t < 5000; t += 250) {
+            const RenderResult r = render_frame(s, t, zero);
+            CHECK(r.frame.empty());
+            CHECK(r.current_ma == 0);
+            CHECK(!r.limited);
+            CHECK(!r.over_budget);
+        }
+    }
+    // A controller with no LEDs sends one empty frame and then nothing.
+    LedSimulator sim;
+    LedController ctl(sim, zero);
+    CHECK(ctl.update(EquipmentState::Unknown, 0) == LedStatus::Ok);
+    CHECK(sim.last().empty());
+    CHECK(ctl.update(EquipmentState::Unknown, 250) == LedStatus::Unchanged);
+    CHECK(sim.calls() == 1);
+
+    // One LED: the chase head is always on it.
+    LedConfig one = small_config();
+    one.led_count = 1;
+    for (std::uint32_t t = 0; t < 5000; t += 50) {
+        const RenderResult r = render_frame(EquipmentState::Unknown, t, one);
+        CHECK(r.frame.size() == 1);
+        CHECK(r.frame[0] == kSilver);
+    }
+    // Two LEDs: the head alternates and the other LED shows the dimmer tail (96/255 of the head).
+    LedConfig two = small_config();
+    two.led_count = 2;
+    const RenderResult a = render_frame(EquipmentState::Unknown, 0, two);
+    CHECK(a.frame.size() == 2);
+    CHECK(a.frame[0] == kSilver);
+    CHECK((a.frame[1] == Rgb{72, 72, 72}));
+    const RenderResult b = render_frame(EquipmentState::Unknown, 250, two);
+    CHECK(b.frame[1] == kSilver);
+    CHECK((b.frame[0] == Rgb{72, 72, 72}));
+    return 0;
+}
+
+static int test_gap_zero_current_limit() {
+    // A limit of 0 mA can never be met by a strip with LEDs (each one idles at 1 mA): all dark and reported.
+    LedConfig c;
+    c.max_current_ma = 0;
+    const std::uint32_t times[] = {0, 250, 500, 750, 1500, 2000};
+    for (EquipmentState s : kAllStates) {
+        for (std::uint32_t t : times) {
+            const RenderResult r = render_frame(s, t, c);
+            CHECK(r.frame.size() == 56);
+            CHECK(all_equal(r.frame, kBlack));
+            CHECK(r.current_ma == 56);
+            CHECK(r.limited);
+            CHECK(r.over_budget);
+        }
+    }
+    // With no LEDs there is nothing to draw: 0 mA is within a 0 mA limit.
+    LedConfig none;
+    none.led_count = 0;
+    none.max_current_ma = 0;
+    CHECK(!render_frame(EquipmentState::Transmitting, 0, none).over_budget);
+    // A limit equal to the idle current is met with every LED off; one below it is not.
+    LedConfig edge = small_config();
+    edge.max_current_ma = 5;
+    const RenderResult ok = render_frame(EquipmentState::Transmitting, 0, edge);
+    CHECK(all_equal(ok.frame, kBlack));
+    CHECK(ok.current_ma == 5);
+    CHECK(ok.limited);
+    CHECK(!ok.over_budget);
+    edge.max_current_ma = 4;
+    CHECK(render_frame(EquipmentState::Transmitting, 0, edge).over_budget);
+    // The configuration file may ask for 0 mA, and the parser keeps it.
+    const LedConfigResult p = parse_led_config("led.max_current_ma=0");
+    CHECK(p.applied == 1 && p.rejected == 0 && p.config.max_current_ma == 0);
+    // The controller reports it too.
+    LedSimulator sim;
+    LedController ctl(sim, c);
+    CHECK(ctl.update(EquipmentState::Transmitting, 0) == LedStatus::Ok);
+    CHECK(all_equal(sim.last(), kBlack));
+    CHECK(ctl.last_limited());
+    CHECK(ctl.last_current_ma() == 56);
+    return 0;
+}
+
+static int test_gap_disabled_over_budget() {
+    // A disabled strip is dark but its LEDs still idle, so the budget check still applies to the idle current.
+    LedConfig c;
+    c.enabled = false;
+    c.max_current_ma = 10;
+    for (EquipmentState s : kAllStates) {
+        const RenderResult r = render_frame(s, 0, c);
+        CHECK(all_equal(r.frame, kBlack));
+        CHECK(r.current_ma == 56);
+        CHECK(r.over_budget);
+        CHECK(!r.limited);  // the limiter did not have to lower anything
+    }
+    c.max_current_ma = 55;
+    CHECK(render_frame(EquipmentState::Alarm, 0, c).over_budget);
+    c.max_current_ma = 56;
+    CHECK(!render_frame(EquipmentState::Alarm, 0, c).over_budget);
+    // Disabled with no LEDs: nothing idles, so even a 0 mA limit holds.
+    LedConfig none;
+    none.enabled = false;
+    none.led_count = 0;
+    none.max_current_ma = 0;
+    const RenderResult r = render_frame(EquipmentState::Alarm, 0, none);
+    CHECK(r.frame.empty());
+    CHECK(!r.over_budget);
+    return 0;
+}
+
+static int test_gap_last_limited_after_unchanged() {
+    // Five LEDs, 50 mA: red at full level (105 mA) has to be limited, the dark half of the blink (5 mA) does not.
+    LedConfig tight = small_config();
+    tight.max_current_ma = 50;
+    LedSimulator sim;
+    LedController ctl(sim, tight);
+    CHECK(ctl.update(EquipmentState::Alarm, 0) == LedStatus::Ok);
+    CHECK(ctl.last_limited());
+    const std::uint32_t lit_ma = ctl.last_current_ma();
+    CHECK(lit_ma <= 50 && lit_ma > 5);
+    // Same frame again: nothing is sent and the flag and the estimate stay those of the frame on the strip.
+    CHECK(ctl.update(EquipmentState::Alarm, 100) == LedStatus::Unchanged);
+    CHECK(ctl.last_limited());
+    CHECK(ctl.last_current_ma() == lit_ma);
+    CHECK(sim.calls() == 1);
+    // Dark half of the blink: a new frame, not limited, idle current only.
+    CHECK(ctl.update(EquipmentState::Alarm, 250) == LedStatus::Ok);
+    CHECK(!ctl.last_limited());
+    CHECK(ctl.last_current_ma() == 5);
+    CHECK(ctl.update(EquipmentState::Alarm, 300) == LedStatus::Unchanged);
+    CHECK(!ctl.last_limited());
+    CHECK(ctl.last_current_ma() == 5);
+    CHECK(sim.calls() == 2);
+    // Lit again.
+    CHECK(ctl.update(EquipmentState::Alarm, 500) == LedStatus::Ok);
+    CHECK(ctl.last_limited());
+    CHECK(ctl.last_current_ma() == lit_ma);
+    // A failed send still reports the flag and the estimate of the frame that was rendered.
+    LedSimulator broken;
+    broken.set_fail(true);
+    LedController failing(broken, tight);
+    CHECK(failing.update(EquipmentState::Alarm, 0) == LedStatus::DriverFailed);
+    CHECK(failing.last_limited());
+    CHECK(failing.last_current_ma() == lit_ma);
+    return 0;
+}
+
+static int test_gap_time_near_wrap() {
+    const std::uint32_t kMax = 0xFFFFFFFFu;
+    // 4294967295 mod 500 = 295, mod 3000 = 2295, and 4294967295 / 250 = 17179869 (head = 17179869 mod n).
+    const LedConfig c = small_config();
+    CHECK(render_frame(EquipmentState::Alarm, kMax, c).frame == render_frame(EquipmentState::Alarm, 295, c).frame);
+    CHECK(all_equal(render_frame(EquipmentState::Alarm, kMax, c).frame, kBlack));  // 295 is in the off half
+    CHECK(render_frame(EquipmentState::RfMuted, kMax, c).frame ==
+          render_frame(EquipmentState::RfMuted, 2295, c).frame);
+    CHECK(all_equal(render_frame(EquipmentState::Transmitting, kMax, c).frame, kWhite));
+    CHECK(all_equal(render_frame(EquipmentState::Standby, kMax, c).frame, kSilver));
+    // Chase: 17179869 mod 16 = 13 and 17179869 mod 7 = 0 (7 x 2454267 = 17179869).
+    LedConfig c16 = small_config();
+    c16.led_count = 16;
+    const RenderResult h = render_frame(EquipmentState::Unknown, kMax, c16);
+    CHECK(h.frame.size() == 16);
+    CHECK(h.frame[13] == kSilver);
+    CHECK(h.frame == render_frame(EquipmentState::Unknown, 13 * 250, c16).frame);
+    LedConfig c7 = small_config();
+    c7.led_count = 7;
+    const RenderResult g = render_frame(EquipmentState::Unknown, kMax, c7);
+    CHECK(g.frame.size() == 7);
+    CHECK(g.frame[0] == kSilver);
+    CHECK(g.frame == render_frame(EquipmentState::Unknown, 0, c7).frame);
+    // Sweep of the last 5000 ms before the wrap, default strip: size, estimate and limit always hold.
+    const LedConfig d;
+    for (EquipmentState s : kAllStates) {
+        for (std::uint32_t k = 0; k <= 5000; k += 37) {
+            const RenderResult r = render_frame(s, kMax - k, d);
+            CHECK(r.frame.size() == 56);
+            CHECK(r.current_ma == estimate_current_ma(r.frame));
+            CHECK(r.current_ma <= d.max_current_ma);
+        }
+    }
+    // The controller goes through the wrap: dark half of the blink at the last tick, lit at 0.
+    LedSimulator sim;
+    LedController ctl(sim, c);
+    CHECK(ctl.update(EquipmentState::Alarm, kMax) == LedStatus::Ok);
+    CHECK(all_equal(sim.last(), kBlack));
+    CHECK(ctl.update(EquipmentState::Alarm, 0) == LedStatus::Ok);
+    CHECK(all_equal(sim.last(), kRed));
+    return 0;
+}
+
+static int test_gap_config_keys() {
+    // The same key twice: the last valid value wins and both lines count as applied.
+    const LedConfigResult dup = parse_led_config("led.brightness=10\nled.brightness=20\n");
+    CHECK(dup.applied == 2 && dup.rejected == 0 && dup.config.brightness == 20);
+    // A bad second line does not undo the first one.
+    const LedConfigResult dupbad = parse_led_config("led.brightness=10\nled.brightness=abc\n");
+    CHECK(dupbad.applied == 1 && dupbad.rejected == 1 && dupbad.config.brightness == 10);
+    const LedConfigResult dupceil = parse_led_config("led.count=40\nled.count=999\nled.count=0\n");
+    CHECK(dupceil.applied == 1 && dupceil.rejected == 2 && dupceil.config.led_count == 40);
+    // Empty key, empty key and value, empty value of every key: rejected, defaults kept.
+    const char* empty[] = {"=5", " = 5", "=", "\t=\t", "led.enabled=", "led.brightness=", "led.max_current_ma=",
+                           "led.data_gpio=", "led.count=   "};
+    for (const char* line : empty) {
+        const LedConfigResult r = parse_led_config(line);
+        CHECK(r.applied == 0);
+        CHECK(r.rejected == 1);
+        CHECK(is_default_config(r.config));
+    }
+    // Keys are exact: case, inner spaces, a doubled equal sign, trailing text and inline comments are rejected.
+    const char* exact[] = {"LED.COUNT=5", "led .count=5", "led.count==5", "led.count=5=6", "led.count=5 # five",
+                           "led.count=+5", "led.count=5.0", "led.count 5"};
+    for (const char* line : exact) {
+        const LedConfigResult r = parse_led_config(line);
+        CHECK(r.applied == 0);
+        CHECK(r.rejected == 1);
+        CHECK(is_default_config(r.config));
+    }
+    // Spaces and tabs around the key, the equal sign and the value are fine.
+    const LedConfigResult sp = parse_led_config("  led.count\t=\t7  \n");
+    CHECK(sp.applied == 1 && sp.rejected == 0 && sp.config.led_count == 7);
+    // Blank lines, whitespace-only lines and indented comments are ignored and not counted.
+    const LedConfigResult blank = parse_led_config("   \n  # led.count=3\n\t\n\r\n\n");
+    CHECK(blank.applied == 0 && blank.rejected == 0 && is_default_config(blank.config));
+    // A bad empty-key line at the very end (no newline) still counts once.
+    const LedConfigResult tail = parse_led_config("led.count=7\n=");
+    CHECK(tail.applied == 1 && tail.rejected == 1 && tail.config.led_count == 7);
+    return 0;
+}
+
+struct TestCase {
+    const char* name;
+    int (*run)();
+};
+
+static const TestCase kCases[] = {
+    {"effect_model", test_effect_model},
+    {"breathe_is_triangle", test_breathe_is_triangle},
+    {"unknown_chase", test_unknown_chase},
+    {"current_estimate", test_current_estimate},
+    {"default_is_conservative", test_default_is_conservative},
+    {"current_limit_always_holds", test_current_limit_always_holds},
+    {"brightness", test_brightness},
+    {"disabled_and_budget", test_disabled_and_budget},
+    {"config_parse", test_config_parse},
+    {"config_rejects", test_config_rejects},
+    {"encode_grb", test_encode_grb},
+    {"controller", test_controller},
+    {"gap_tiny_strips", test_gap_tiny_strips},
+    {"gap_zero_current_limit", test_gap_zero_current_limit},
+    {"gap_disabled_over_budget", test_gap_disabled_over_budget},
+    {"gap_last_limited_after_unchanged", test_gap_last_limited_after_unchanged},
+    {"gap_time_near_wrap", test_gap_time_near_wrap},
+    {"gap_config_keys", test_gap_config_keys},
+};
+
+// No argument: run every case. With a case name: run only that one (ctest registers each gap case by name).
+int main(int argc, char** argv) {
     int rc = 0;
-    rc |= test_effect_model();
-    rc |= test_breathe_is_triangle();
-    rc |= test_unknown_chase();
-    rc |= test_current_estimate();
-    rc |= test_default_is_conservative();
-    rc |= test_current_limit_always_holds();
-    rc |= test_brightness();
-    rc |= test_disabled_and_budget();
-    rc |= test_config_parse();
-    rc |= test_config_rejects();
-    rc |= test_encode_grb();
-    rc |= test_controller();
+    bool found = argc < 2;
+    for (const TestCase& tc : kCases) {
+        if (argc >= 2 && std::string(argv[1]) != tc.name) {
+            continue;
+        }
+        found = true;
+        const int r = tc.run();
+        if (r != 0) {
+            std::printf("case %s failed\n", tc.name);
+        }
+        rc |= r;
+    }
+    if (!found) {
+        std::printf("unknown case %s\n", argv[1]);
+        return 2;
+    }
     if (rc == 0) {
         std::printf("led tests passed\n");
     }

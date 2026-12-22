@@ -22,3 +22,14 @@ add_test(NAME test_freshness COMMAND test_freshness)
 add_executable(test_led test_led.cpp)
 target_include_directories(test_led PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_led COMMAND test_led)
+
+# Coverage-gap cases of test_led, each registered on its own so that the CI log lists them by name.
+foreach(gap_case IN ITEMS
+    gap_tiny_strips
+    gap_zero_current_limit
+    gap_disabled_over_budget
+    gap_last_limited_after_unchanged
+    gap_time_near_wrap
+    gap_config_keys)
+  add_test(NAME test_led_${gap_case} COMMAND test_led ${gap_case})
+endforeach()
