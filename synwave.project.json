@@ -13,7 +13,7 @@
   ],
   "deployment_target": "ESP32-P4 touch display",
   "maturity": "scaffolding",
-  "evidence": "none",
+  "evidence": "simulator",
   "hardware_bound": true,
   "family": "Clients",
   "parent": "SYNWAVE-CORE",
