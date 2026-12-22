@@ -2,7 +2,7 @@
 
 The rack front carries two narrow WS2812B-2020 strips (about 56 LEDs in total, roughly 39 cm). The HMI powers and drives them: one data line from the display, a 3.3 V to 5 V level shifter in front of the strips, and a 5 V supply.
 
-Status: simulator only (`evidence` stays `none`). Nothing here has run on real hardware.
+Status: simulator only (`evidence` is `simulator`). Nothing here has run on real hardware.
 
 ## Modules (`core/`)
 

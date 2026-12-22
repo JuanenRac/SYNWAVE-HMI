@@ -12,6 +12,8 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The project manifest now declares `evidence: simulator`: the front-panel LED model, the current limiter, the configuration parser and the controller are tested on the host against a strip simulator with injectable send failures (`tests/test_led.cpp`, run by `ctest` in CI). The front panel has not been validated on real hardware: the project stays hardware bound and maturity stays scaffolding.
+
 - The name and e-mail of the author are now in the file headers and in an author section of the README in the eight languages.
 - README (eight languages): SYNWAVE-UPDATER added to the related repositories.
 - The workflows use the newer pinned versions of the actions they call.
