@@ -10,6 +10,11 @@ All notable changes to this project are documented here.
 - The firmware opens the native USB port, keeps the link with the compute module and follows the received state (`core/panel_app.hpp`, `main/app_main.cpp`); there is no screen or LED strip driver yet, so changes are written to the console on UART0. It never waits to write. The loop is tested on a PC; the firmware is compiled in CI only.
 - Proposed interface between `synwave-hmi-link` and the supervisor (`docs/SUPERVISOR_INTERFACE.md`): one mute order over a local socket (`supervisor.socket`, `supervisor.timeout_ms`), with a simulated supervisor for the tests. An order without an answer stays unconfirmed. No supervisor serves it yet, and without the socket a mute is answered as failed.
 - The front-panel LEDs follow the received state, and no healthy state is shown without a link, with data older than 3 s or with an RF reading that is missing or contradicts the state.
+
+## [0.0.2] - First release
+
+### Added
+
 - Manual package build (`package-build.yml`, started by hand): the ESP32-P4 images (application and complete), with `SHA256SUMS` and a build-provenance attestation. The files are not signed and no release is published by it.
 - Front-panel LED control, host-tested with a simulator only (nothing has run on real hardware): a model that turns the equipment state (transmitting, RF mute, alarm, standby, unknown) into a colour and a pattern in the SYNWAVE colours, an estimate of the strip current, a limiter that always keeps the estimate under the configured limit, an abstract strip driver with a host simulator, and a controller that sends only changed frames.
 - LED settings read from the configuration file (`led.enabled`, `led.count`, `led.brightness`, `led.max_current_ma`, `led.data_gpio`) with conservative defaults (brightness 64, 500 mA, 56 LEDs, GPIO4) and hard ceilings; a sample file and the wiring notes are in `docs/`.
