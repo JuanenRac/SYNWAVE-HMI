@@ -62,7 +62,7 @@ Es erreicht das Rechenmodul über eine eigene USB-Verbindung ohne Netzwerkadress
 
 ## 🔧 Was heute vorhanden ist
 
-Ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel und der LED-Steuerung der Frontplatte (Zustand zu Farbe und Muster, Helligkeits- und Stromgrenzen aus der Konfigurationsdatei, ein abstrakter Streifentreiber mit Simulator) und eine minimale ESP-IDF-Anwendung, die nur startet und protokolliert. Nur der Simulator wurde ausgeführt: noch kein Displaytreiber und kein Treiber für die echten Streifen.
+Ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel und der LED-Steuerung der Frontplatte (Zustand zu Farbe und Muster, Helligkeits- und Stromgrenzen aus der Konfigurationsdatei, ein abstrakter Streifentreiber mit Simulator), die USB-Verbindung zum Rechenmodul (`USB_PROTOCOL.md`) und eine ESP-IDF-Anwendung, die den USB-Port öffnet, dem empfangenen Zustand folgt und seine Änderungen protokolliert. Nur Simulatoren wurden ausgeführt: noch kein Displaytreiber und kein Treiber für die echten Streifen.
 
 ## 📊 Projektstatus
 

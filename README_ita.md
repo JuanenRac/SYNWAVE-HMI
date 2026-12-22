@@ -62,7 +62,7 @@ Raggiunge il modulo di calcolo con un collegamento USB dedicato, senza indirizzo
 
 ## 🔧 Cosa c'è oggi
 
-Un nucleo C++ testato sul computer con la regola di validità temporale e il controllo dei LED del frontale (stato verso colore e schema, limiti di luminosità e di corrente letti dal file di configurazione, un driver astratto per le strisce con simulatore) e un'applicazione ESP-IDF minima che si avvia e scrive nel log. È stato eseguito solo il simulatore: ancora senza driver del display né delle strisce reali.
+Un nucleo C++ testato sul computer con la regola di validità temporale e il controllo dei LED del frontale (stato verso colore e schema, limiti di luminosità e di corrente letti dal file di configurazione, un driver astratto per le strisce con simulatore), il collegamento USB con il modulo di calcolo (`USB_PROTOCOL.md`) e un'applicazione ESP-IDF che apre la porta USB, segue lo stato ricevuto e ne registra i cambiamenti. Sono stati eseguiti solo simulatori: ancora senza driver del display né delle strisce reali.
 
 ## 📊 Stato del progetto
 

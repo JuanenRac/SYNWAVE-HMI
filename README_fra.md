@@ -62,7 +62,7 @@ Elle atteint le module de calcul par une liaison USB dédiée, sans adresse rés
 
 ## 🔧 Ce qui existe aujourd'hui
 
-Un cœur C++ testé sur ordinateur avec la règle de fraîcheur et la commande des LED de la façade (état vers couleur et motif, limites de luminosité et de courant lues dans le fichier de configuration, un pilote de bandeau abstrait avec simulateur), et une application ESP-IDF minimale qui démarre et journalise seulement. Seul le simulateur a tourné : pas encore de pilote d'écran ni de pilote des vrais bandeaux.
+Un cœur C++ testé sur ordinateur avec la règle de fraîcheur et la commande des LED de la façade (état vers couleur et motif, limites de luminosité et de courant lues dans le fichier de configuration, un pilote de bandeau abstrait avec simulateur), la liaison USB avec le module de calcul (`USB_PROTOCOL.md`) et une application ESP-IDF qui ouvre le port USB, suit l'état reçu et journalise ses changements. Seuls des simulateurs ont tourné : pas encore de pilote d'écran ni de pilote des vrais bandeaux.
 
 ## 📊 État du projet
 

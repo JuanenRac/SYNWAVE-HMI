@@ -62,7 +62,7 @@ Llega al módulo de cómputo por un enlace USB dedicado, sin dirección de red. 
 
 ## 🔧 Qué hay hoy
 
-Un núcleo C++ probado en el ordenador con la regla de caducidad y el control de los LED del frontal (estado a color y patrón, límites de brillo y de corriente leídos del fichero de configuración, un controlador abstracto de tira con simulador), y una aplicación ESP-IDF mínima que solo arranca y escribe en el registro. Solo se ha ejecutado el simulador: todavía sin controlador de pantalla ni de las tiras reales.
+Un núcleo C++ probado en el ordenador con la regla de caducidad y el control de los LED del frontal (estado a color y patrón, límites de brillo y de corriente leídos del fichero de configuración, un controlador abstracto de tira con simulador), el enlace USB con el módulo de cómputo (`USB_PROTOCOL.md`) y una aplicación ESP-IDF que abre el puerto USB, sigue el estado recibido y registra sus cambios. Solo se han ejecutado simuladores: todavía sin controlador de pantalla ni de las tiras reales.
 
 ## 📊 Estado del proyecto
 
