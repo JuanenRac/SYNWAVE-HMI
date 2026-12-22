@@ -59,13 +59,32 @@ private:
 
 enum class LedStatus { Ok, Unchanged, DriverFailed };
 
+// Turns a wrapping 32-bit millisecond tick into a 64-bit time that keeps counting, so the effect phase does not
+// jump when the tick wraps (every 49.7 days). It needs to be called at least once per wrap period.
+class ExtendedClock {
+public:
+    std::uint64_t extend(std::uint32_t now_ms) {
+        if (started_ && now_ms < last_) {
+            ++epoch_;
+        }
+        started_ = true;
+        last_ = now_ms;
+        return (static_cast<std::uint64_t>(epoch_) << 32) | now_ms;
+    }
+
+private:
+    std::uint32_t last_ = 0;
+    std::uint32_t epoch_ = 0;
+    bool started_ = false;
+};
+
 // Renders the state and sends the frame only when it changed. A failed send is retried on the next call.
 class LedController {
 public:
     LedController(LedDriver& driver, const LedConfig& config) : driver_(driver), config_(config) {}
 
     LedStatus update(EquipmentState state, std::uint32_t now_ms) {
-        RenderResult r = render_frame(state, now_ms, config_);
+        RenderResult r = render_frame(state, clock_.extend(now_ms), config_);
         last_current_ma_ = r.current_ma;
         last_limited_ = r.limited;
         if (have_sent_ && r.frame == sent_) {
@@ -86,6 +105,7 @@ public:
 private:
     LedDriver& driver_;
     LedConfig config_;
+    ExtendedClock clock_;
     std::vector<Rgb> sent_;
     bool have_sent_ = false;
     std::uint32_t last_current_ma_ = 0;

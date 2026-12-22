@@ -30,6 +30,7 @@ foreach(gap_case IN ITEMS
     gap_disabled_over_budget
     gap_last_limited_after_unchanged
     gap_time_near_wrap
+    clock_wrap_keeps_phase
     gap_config_keys)
   add_test(NAME test_led_${gap_case} COMMAND test_led ${gap_case})
 endforeach()

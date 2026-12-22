@@ -442,12 +442,39 @@ static int test_gap_time_near_wrap() {
             CHECK(r.current_ma <= d.max_current_ma);
         }
     }
-    // The controller goes through the wrap: dark half of the blink at the last tick, lit at 0.
+    // The controller goes through the wrap without a phase jump: the clock keeps counting (see the next test),
+    // so tick 0 after the wrap is 2^32 ms, which is 296 mod 500 and still in the dark half of the blink.
     LedSimulator sim;
     LedController ctl(sim, c);
     CHECK(ctl.update(EquipmentState::Alarm, kMax) == LedStatus::Ok);
     CHECK(all_equal(sim.last(), kBlack));
-    CHECK(ctl.update(EquipmentState::Alarm, 0) == LedStatus::Ok);
+    CHECK(ctl.update(EquipmentState::Alarm, 0) == LedStatus::Unchanged);
+    CHECK(all_equal(sim.last(), kBlack));
+    return 0;
+}
+
+static int test_clock_wrap_keeps_phase() {
+    // A 32-bit tick wraps every 4294967296 ms, which is not a multiple of the pattern periods, so a wrap used to
+    // restart the phase. The extended clock continues the count instead.
+    ExtendedClock clk;
+    CHECK(clk.extend(10) == 10);
+    CHECK(clk.extend(0xFFFFFFFFu) == 0xFFFFFFFFull);
+    CHECK(clk.extend(0) == 0x100000000ull);
+    CHECK(clk.extend(5) == 0x100000005ull);
+    CHECK(clk.extend(0xFFFFFFFFu) == 0x1FFFFFFFFull);
+    CHECK(clk.extend(1) == 0x200000001ull);
+    // Same time from the same state gives the same frame on both sides of the wrap, i.e. it follows the 64-bit time.
+    const LedConfig c = small_config();
+    const std::uint64_t wrapped = 0x100000000ull;  // tick 0 after the first wrap
+    CHECK(render_frame(EquipmentState::Alarm, wrapped, c).frame == render_frame(EquipmentState::Alarm, wrapped % 500, c).frame);
+    // Alarm period 500 ms: 4294967295 mod 500 = 295 (dark) and the next millisecond is 296 (dark) - no jump to lit.
+    LedSimulator sim;
+    LedController ctl(sim, c);
+    CHECK(ctl.update(EquipmentState::Alarm, 0xFFFFFFFFu) == LedStatus::Ok);
+    CHECK(all_equal(sim.last(), kBlack));
+    CHECK(ctl.update(EquipmentState::Alarm, 0) == LedStatus::Unchanged);
+    // 500 ms after the wrap the blink is lit again, in step with where it would have been without the wrap.
+    CHECK(ctl.update(EquipmentState::Alarm, 204) == LedStatus::Ok);  // 2^32 + 204 = 500 * k + 0
     CHECK(all_equal(sim.last(), kRed));
     return 0;
 }
@@ -514,6 +541,7 @@ static const TestCase kCases[] = {
     {"gap_disabled_over_budget", test_gap_disabled_over_budget},
     {"gap_last_limited_after_unchanged", test_gap_last_limited_after_unchanged},
     {"gap_time_near_wrap", test_gap_time_near_wrap},
+    {"clock_wrap_keeps_phase", test_clock_wrap_keeps_phase},
     {"gap_config_keys", test_gap_config_keys},
 };
 

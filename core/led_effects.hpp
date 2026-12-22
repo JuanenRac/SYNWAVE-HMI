@@ -66,10 +66,10 @@ inline std::uint32_t estimate_current_ma(const std::vector<Rgb>& frame) {
 
 namespace detail {
 
-// Intensity 0..255 of a pattern at time t.
-constexpr std::uint32_t intensity(Pattern pattern, std::uint32_t period_ms, std::uint32_t t_ms) {
+// Intensity 0..255 of a pattern at time t (64-bit, so the phase does not jump when a 32-bit clock wraps).
+constexpr std::uint32_t intensity(Pattern pattern, std::uint32_t period_ms, std::uint64_t t_ms) {
     const std::uint32_t period = period_ms == 0 ? 1 : period_ms;
-    const std::uint32_t phase = t_ms % period;
+    const std::uint32_t phase = static_cast<std::uint32_t>(t_ms % period);
     switch (pattern) {
         case Pattern::Solid: return 255;
         case Pattern::Blink: return phase < period / 2 ? 255 : 0;
@@ -100,7 +100,7 @@ struct RenderResult {
 };
 
 // Frame for the strips. Order of the limits: global brightness first, then the current limit (which always wins).
-inline RenderResult render_frame(EquipmentState state, std::uint32_t t_ms, const LedConfig& cfg) {
+inline RenderResult render_frame(EquipmentState state, std::uint64_t t_ms, const LedConfig& cfg) {
     RenderResult out;
     const std::size_t n = cfg.led_count < kLedCountMax ? cfg.led_count : kLedCountMax;
     out.frame.assign(n, kBlack);
@@ -117,7 +117,8 @@ inline RenderResult render_frame(EquipmentState state, std::uint32_t t_ms, const
         std::uint32_t lvl = level;
         if (spec.pattern == Pattern::Chase) {
             // A short bright run moving along the strip; the rest stays dark.
-            const std::uint32_t head = (t_ms / (spec.period_ms / 8 == 0 ? 1 : spec.period_ms / 8)) % n;
+            const std::uint64_t step = spec.period_ms / 8 == 0 ? 1 : spec.period_ms / 8;
+            const std::size_t head = static_cast<std::size_t>((t_ms / step) % n);
             const std::size_t dist = (i + n - head) % n;
             lvl = dist == 0 ? 255 : (dist == 1 ? 96 : 0);
         }
