@@ -17,6 +17,10 @@ All notable changes to this project are documented here.
 - Proposed interface between `synwave-hmi-link` and the supervisor (`docs/SUPERVISOR_INTERFACE.md`): one mute order over a local socket (`supervisor.socket`, `supervisor.timeout_ms`), with a simulated supervisor for the tests. An order without an answer stays unconfirmed. No supervisor serves it yet, and without the socket a mute is answered as failed.
 - The front-panel LEDs follow the received state, and no healthy state is shown without a link, with data older than 3 s or with an RF reading that is missing or contradicts the state.
 
+### Changed
+
+- README (eight languages) and architecture page brought up to date from the shared sources: the screen of the display and the USB link with the compute module.
+
 ## [0.0.2] - First release
 
 ### Added

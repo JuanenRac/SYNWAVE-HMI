@@ -58,11 +58,19 @@ SYNWAVE est un projet d'émetteur-excitateur numérique FM (87-108 MHz) et DAB (
   <img src="images/architecture.svg" alt="Architecture" width="100%">
 </p>
 
-Elle atteint le module de calcul par une liaison USB dédiée, sans adresse réseau. Ce n'est pas un élément de sécurité : une valeur périmée est affichée comme telle, jamais comme zéro ou valide.
+Elle atteint le module de calcul par une liaison USB dédiée, choisie par défaut, ou lit SYNWAVE-SERVER par le réseau. Ce n'est pas un élément de sécurité : une valeur périmée est affichée comme telle, jamais comme zéro ou valide.
+
+### L'écran
+
+- Le seul ordre de l'écran est la demande de coupure, après une question ; rien n'y arme ni n'émet. La RF n'est affichée coupée que lorsque c'est confirmé.
+- Par le réseau, il utilise le jeton d'un utilisateur autorisé à lire et à couper, jamais d'un administrateur ; le HTTP non chiffré est refusé tant qu'il n'est pas activé. Le mot de passe Wi-Fi et le jeton sont gardés dans une mémoire non chiffrée.
+- Les mises à jour depuis GitHub ou depuis un paquet envoyé à l'écran sont désactivées par défaut, exigent qu'une personne appuie sur Installer et n'acceptent qu'une image signée et plus récente de ce projet, avec retour arrière.
+
+`docs/PANEL.md`
 
 ## 🔧 Ce qui existe aujourd'hui
 
-Un cœur C++ testé sur ordinateur avec la règle de fraîcheur et la commande des LED de la façade (état vers couleur et motif, limites de luminosité et de courant lues dans le fichier de configuration, un pilote de bandeau abstrait avec simulateur), et une application ESP-IDF minimale qui démarre et journalise seulement. Seul le simulateur a tourné : pas encore de pilote d'écran ni de pilote des vrais bandeaux.
+Micrologiciel pour un écran ESP32-P4 de 7 pouces (1024 x 600) avec des pages d'état, de réseau, de serveur, de réglages et de mises à jour, cinq thèmes et huit langues ; un cœur C++ testé sur ordinateur avec la règle de fraîcheur, la commande des LED de la façade (avec simulateur) et la liaison USB avec le module de calcul (`USB_PROTOCOL.md`). Il est compilé en CI et ses écrans sont dessinés par un simulateur : il n'a pas été essayé sur un écran, et il n'y a pas encore de pilote pour les vrais bandeaux de LED.
 
 ## 📊 État du projet
 

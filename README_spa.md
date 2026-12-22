@@ -58,11 +58,19 @@ SYNWAVE es un proyecto de transmisor y excitador digital FM (87-108 MHz) y DAB (
   <img src="images/architecture.svg" alt="Arquitectura" width="100%">
 </p>
 
-Llega al módulo de cómputo por un enlace USB dedicado, sin dirección de red. No es un elemento de seguridad: un dato caducado se muestra como caducado, nunca como cero ni como correcto.
+Llega al módulo de cómputo por un enlace USB dedicado, el predeterminado, o lee SYNWAVE-SERVER por la red. No es un elemento de seguridad: un dato caducado se muestra como caducado, nunca como cero ni como correcto.
+
+### La pantalla
+
+- La única orden de la pantalla es pedir el silencio, tras una pregunta; nada en ella arma ni transmite. La RF solo se muestra silenciada cuando eso está confirmado.
+- Por la red usa el token de un usuario que pueda leer y silenciar, nunca un administrador; HTTP sin cifrar se rechaza salvo que se active. La contraseña de la Wi-Fi y el token se guardan en una memoria sin cifrar.
+- Las actualizaciones desde GitHub o desde un paquete enviado a la pantalla vienen apagadas, exigen que alguien pulse Instalar y solo admiten una imagen firmada y más nueva de este proyecto, con vuelta atrás.
+
+`docs/PANEL.md`
 
 ## 🔧 Qué hay hoy
 
-Un núcleo C++ probado en el ordenador con la regla de caducidad y el control de los LED del frontal (estado a color y patrón, límites de brillo y de corriente leídos del fichero de configuración, un controlador abstracto de tira con simulador), y una aplicación ESP-IDF mínima que solo arranca y escribe en el registro. Solo se ha ejecutado el simulador: todavía sin controlador de pantalla ni de las tiras reales.
+Firmware para una pantalla ESP32-P4 de 7 pulgadas (1024 x 600) con páginas de estado, red, servidor, ajustes y actualizaciones, cinco temas y ocho idiomas; un núcleo C++ probado en el ordenador con la regla de caducidad, el control de los LED del frontal (con simulador) y el enlace USB con el módulo de cómputo (`USB_PROTOCOL.md`). Se compila en CI y sus pantallas las dibuja un simulador: no se ha probado en una pantalla y todavía no hay controlador para las tiras de LED reales.
 
 ## 📊 Estado del proyecto
 
