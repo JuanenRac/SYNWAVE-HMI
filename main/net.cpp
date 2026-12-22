@@ -1,0 +1,183 @@
+// =============================================================================
+// SYNWAVE - main/net.cpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+#include "net.hpp"
+
+#include <atomic>
+#include <cstdio>
+#include <mutex>
+#include <optional>
+#include <string>
+
+#include "esp_crt_bundle.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "link/server_state.hpp"
+
+namespace synwave::hmi::net {
+
+namespace {
+
+constexpr const char* TAG = "net";
+constexpr std::size_t kMaxAnswer = 48 * 1024;
+constexpr std::uint32_t kPollMs = 1000;
+
+std::mutex g_lock;  // guards everything below it
+Settings g_settings;
+unsigned g_generation = 0;
+std::optional<StateReport> g_report;
+std::uint64_t g_report_ms = 0;
+NetMute g_mute = NetMute::None;
+Identity g_identity;
+std::atomic<bool> g_mute_asked{false};
+
+std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time() / 1000); }
+
+// The body of the answer when its status is the wanted one, otherwise empty. A redirect is never followed: the token
+// goes only to the address that was set.
+std::string ask(const Settings& s, const char* path, const std::string* body, int wanted) {
+    const std::string url = server_base(s) + path;
+    esp_http_client_config_t config = {};
+    config.url = url.c_str();
+    config.method = body == nullptr ? HTTP_METHOD_GET : HTTP_METHOD_POST;
+    config.timeout_ms = 2500;
+    config.disable_auto_redirect = true;
+    config.crt_bundle_attach = esp_crt_bundle_attach;
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == nullptr) {
+        return {};
+    }
+    const std::string bearer = "Bearer " + s.token;
+    esp_http_client_set_header(client, "Authorization", bearer.c_str());
+    if (body != nullptr) {
+        esp_http_client_set_header(client, "Content-Type", "application/json");
+    }
+    std::string answer;
+    const int length = body == nullptr ? 0 : static_cast<int>(body->size());
+    if (esp_http_client_open(client, length) == ESP_OK &&
+        (length == 0 || esp_http_client_write(client, body->data(), length) == length) &&
+        esp_http_client_fetch_headers(client) >= 0 && esp_http_client_get_status_code(client) == wanted) {
+        char chunk[1024];
+        int got = 0;
+        while ((got = esp_http_client_read(client, chunk, sizeof chunk)) > 0 && answer.size() < kMaxAnswer) {
+            answer.append(chunk, static_cast<std::size_t>(got));
+        }
+        if (got != 0 || !esp_http_client_is_complete_data_received(client)) {
+            answer.clear();  // cut or too long
+        }
+    }
+    esp_http_client_cleanup(client);
+    return answer;
+}
+
+std::string new_command_id() {
+    char text[40];
+    std::snprintf(text, sizeof text, "hmi-%08x%08x%08x", static_cast<unsigned>(esp_random()),
+                  static_cast<unsigned>(esp_random()), static_cast<unsigned>(esp_random()));
+    return text;
+}
+
+void run(void*) {
+    unsigned seen = 0;
+    std::string server_time;
+    std::uint64_t last_poll = 0;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+        Settings s;
+        Identity who;
+        unsigned generation = 0;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            s = g_settings;
+            who = g_identity;
+            generation = g_generation;
+        }
+        if (s.source != Source::Network || !server_usable(s)) {
+            g_mute_asked = false;
+            continue;
+        }
+        if (g_mute_asked.exchange(false)) {
+            const std::string body = mute_command(new_command_id(), who.actor, server_time);
+            const bool taken = !who.actor.empty() && !ask(s, "/api/v1/rf/inhibit", &body, 202).empty();
+            const std::lock_guard<std::mutex> lock(g_lock);
+            g_mute = taken ? NetMute::Pending : NetMute::Failed;
+            last_poll = 0;
+            continue;
+        }
+        const std::uint64_t asked = now_ms();
+        if (generation == seen && asked - last_poll < kPollMs) {
+            continue;
+        }
+        seen = generation;
+        last_poll = asked;
+        if (who.actor.empty()) {
+            who = parse_identity(ask(s, "/api/v1/me", nullptr, 200));
+        }
+        const std::string system = ask(s, "/api/v1/system", nullptr, 200);
+        const std::string telemetry = system.empty() ? std::string() : ask(s, "/api/v1/telemetry", nullptr, 200);
+        const std::string alarms = telemetry.empty() ? std::string() : ask(s, "/api/v1/alarms", nullptr, 200);
+        if (!system.empty()) {
+            server_time = answer_time(system);
+        }
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation != g_generation) {
+            continue;  // the settings changed while asking: the answer is of another server
+        }
+        g_identity = who;
+        if (alarms.empty()) {
+            g_report.reset();
+            if (g_mute == NetMute::Pending || g_mute == NetMute::Confirmed) {
+                g_mute = NetMute::Unconfirmed;
+            }
+            ESP_LOGD(TAG, "no answer from the server");
+            continue;
+        }
+        g_report = report_from_server(system, telemetry, alarms);
+        g_report_ms = asked;  // the age counts from before the question
+        const NetMute told = parse_mute_request(system);
+        if (told != NetMute::None || g_mute != NetMute::Failed) {
+            g_mute = told;
+        }
+    }
+}
+
+}  // namespace
+
+void configure(const Settings& settings) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    const bool other = settings.server_url != g_settings.server_url || settings.token != g_settings.token ||
+                       settings.source != g_settings.source || settings.allow_plain_http != g_settings.allow_plain_http;
+    g_settings = settings;
+    if (other) {
+        ++g_generation;
+        g_identity = Identity();
+        g_report.reset();
+        g_mute = NetMute::None;
+    }
+}
+
+void start(const Settings& settings) {
+    configure(settings);
+    xTaskCreate(run, "server", 10240, nullptr, 5, nullptr);
+}
+
+void mute() { g_mute_asked = true; }
+
+Snapshot snapshot(std::uint64_t now) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    Snapshot out;
+    const std::uint64_t elapsed = g_report && now > g_report_ms ? now - g_report_ms : 0;
+    out.linked = g_report.has_value() && elapsed <= kStaleAfterMs;
+    out.state = panel_state(g_report, elapsed);
+    out.mute = g_mute;
+    out.may_mute = server_usable(g_settings) && g_identity.may_mute;
+    return out;
+}
+
+}  // namespace synwave::hmi::net

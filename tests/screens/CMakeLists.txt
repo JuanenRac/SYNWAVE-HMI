@@ -1,0 +1,27 @@
+# =============================================================================
+# SYNWAVE - tests/screens/CMakeLists.txt
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+# The screen simulator: main/ui.cpp (the real screens, LVGL 9) built for a computer, one picture per language, theme
+# and page. Built by the workflow hmi-screens.yml; neither the tests nor the firmware know this folder.
+cmake_minimum_required(VERSION 3.22)
+project(synwave_hmi_screens C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include(FetchContent)
+set(LV_CONF_PATH "${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h" CACHE STRING "" FORCE)
+set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(CONFIG_LV_BUILD_DEMOS OFF CACHE BOOL "" FORCE)
+# the version main/idf_component.yml asks for (v9.3.0)
+FetchContent_Declare(lvgl GIT_REPOSITORY https://github.com/lvgl/lvgl.git GIT_TAG c033a98afddd65aaafeebea625382a94020fe4a7)
+FetchContent_MakeAvailable(lvgl)
+
+set(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+file(GLOB FONTS "${ROOT}/main/fonts/*.c")
+add_executable(synwave_screens main.cpp "${ROOT}/main/ui.cpp" ${FONTS})
+target_include_directories(synwave_screens PRIVATE "${ROOT}/main" "${ROOT}/core")
+target_compile_options(synwave_screens PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Werror>)
+target_compile_definitions(synwave_screens PRIVATE LV_CONF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h")
+target_link_libraries(synwave_screens PRIVATE lvgl m)
