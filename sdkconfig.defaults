@@ -21,3 +21,6 @@ CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 # The native USB port carries the data of the compute module: the console stays on UART0 and never on USB.
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# The link loop runs in the main task and reads JSON messages.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
