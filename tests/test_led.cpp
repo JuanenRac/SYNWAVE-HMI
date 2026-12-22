@@ -302,6 +302,25 @@ static int test_gap_tiny_strips() {
     return 0;
 }
 
+static int test_config_rejects_zero_current() {
+    // 0 mA would switch every LED off and report the strip over budget: it is refused, the default stays.
+    const LedConfigResult z = parse_led_config("led.max_current_ma=0");
+    CHECK(z.applied == 0 && z.rejected == 1 && z.config.max_current_ma == 500);
+    CHECK(z.first_error != nullptr && std::string(z.first_error).find("between 1 and 1000") != std::string::npos);
+    CHECK(parse_led_config("led.count=7").first_error == nullptr);
+    // A rejected 0 does not undo an earlier valid value, and 1 mA is the smallest accepted limit.
+    const LedConfigResult after = parse_led_config("led.max_current_ma=300\nled.max_current_ma=0\n");
+    CHECK(after.applied == 1 && after.rejected == 1 && after.config.max_current_ma == 300);
+    const LedConfigResult one = parse_led_config("led.max_current_ma=1");
+    CHECK(one.applied == 1 && one.rejected == 0 && one.config.max_current_ma == 1);
+    // The strip-disabled flag does not change the budget check: over_budget is computed anyway.
+    LedConfig off;
+    off.enabled = false;
+    off.max_current_ma = 1;
+    CHECK(render_frame(EquipmentState::Transmitting, 0, off).over_budget);
+    return 0;
+}
+
 static int test_gap_zero_current_limit() {
     // A limit of 0 mA can never be met by a strip with LEDs (each one idles at 1 mA): all dark and reported.
     LedConfig c;
@@ -332,9 +351,9 @@ static int test_gap_zero_current_limit() {
     CHECK(!ok.over_budget);
     edge.max_current_ma = 4;
     CHECK(render_frame(EquipmentState::Transmitting, 0, edge).over_budget);
-    // The configuration file may ask for 0 mA, and the parser keeps it.
+    // The configuration file cannot ask for 0 mA: the parser rejects it and keeps the default.
     const LedConfigResult p = parse_led_config("led.max_current_ma=0");
-    CHECK(p.applied == 1 && p.rejected == 0 && p.config.max_current_ma == 0);
+    CHECK(p.applied == 0 && p.rejected == 1 && p.config.max_current_ma == 500);
     // The controller reports it too.
     LedSimulator sim;
     LedController ctl(sim, c);
@@ -537,6 +556,7 @@ static const TestCase kCases[] = {
     {"encode_grb", test_encode_grb},
     {"controller", test_controller},
     {"gap_tiny_strips", test_gap_tiny_strips},
+    {"config_rejects_zero_current", test_config_rejects_zero_current},
     {"gap_zero_current_limit", test_gap_zero_current_limit},
     {"gap_disabled_over_budget", test_gap_disabled_over_budget},
     {"gap_last_limited_after_unchanged", test_gap_last_limited_after_unchanged},
