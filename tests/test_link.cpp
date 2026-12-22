@@ -197,7 +197,11 @@ int session_on_a_simulated_port() {
     CHECK(panel.led_state(now) == EquipmentState::Unknown);
     CHECK(!panel.linked(now) && !service.linked(now) && service.silent(now));
     leds.update(panel.led_state(now), static_cast<std::uint32_t>(now));
-    CHECK(strip.last().front() != strip.last().back());
+    int lit = 0;
+    for (const Rgb& p : strip.last()) {
+        lit += p != kBlack ? 1 : 0;
+    }
+    CHECK(lit == 2);  // the running dot and its tail, not a whole healthy strip
 
     // Back: a greeting, the whole state again, nothing old.
     source.report = report("DISARMED_READY", "MUTED");
