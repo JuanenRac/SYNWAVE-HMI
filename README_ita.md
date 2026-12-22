@@ -62,14 +62,14 @@ Raggiunge il modulo di calcolo con un collegamento USB dedicato, senza indirizzo
 
 ## 🔧 Cosa c'è oggi
 
-Un nucleo C++ testato sul computer con la regola di validità temporale e un'applicazione ESP-IDF minima che si avvia e scrive nel log. Ancora senza driver del display.
+Un nucleo C++ testato sul computer con la regola di validità temporale e il controllo dei LED del frontale (stato verso colore e schema, limiti di luminosità e di corrente letti dal file di configurazione, un driver astratto per le strisce con simulatore) e un'applicazione ESP-IDF minima che si avvia e scrive nel log. È stato eseguito solo il simulatore: ancora senza driver del display né delle strisce reali.
 
 ## 📊 Stato del progetto
 
 | Voce | Stato |
 |---|---|
 | Scheletro, test e CI | 🟡 |
-| Funzioni | 💡 |
+| Funzioni | 🟡 |
 | Validazione su hardware reale | 🔴 |
 
 🟡 avviato, 💡 previsto, 🔴 non fatto.
