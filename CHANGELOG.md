@@ -19,7 +19,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- README (eight languages) and architecture page brought up to date from the shared sources: the USB link with the compute module.
+- README (eight languages) and architecture page brought up to date from the shared sources: the screen of the display and the USB link with the compute module.
 
 ## [0.0.2] - First release
 

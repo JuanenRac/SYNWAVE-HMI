@@ -58,11 +58,19 @@ SYNWAVE ist ein Projekt für einen digitalen FM- (87-108 MHz) und DAB-Sender und
   <img src="images/architecture.svg" alt="Architektur" width="100%">
 </p>
 
-Es erreicht das Rechenmodul über eine eigene USB-Verbindung ohne Netzwerkadresse. Es ist kein Sicherheitselement: Veraltete Werte erscheinen als veraltet, nie als null oder gültig.
+Es erreicht das Rechenmodul über eine eigene USB-Verbindung, die Voreinstellung, oder liest SYNWAVE-SERVER über das Netzwerk. Es ist kein Sicherheitselement: Veraltete Werte erscheinen als veraltet, nie als null oder gültig.
+
+### Der Bildschirm
+
+- Der einzige Befehl des Bildschirms ist die Anforderung zum Stummschalten, nach einer Rückfrage; nichts darauf schaltet scharf oder sendet. Die HF erscheint nur dann als stumm, wenn das bestätigt ist.
+- Über das Netzwerk verwendet er das Token eines Benutzers, der lesen und stummschalten darf, nie eines Administrators; unverschlüsseltes HTTP wird abgelehnt, solange es nicht eingeschaltet ist. WLAN-Passwort und Token liegen in einem unverschlüsselten Speicher.
+- Updates aus GitHub oder aus einem an den Bildschirm gesendeten Paket sind standardmäßig aus, verlangen, dass jemand Installieren drückt, und akzeptieren nur ein signiertes, neueres Abbild dieses Projekts, mit Rückfall.
+
+`docs/PANEL.md`
 
 ## 🔧 Was heute vorhanden ist
 
-Ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel und der LED-Steuerung der Frontplatte (Zustand zu Farbe und Muster, Helligkeits- und Stromgrenzen aus der Konfigurationsdatei, ein abstrakter Streifentreiber mit Simulator), die USB-Verbindung zum Rechenmodul (`USB_PROTOCOL.md`) und eine ESP-IDF-Anwendung, die den USB-Port öffnet, dem empfangenen Zustand folgt und seine Änderungen protokolliert. Nur Simulatoren wurden ausgeführt: noch kein Displaytreiber und kein Treiber für die echten Streifen.
+Firmware für ein 7-Zoll-Display mit ESP32-P4 (1024 x 600) mit Seiten für Zustand, Netzwerk, Server, Einstellungen und Updates, fünf Themes und acht Sprachen; ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel, der LED-Steuerung der Frontplatte (mit Simulator) und der USB-Verbindung zum Rechenmodul (`USB_PROTOCOL.md`). Es wird in der CI gebaut und seine Bildschirme zeichnet ein Simulator: auf einem Display wurde es nicht erprobt, und für die echten LED-Streifen gibt es noch keinen Treiber.
 
 ## 📊 Projektstatus
 

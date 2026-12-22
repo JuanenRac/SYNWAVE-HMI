@@ -58,11 +58,19 @@ SYNWAVE è un progetto di trasmettitore ed eccitatore digitale FM (87-108 MHz) e
   <img src="images/architecture.svg" alt="Architettura" width="100%">
 </p>
 
-Raggiunge il modulo di calcolo con un collegamento USB dedicato, senza indirizzo di rete. Non è un elemento di sicurezza: un dato scaduto è mostrato come scaduto, mai come zero o valido.
+Raggiunge il modulo di calcolo con un collegamento USB dedicato, quello predefinito, oppure legge SYNWAVE-SERVER in rete. Non è un elemento di sicurezza: un dato scaduto è mostrato come scaduto, mai come zero o valido.
+
+### Lo schermo
+
+- L'unico comando dello schermo è la richiesta di silenziamento, dopo una domanda; nulla su di esso arma o trasmette. La RF è mostrata silenziata solo quando è confermato.
+- In rete usa il token di un utente che può leggere e silenziare, mai di un amministratore; l'HTTP in chiaro è rifiutato se non viene attivato. La password del Wi-Fi e il token sono conservati in una memoria non cifrata.
+- Gli aggiornamenti da GitHub o da un pacchetto inviato allo schermo sono disattivati per impostazione predefinita, richiedono che qualcuno prema Installa e accettano solo un'immagine firmata e più recente di questo progetto, con ripristino.
+
+`docs/PANEL.md`
 
 ## 🔧 Cosa c'è oggi
 
-Un nucleo C++ testato sul computer con la regola di validità temporale e il controllo dei LED del frontale (stato verso colore e schema, limiti di luminosità e di corrente letti dal file di configurazione, un driver astratto per le strisce con simulatore), il collegamento USB con il modulo di calcolo (`USB_PROTOCOL.md`) e un'applicazione ESP-IDF che apre la porta USB, segue lo stato ricevuto e ne registra i cambiamenti. Sono stati eseguiti solo simulatori: ancora senza driver del display né delle strisce reali.
+Firmware per un display ESP32-P4 da 7 pollici (1024 x 600) con pagine di stato, rete, server, impostazioni e aggiornamenti, cinque temi e otto lingue; un nucleo C++ testato sul computer con la regola di validità temporale, il controllo dei LED del frontale (con simulatore) e il collegamento USB con il modulo di calcolo (`USB_PROTOCOL.md`). È compilato in CI e le sue schermate sono disegnate da un simulatore: non è stato provato su un display e non c'è ancora un driver per le strisce LED reali.
 
 ## 📊 Stato del progetto
 

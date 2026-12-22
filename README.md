@@ -58,11 +58,19 @@ SYNWAVE is a digital FM (87-108 MHz) and DAB (174-230 MHz) transmitter and excit
   <img src="images/architecture.svg" alt="Architecture" width="100%">
 </p>
 
-It reaches the compute module over a dedicated USB link, without a network address. It is not a safety element: a stale value is shown as stale, never as zero or as good.
+It reaches the compute module over a dedicated USB link, the default, or reads SYNWAVE-SERVER over the network. It is not a safety element: a stale value is shown as stale, never as zero or as good.
+
+### The screen
+
+- The only order on the screen is the request to mute, after a question; nothing on it arms or transmits. The RF is shown as silenced only when that is confirmed.
+- Over the network it uses the token of a user that may read and mute, never an administrator; plain HTTP is refused unless switched on. Wi-Fi password and token are kept in memory that is not encrypted.
+- Updates from GitHub or from a package sent to the screen are both off by default, need a person to press Install and accept only a signed, newer image of this project, with rollback.
+
+`docs/PANEL.md`
 
 ## 🔧 What is here today
 
-A host-tested C++ core with the freshness rule and the front-panel LED control (state to colour and pattern, brightness and current limits read from the configuration file, an abstract strip driver with a simulator), the USB link with the compute module (`USB_PROTOCOL.md`) and an ESP-IDF application that opens the USB port, follows the received state and logs its changes. Only simulators have run: no screen driver and no LED driver for the real strips yet.
+Firmware for a 7 inch ESP32-P4 display (1024 x 600) with a screen for the state, the network, the server, the settings and the updates, five themes and eight languages; a host-tested C++ core with the freshness rule, the front-panel LED control (with a simulator) and the USB link with the compute module (`USB_PROTOCOL.md`). It is compiled in CI and its screens are drawn by a simulator: it has not been tried on a display, and there is no driver for the real LED strips yet.
 
 ## 📊 Project status
 

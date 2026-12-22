@@ -58,11 +58,19 @@ O SYNWAVE é um projeto de emissor e excitador digital FM (87-108 MHz) e DAB (17
   <img src="images/architecture.svg" alt="Arquitetura" width="100%">
 </p>
 
-Chega ao módulo de computação por uma ligação USB dedicada, sem endereço de rede. Não é um elemento de segurança: um valor desatualizado aparece como tal, nunca como zero nem como bom.
+Chega ao módulo de computação por uma ligação USB dedicada, a predefinida, ou lê o SYNWAVE-SERVER pela rede. Não é um elemento de segurança: um valor desatualizado aparece como tal, nunca como zero nem como bom.
+
+### O ecrã
+
+- A única ordem do ecrã é o pedido de silêncio, depois de uma pergunta; nada nele arma nem transmite. A RF só aparece silenciada quando isso está confirmado.
+- Pela rede usa o token de um utilizador que possa ler e silenciar, nunca de um administrador; o HTTP sem cifra é recusado enquanto não for ligado. A palavra-passe do Wi-Fi e o token ficam numa memória não cifrada.
+- As atualizações a partir do GitHub ou de um pacote enviado ao ecrã vêm desligadas, exigem que alguém carregue em Instalar e só aceitam uma imagem assinada e mais recente deste projeto, com reversão.
+
+`docs/PANEL.md`
 
 ## 🔧 O que existe hoje
 
-Um núcleo C++ testado no computador com a regra de atualidade e o controlo dos LED frontais (estado para cor e padrão, limites de brilho e de corrente lidos do ficheiro de configuração, um controlador abstrato de fita com simulador), a ligação USB ao módulo de computação (`USB_PROTOCOL.md`) e uma aplicação ESP-IDF que abre a porta USB, segue o estado recebido e regista as suas alterações. Só correram simuladores: ainda sem controlador de ecrã nem das fitas reais.
+Firmware para um ecrã ESP32-P4 de 7 polegadas (1024 x 600) com páginas de estado, rede, servidor, definições e atualizações, cinco temas e oito idiomas; um núcleo C++ testado no computador com a regra de atualidade, o controlo dos LED frontais (com simulador) e a ligação USB ao módulo de computação (`USB_PROTOCOL.md`). É compilado em CI e os seus ecrãs são desenhados por um simulador: não foi experimentado num ecrã e ainda não há controlador para as fitas de LED reais.
 
 ## 📊 Estado do projeto
 
