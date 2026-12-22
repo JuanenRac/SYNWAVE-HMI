@@ -72,6 +72,64 @@ Raggiunge il modulo di calcolo con un collegamento USB dedicato, quello predefin
 
 Firmware per un display ESP32-P4 da 7 pollici (1024 x 600) con pagine di stato, rete, server, impostazioni e aggiornamenti, cinque temi e otto lingue; un nucleo C++ testato sul computer con la regola di validità temporale, il controllo dei LED del frontale (con simulatore) e il collegamento USB con il modulo di calcolo (`USB_PROTOCOL.md`). È compilato in CI e le sue schermate sono disegnate da un simulatore: non è stato provato su un display e non c'è ancora un driver per le strisce LED reali.
 
+## 📸 Schermate
+
+Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workflow `Screen pictures (simulator)`): il vero codice dell'interfaccia eseguito su un computer con dati inventati. Non sono foto di un pannello; lo schermo non è stato eseguito su una scheda.
+
+<p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="Stato, con la richiesta di silenziare la RF" width="70%">
+  <br>
+  <sub>Stato, con la richiesta di silenziare la RF</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mute-question.png" alt="La domanda prima di inviare la richiesta" width="70%">
+  <br>
+  <sub>La domanda prima di inviare la richiesta</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-muted.png" alt="RF silenziata, confermata" width="70%">
+  <br>
+  <sub>RF silenziata, confermata</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="Rete" width="70%">
+  <br>
+  <sub>Rete</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="Origine dei dati e server" width="70%">
+  <br>
+  <sub>Origine dei dati e server</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-settings.png" alt="Lingua, tema e luminosità" width="70%">
+  <br>
+  <sub>Lingua, tema e luminosità</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-update.png" alt="Aggiornamenti" width="70%">
+  <br>
+  <sub>Aggiornamenti</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="Informazioni" width="70%">
+  <br>
+  <sub>Informazioni</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-silver.png" alt="Stato nel tema Silver" width="70%">
+  <br>
+  <sub>Stato nel tema Silver</sub>
+</p>
+
 ## 📊 Stato del progetto
 
 | Voce | Stato |

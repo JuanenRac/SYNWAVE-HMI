@@ -72,6 +72,64 @@ Es erreicht das Rechenmodul über eine eigene USB-Verbindung, die Voreinstellung
 
 Firmware für ein 7-Zoll-Display mit ESP32-P4 (1024 x 600) mit Seiten für Zustand, Netzwerk, Server, Einstellungen und Updates, fünf Themes und acht Sprachen; ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel, der LED-Steuerung der Frontplatte (mit Simulator) und der USB-Verbindung zum Rechenmodul (`USB_PROTOCOL.md`). Es wird in der CI gebaut und seine Bildschirme zeichnet ein Simulator: auf einem Display wurde es nicht erprobt, und für die echten LED-Streifen gibt es noch keinen Treiber.
 
+## 📸 Bildschirmfotos
+
+Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow `Screen pictures (simulator)`): der echte Oberflächencode, auf einem Computer mit erfundenen Daten ausgeführt. Es sind keine Fotos eines Panels; auf einer Platine ist der Bildschirm nicht gelaufen.
+
+<p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="Status mit der Anforderung zum Stummschalten der HF" width="70%">
+  <br>
+  <sub>Status mit der Anforderung zum Stummschalten der HF</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mute-question.png" alt="Rückfrage vor dem Senden der Anforderung" width="70%">
+  <br>
+  <sub>Rückfrage vor dem Senden der Anforderung</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-muted.png" alt="HF stummgeschaltet, bestätigt" width="70%">
+  <br>
+  <sub>HF stummgeschaltet, bestätigt</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="Netzwerk" width="70%">
+  <br>
+  <sub>Netzwerk</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="Datenquelle und Server" width="70%">
+  <br>
+  <sub>Datenquelle und Server</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-settings.png" alt="Sprache, Design und Helligkeit" width="70%">
+  <br>
+  <sub>Sprache, Design und Helligkeit</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-update.png" alt="Aktualisierungen" width="70%">
+  <br>
+  <sub>Aktualisierungen</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="Info" width="70%">
+  <br>
+  <sub>Info</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-silver.png" alt="Status im Design Silver" width="70%">
+  <br>
+  <sub>Status im Design Silver</sub>
+</p>
+
 ## 📊 Projektstatus
 
 | Punkt | Stand |

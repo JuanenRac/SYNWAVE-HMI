@@ -72,6 +72,64 @@ Elle atteint le module de calcul par une liaison USB dédiée, choisie par défa
 
 Micrologiciel pour un écran ESP32-P4 de 7 pouces (1024 x 600) avec des pages d'état, de réseau, de serveur, de réglages et de mises à jour, cinq thèmes et huit langues ; un cœur C++ testé sur ordinateur avec la règle de fraîcheur, la commande des LED de la façade (avec simulateur) et la liaison USB avec le module de calcul (`USB_PROTOCOL.md`). Il est compilé en CI et ses écrans sont dessinés par un simulateur : il n'a pas été essayé sur un écran, et il n'y a pas encore de pilote pour les vrais bandeaux de LED.
 
+## 📸 Captures d'écran
+
+Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `Screen pictures (simulator)`) : le vrai code de l'interface exécuté sur un ordinateur avec des données inventées. Ce ne sont pas des photos d'un panneau ; l'écran n'a pas fonctionné sur une carte.
+
+<p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="État, avec la demande de coupure de la RF" width="70%">
+  <br>
+  <sub>État, avec la demande de coupure de la RF</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mute-question.png" alt="La question avant l&#x27;envoi de la demande" width="70%">
+  <br>
+  <sub>La question avant l'envoi de la demande</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-muted.png" alt="RF coupée, confirmée" width="70%">
+  <br>
+  <sub>RF coupée, confirmée</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="Réseau" width="70%">
+  <br>
+  <sub>Réseau</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="Source des données et serveur" width="70%">
+  <br>
+  <sub>Source des données et serveur</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-settings.png" alt="Langue, thème et luminosité" width="70%">
+  <br>
+  <sub>Langue, thème et luminosité</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-update.png" alt="Mises à jour" width="70%">
+  <br>
+  <sub>Mises à jour</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="À propos" width="70%">
+  <br>
+  <sub>À propos</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-silver.png" alt="État dans le thème Silver" width="70%">
+  <br>
+  <sub>État dans le thème Silver</sub>
+</p>
+
 ## 📊 État du projet
 
 | Élément | État |

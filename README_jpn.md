@@ -72,6 +72,64 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 
 7 インチの ESP32-P4 ディスプレイ（1024 x 600）用ファームウェアで、状態、ネットワーク、サーバー、設定、更新の画面、5 つのテーマ、8 言語を備えます。ホストでテスト済みの C++ コアには、鮮度の規則、前面 LED の制御（シミュレーター付き）、演算モジュールとの USB リンク（`USB_PROTOCOL.md`）があります。CI でビルドし、画面はシミュレーターが描画します。実際のディスプレイでは試しておらず、実際の LED ストリップ用ドライバーもまだありません。
 
+## 📸 スクリーンショット
+
+このリポジトリの画面シミュレーター（`tests/screens`、ワークフロー `Screen pictures (simulator)`）が描いたものです。実際のインターフェースのコードを、作成したデータを使ってコンピューター上で実行しています。パネルの写真ではありません。この画面は基板上ではまだ動かしていません。
+
+<p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="状態画面と RF ミュート要求" width="70%">
+  <br>
+  <sub>状態画面と RF ミュート要求</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mute-question.png" alt="要求を送る前の確認" width="70%">
+  <br>
+  <sub>要求を送る前の確認</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-muted.png" alt="RF ミュート（確認済み）" width="70%">
+  <br>
+  <sub>RF ミュート（確認済み）</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="ネットワーク" width="70%">
+  <br>
+  <sub>ネットワーク</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="データの取得元とサーバー" width="70%">
+  <br>
+  <sub>データの取得元とサーバー</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-settings.png" alt="言語、テーマ、明るさ" width="70%">
+  <br>
+  <sub>言語、テーマ、明るさ</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-update.png" alt="更新" width="70%">
+  <br>
+  <sub>更新</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="このアプリについて" width="70%">
+  <br>
+  <sub>このアプリについて</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-silver.png" alt="Silver テーマの状態画面" width="70%">
+  <br>
+  <sub>Silver テーマの状態画面</sub>
+</p>
+
 ## 📊 プロジェクトの状況
 
 | 項目 | 状態 |
