@@ -23,6 +23,10 @@ add_executable(test_led test_led.cpp)
 target_include_directories(test_led PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_led COMMAND test_led)
 
+add_executable(test_build_settings test_build_settings.cpp)
+target_compile_definitions(test_build_settings PRIVATE "SYNWAVE_REPO_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}/..\"")
+add_test(NAME test_build_settings COMMAND test_build_settings)
+
 # Coverage-gap cases of test_led, each registered on its own so that the CI log lists them by name.
 foreach(gap_case IN ITEMS
     gap_tiny_strips

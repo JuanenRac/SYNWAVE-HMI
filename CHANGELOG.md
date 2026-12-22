@@ -20,6 +20,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The firmware build is now fixed for the display of the equipment: ESP32-P4 revision 3.0 or later (the measured unit is 3.2; a build for older revisions is refused at compile time), 16 MB flash with two application partitions and rollback, partition table at `0x10000`, PSRAM at 200 MHz with execute-from-PSRAM, and the console on UART0 so that nothing else is written to the native USB port. A host test checks these files and that the sources never sleep or take over the USB pins. Compiled in CI only; nothing has been verified on real hardware.
 - The project manifest now declares `evidence: simulator`: the front-panel LED model, the current limiter, the configuration parser and the controller are tested on the host against a strip simulator with injectable send failures (`tests/test_led.cpp`, run by `ctest` in CI). The front panel has not been validated on real hardware: the project stays hardware bound and maturity stays scaffolding.
 
 - The name and e-mail of the author are now in the file headers and in an author section of the README in the eight languages.
