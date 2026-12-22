@@ -29,6 +29,7 @@ struct LedConfigResult {
     LedConfig config;
     std::uint32_t applied = 0;   // lines applied
     std::uint32_t rejected = 0;  // unknown keys, bad values or values out of range (the default is kept)
+    const char* first_error = nullptr;  // short reason for the first rejected line; nullptr when none was rejected
 };
 
 namespace detail {
@@ -81,6 +82,9 @@ inline LedConfigResult parse_led_config(std::string_view text) {
         const std::size_t eq = line.find('=');
         if (eq == std::string_view::npos) {
             ++result.rejected;
+            if (result.first_error == nullptr) {
+                result.first_error = "line rejected: missing '='";
+            }
             continue;
         }
         const std::string_view key = detail::trim(line.substr(0, eq));
@@ -104,6 +108,13 @@ inline LedConfigResult parse_led_config(std::string_view text) {
             }
         } else if (key == "led.max_current_ma") {
             ok = detail::parse_uint(val, kLedCurrentCeilingMa, n);
+            if (ok && n == 0) {
+                // 0 mA can never be met: every LED would be off and the strip always over budget.
+                ok = false;
+                if (result.first_error == nullptr) {
+                    result.first_error = "led.max_current_ma must be between 1 and 1000 (0 mA would keep every LED off)";
+                }
+            }
             if (ok) {
                 result.config.max_current_ma = static_cast<std::uint16_t>(n);
             }
@@ -117,6 +128,9 @@ inline LedConfigResult parse_led_config(std::string_view text) {
             ++result.applied;
         } else {
             ++result.rejected;
+            if (result.first_error == nullptr) {
+                result.first_error = "line rejected: unknown key or value out of range";
+            }
         }
     }
     return result;

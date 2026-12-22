@@ -26,6 +26,7 @@ add_test(NAME test_led COMMAND test_led)
 # Coverage-gap cases of test_led, each registered on its own so that the CI log lists them by name.
 foreach(gap_case IN ITEMS
     gap_tiny_strips
+    config_rejects_zero_current
     gap_zero_current_limit
     gap_disabled_over_budget
     gap_last_limited_after_unchanged

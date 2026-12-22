@@ -33,7 +33,7 @@ The sample file is `docs/led.conf`; every key has a conservative default.
 | `led.enabled` | 1 | 0, 1 | 0 keeps all LEDs off |
 | `led.count` | 56 | 1..256 | LEDs on both strips |
 | `led.brightness` | 64 | 0..255 | global brightness |
-| `led.max_current_ma` | 500 | 0..1000 | hard limit of the estimated current |
+| `led.max_current_ma` | 500 | 1..1000 | hard limit of the estimated current |
 | `led.data_gpio` | 4 | 0..54 | data pin |
 
 The estimate counts about 20 mA per colour channel at full level plus about 1 mA per LED when idle, rounded up. Brightness is applied first; then, if the estimate is still above `led.max_current_ma`, the whole frame is scaled down until it fits. If the idle current alone is above the limit, every LED is switched off and the frame is flagged as over budget. The limit always wins over the brightness.
