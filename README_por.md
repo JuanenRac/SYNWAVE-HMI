@@ -72,6 +72,64 @@ Chega ao módulo de computação por uma ligação USB dedicada, a predefinida, 
 
 Firmware para um ecrã ESP32-P4 de 7 polegadas (1024 x 600) com páginas de estado, rede, servidor, definições e atualizações, cinco temas e oito idiomas; um núcleo C++ testado no computador com a regra de atualidade, o controlo dos LED frontais (com simulador) e a ligação USB ao módulo de computação (`USB_PROTOCOL.md`). É compilado em CI e os seus ecrãs são desenhados por um simulador: não foi experimentado num ecrã e ainda não há controlador para as fitas de LED reais.
 
+## 📸 Capturas de ecrã
+
+Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow `Screen pictures (simulator)`): o código real da interface executado num computador com dados inventados. Não são fotografias de um painel; o ecrã não foi executado numa placa.
+
+<p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="Estado, com o pedido para silenciar a RF" width="70%">
+  <br>
+  <sub>Estado, com o pedido para silenciar a RF</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mute-question.png" alt="A pergunta antes de enviar o pedido" width="70%">
+  <br>
+  <sub>A pergunta antes de enviar o pedido</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-muted.png" alt="RF silenciada, confirmada" width="70%">
+  <br>
+  <sub>RF silenciada, confirmada</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="Rede" width="70%">
+  <br>
+  <sub>Rede</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="Origem dos dados e servidor" width="70%">
+  <br>
+  <sub>Origem dos dados e servidor</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-settings.png" alt="Idioma, tema e brilho" width="70%">
+  <br>
+  <sub>Idioma, tema e brilho</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-update.png" alt="Atualizações" width="70%">
+  <br>
+  <sub>Atualizações</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="Acerca de" width="70%">
+  <br>
+  <sub>Acerca de</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-silver.png" alt="Estado no tema Silver" width="70%">
+  <br>
+  <sub>Estado no tema Silver</sub>
+</p>
+
 ## 📊 Estado do projeto
 
 | Item | Estado |

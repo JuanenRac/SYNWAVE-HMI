@@ -72,6 +72,64 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 
 用于 7 英寸 ESP32-P4 屏幕（1024 x 600）的固件，包含状态、网络、服务器、设置和更新页面，五种主题和八种语言；经过主机测试的 C++ 核心包含时效规则、前面板 LED 控制（带模拟器）以及与计算模块的 USB 链路（`USB_PROTOCOL.md`）。固件在 CI 中编译，界面由模拟器绘制：尚未在实际屏幕上试过，也还没有真实 LED 灯带的驱动。
 
+## 📸 屏幕截图
+
+由本仓库的屏幕模拟器（`tests/screens`，工作流 `Screen pictures (simulator)`）绘制：在计算机上用虚构数据运行真实的界面代码。它们不是面板的照片；该界面尚未在电路板上运行过。
+
+<p align="center">
+  <img src="docs/screenshots/screen-status.png" alt="状态页面及射频静音请求" width="70%">
+  <br>
+  <sub>状态页面及射频静音请求</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-mute-question.png" alt="发送请求前的确认" width="70%">
+  <br>
+  <sub>发送请求前的确认</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-muted.png" alt="射频已静音并确认" width="70%">
+  <br>
+  <sub>射频已静音并确认</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-network.png" alt="网络" width="70%">
+  <br>
+  <sub>网络</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-server.png" alt="数据来源与服务器" width="70%">
+  <br>
+  <sub>数据来源与服务器</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-settings.png" alt="语言、主题和亮度" width="70%">
+  <br>
+  <sub>语言、主题和亮度</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-update.png" alt="更新" width="70%">
+  <br>
+  <sub>更新</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-about.png" alt="关于" width="70%">
+  <br>
+  <sub>关于</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-status-silver.png" alt="Silver 主题下的状态页面" width="70%">
+  <br>
+  <sub>Silver 主题下的状态页面</sub>
+</p>
+
 ## 📊 项目状态
 
 | 项目 | 状态 |
