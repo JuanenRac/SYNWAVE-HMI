@@ -65,12 +65,13 @@ It reaches the compute module over a dedicated USB link, the default, or reads S
 - The only order on the screen is the request to mute, after a question; nothing on it arms or transmits. The RF is shown as silenced only when that is confirmed.
 - Over the network it uses the token of a user that may read and mute, never an administrator; plain HTTP is refused unless switched on. Wi-Fi password and token are kept in memory that is not encrypted.
 - Updates from GitHub or from a package sent to the screen are both off by default, need a person to press Install and accept only a signed, newer image of this project, with rollback.
+- Its pages: status, transmitter, audio input, DAB multiplex, RDS, alarms and history, network and server, system, update and settings. The pages that show the server say what it does not report, and nothing is filled in. Installing, restarting, resetting the settings and switching plain HTTP on need a technician code and a confirmation.
 
 `docs/PANEL.md`
 
 ## 🔧 What is here today
 
-Firmware for a 7 inch ESP32-P4 display (1024 x 600) with a screen for the state, the network, the server, the settings and the updates, five themes and eight languages; a host-tested C++ core with the freshness rule, the front-panel LED control (with a simulator) and the USB link with the compute module (`USB_PROTOCOL.md`). It is compiled in CI and its screens are drawn by a simulator: it has not been tried on a display, and there is no driver for the real LED strips yet.
+Firmware for a 7 inch ESP32-P4 display (1024 x 600) with pages for the state, the transmitter, audio, DAB, RDS, alarms, the network, the system, the updates and the settings, five themes and eight languages; a host-tested C++ core with the freshness rule, the front-panel LED control (with a simulator) and the USB link with the compute module (`USB_PROTOCOL.md`). It is compiled in CI and its screens are drawn by a simulator: it has not been tried on a display, and there is no driver for the real LED strips yet.
 
 ## 📸 Screenshots
 
@@ -95,6 +96,36 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Transmitter" width="70%">
+  <br>
+  <sub>Transmitter</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Audio input" width="70%">
+  <br>
+  <sub>Audio input</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab.png" alt="DAB multiplex" width="70%">
+  <br>
+  <sub>DAB multiplex</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <br>
+  <sub>RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Alarms and history" width="70%">
+  <br>
+  <sub>Alarms and history</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-network.png" alt="Network" width="70%">
   <br>
   <sub>Network</sub>
@@ -107,6 +138,18 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="System, with the protected actions" width="70%">
+  <br>
+  <sub>System, with the protected actions</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-protected-code.png" alt="The technician code before a protected action" width="70%">
+  <br>
+  <sub>The technician code before a protected action</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-settings.png" alt="Language, theme and brightness" width="70%">
   <br>
   <sub>Language, theme and brightness</sub>
@@ -116,12 +159,6 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
   <img src="docs/screenshots/screen-update.png" alt="Updates" width="70%">
   <br>
   <sub>Updates</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-about.png" alt="About" width="70%">
-  <br>
-  <sub>About</sub>
 </p>
 
 <p align="center">

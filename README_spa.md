@@ -65,12 +65,13 @@ Llega al módulo de cómputo por un enlace USB dedicado, el predeterminado, o le
 - La única orden de la pantalla es pedir el silencio, tras una pregunta; nada en ella arma ni transmite. La RF solo se muestra silenciada cuando eso está confirmado.
 - Por la red usa el token de un usuario que pueda leer y silenciar, nunca un administrador; HTTP sin cifrar se rechaza salvo que se active. La contraseña de la Wi-Fi y el token se guardan en una memoria sin cifrar.
 - Las actualizaciones desde GitHub o desde un paquete enviado a la pantalla vienen apagadas, exigen que alguien pulse Instalar y solo admiten una imagen firmada y más nueva de este proyecto, con vuelta atrás.
+- Sus páginas: estado, transmisor, entrada de audio, múltiplex DAB, RDS, alarmas e historial, red y servidor, sistema, actualizar y ajustes. Las páginas que muestran el servidor dicen lo que este no informa y no rellenan nada. Instalar, reiniciar, restablecer los ajustes y permitir HTTP sin cifrar piden un código de técnico y una confirmación.
 
 `docs/PANEL.md`
 
 ## 🔧 Qué hay hoy
 
-Firmware para una pantalla ESP32-P4 de 7 pulgadas (1024 x 600) con páginas de estado, red, servidor, ajustes y actualizaciones, cinco temas y ocho idiomas; un núcleo C++ probado en el ordenador con la regla de caducidad, el control de los LED del frontal (con simulador) y el enlace USB con el módulo de cómputo (`USB_PROTOCOL.md`). Se compila en CI y sus pantallas las dibuja un simulador: no se ha probado en una pantalla y todavía no hay controlador para las tiras de LED reales.
+Firmware para una pantalla ESP32-P4 de 7 pulgadas (1024 x 600) con páginas de estado, transmisor, audio, DAB, RDS, alarmas, red, sistema, actualizaciones y ajustes, cinco temas y ocho idiomas; un núcleo C++ probado en el ordenador con la regla de caducidad, el control de los LED del frontal (con simulador) y el enlace USB con el módulo de cómputo (`USB_PROTOCOL.md`). Se compila en CI y sus pantallas las dibuja un simulador: no se ha probado en una pantalla y todavía no hay controlador para las tiras de LED reales.
 
 ## 📸 Capturas de pantalla
 
@@ -95,6 +96,36 @@ Dibujadas por el simulador de pantalla de este repositorio (`tests/screens`, wor
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Transmisor" width="70%">
+  <br>
+  <sub>Transmisor</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Entrada de audio" width="70%">
+  <br>
+  <sub>Entrada de audio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab.png" alt="Múltiplex DAB" width="70%">
+  <br>
+  <sub>Múltiplex DAB</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <br>
+  <sub>RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Alarmas e historial" width="70%">
+  <br>
+  <sub>Alarmas e historial</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-network.png" alt="Red" width="70%">
   <br>
   <sub>Red</sub>
@@ -107,6 +138,18 @@ Dibujadas por el simulador de pantalla de este repositorio (`tests/screens`, wor
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="Sistema, con las acciones protegidas" width="70%">
+  <br>
+  <sub>Sistema, con las acciones protegidas</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-protected-code.png" alt="El código de técnico antes de una acción protegida" width="70%">
+  <br>
+  <sub>El código de técnico antes de una acción protegida</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-settings.png" alt="Idioma, tema y brillo" width="70%">
   <br>
   <sub>Idioma, tema y brillo</sub>
@@ -116,12 +159,6 @@ Dibujadas por el simulador de pantalla de este repositorio (`tests/screens`, wor
   <img src="docs/screenshots/screen-update.png" alt="Actualizaciones" width="70%">
   <br>
   <sub>Actualizaciones</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-about.png" alt="Acerca de" width="70%">
-  <br>
-  <sub>Acerca de</sub>
 </p>
 
 <p align="center">

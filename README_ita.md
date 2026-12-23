@@ -65,12 +65,13 @@ Raggiunge il modulo di calcolo con un collegamento USB dedicato, quello predefin
 - L'unico comando dello schermo è la richiesta di silenziamento, dopo una domanda; nulla su di esso arma o trasmette. La RF è mostrata silenziata solo quando è confermato.
 - In rete usa il token di un utente che può leggere e silenziare, mai di un amministratore; l'HTTP in chiaro è rifiutato se non viene attivato. La password del Wi-Fi e il token sono conservati in una memoria non cifrata.
 - Gli aggiornamenti da GitHub o da un pacchetto inviato allo schermo sono disattivati per impostazione predefinita, richiedono che qualcuno prema Installa e accettano solo un'immagine firmata e più recente di questo progetto, con ripristino.
+- Le pagine: stato, trasmettitore, ingresso audio, multiplex DAB, RDS, allarmi e cronologia, rete e server, sistema, aggiornamento e impostazioni. Le pagine del server dicono ciò che non indica e non riempiono nulla. Installare, riavviare, ripristinare le impostazioni e consentire l'HTTP in chiaro richiedono un codice tecnico e una conferma.
 
 `docs/PANEL.md`
 
 ## 🔧 Cosa c'è oggi
 
-Firmware per un display ESP32-P4 da 7 pollici (1024 x 600) con pagine di stato, rete, server, impostazioni e aggiornamenti, cinque temi e otto lingue; un nucleo C++ testato sul computer con la regola di validità temporale, il controllo dei LED del frontale (con simulatore) e il collegamento USB con il modulo di calcolo (`USB_PROTOCOL.md`). È compilato in CI e le sue schermate sono disegnate da un simulatore: non è stato provato su un display e non c'è ancora un driver per le strisce LED reali.
+Firmware per un display ESP32-P4 da 7 pollici (1024 x 600) con pagine di stato, trasmettitore, audio, DAB, RDS, allarmi, rete, sistema, aggiornamenti e impostazioni, cinque temi e otto lingue; un nucleo C++ testato sul computer con la regola di validità temporale, il controllo dei LED del frontale (con simulatore) e il collegamento USB con il modulo di calcolo (`USB_PROTOCOL.md`). È compilato in CI e le sue schermate sono disegnate da un simulatore: non è stato provato su un display e non c'è ancora un driver per le strisce LED reali.
 
 ## 📸 Schermate
 
@@ -95,6 +96,36 @@ Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workf
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Trasmettitore" width="70%">
+  <br>
+  <sub>Trasmettitore</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Ingresso audio" width="70%">
+  <br>
+  <sub>Ingresso audio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab.png" alt="Multiplex DAB" width="70%">
+  <br>
+  <sub>Multiplex DAB</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <br>
+  <sub>RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Allarmi e cronologia" width="70%">
+  <br>
+  <sub>Allarmi e cronologia</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-network.png" alt="Rete" width="70%">
   <br>
   <sub>Rete</sub>
@@ -107,6 +138,18 @@ Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workf
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="Sistema, con le azioni protette" width="70%">
+  <br>
+  <sub>Sistema, con le azioni protette</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-protected-code.png" alt="Il codice tecnico prima di un&#x27;azione protetta" width="70%">
+  <br>
+  <sub>Il codice tecnico prima di un'azione protetta</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-settings.png" alt="Lingua, tema e luminosità" width="70%">
   <br>
   <sub>Lingua, tema e luminosità</sub>
@@ -116,12 +159,6 @@ Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workf
   <img src="docs/screenshots/screen-update.png" alt="Aggiornamenti" width="70%">
   <br>
   <sub>Aggiornamenti</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-about.png" alt="Informazioni" width="70%">
-  <br>
-  <sub>Informazioni</sub>
 </p>
 
 <p align="center">

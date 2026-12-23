@@ -11,11 +11,12 @@ Flow: Touch display (ESP32-P4) -> SYNWAVE-HMI (host-tested core) -> Compute modu
 - The only order on the screen is the request to mute, after a question; nothing on it arms or transmits. The RF is shown as silenced only when that is confirmed.
 - Over the network it uses the token of a user that may read and mute, never an administrator; plain HTTP is refused unless switched on. Wi-Fi password and token are kept in memory that is not encrypted.
 - Updates from GitHub or from a package sent to the screen are both off by default, need a person to press Install and accept only a signed, newer image of this project, with rollback.
+- Its pages: status, transmitter, audio input, DAB multiplex, RDS, alarms and history, network and server, system, update and settings. The pages that show the server say what it does not report, and nothing is filled in. Installing, restarting, resetting the settings and switching plain HTTP on need a technician code and a confirmation.
 
 `docs/PANEL.md`
 
 ## Today
 
-Firmware for a 7 inch ESP32-P4 display (1024 x 600) with a screen for the state, the network, the server, the settings and the updates, five themes and eight languages; a host-tested C++ core with the freshness rule, the front-panel LED control (with a simulator) and the USB link with the compute module (`USB_PROTOCOL.md`). It is compiled in CI and its screens are drawn by a simulator: it has not been tried on a display, and there is no driver for the real LED strips yet.
+Firmware for a 7 inch ESP32-P4 display (1024 x 600) with pages for the state, the transmitter, audio, DAB, RDS, alarms, the network, the system, the updates and the settings, five themes and eight languages; a host-tested C++ core with the freshness rule, the front-panel LED control (with a simulator) and the USB link with the compute module (`USB_PROTOCOL.md`). It is compiled in CI and its screens are drawn by a simulator: it has not been tried on a display, and there is no driver for the real LED strips yet.
 
 ![Architecture](../images/architecture.svg)

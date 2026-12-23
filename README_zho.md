@@ -65,12 +65,13 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 - 屏幕上唯一的命令是经确认提示后的静音请求；没有任何操作会使能或发射。只有得到确认时，射频才显示为已静音。
 - 经网络连接时使用可读取和静音的用户令牌，绝不使用管理员令牌；未开启时拒绝明文 HTTP。Wi-Fi 密码和令牌保存在未加密的存储中。
 - 从 GitHub 或从发送到屏幕的软件包更新，两种方式默认都关闭，需要有人按下安装，且只接受本项目带签名的更新版本镜像，并可回滚。
+- 页面包括：状态、发射机、音频输入、DAB 复用、RDS、告警与历史、网络与服务器、系统、更新和设置。显示服务器数据的页面会说明服务器未提供哪些内容，绝不自行填补。安装、重启、恢复默认设置和允许明文 HTTP 需要技术员代码并经确认。
 
 `docs/PANEL.md`
 
 ## 🔧 当前内容
 
-用于 7 英寸 ESP32-P4 屏幕（1024 x 600）的固件，包含状态、网络、服务器、设置和更新页面，五种主题和八种语言；经过主机测试的 C++ 核心包含时效规则、前面板 LED 控制（带模拟器）以及与计算模块的 USB 链路（`USB_PROTOCOL.md`）。固件在 CI 中编译，界面由模拟器绘制：尚未在实际屏幕上试过，也还没有真实 LED 灯带的驱动。
+用于 7 英寸 ESP32-P4 屏幕（1024 x 600）的固件，包含状态、发射机、音频、DAB、RDS、告警、网络、系统、更新和设置页面，五种主题和八种语言；经过主机测试的 C++ 核心包含时效规则、前面板 LED 控制（带模拟器）以及与计算模块的 USB 链路（`USB_PROTOCOL.md`）。固件在 CI 中编译，界面由模拟器绘制：尚未在实际屏幕上试过，也还没有真实 LED 灯带的驱动。
 
 ## 📸 屏幕截图
 
@@ -95,6 +96,36 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="发射机" width="70%">
+  <br>
+  <sub>发射机</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="音频输入" width="70%">
+  <br>
+  <sub>音频输入</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab.png" alt="DAB 复用" width="70%">
+  <br>
+  <sub>DAB 复用</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <br>
+  <sub>RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="告警与历史" width="70%">
+  <br>
+  <sub>告警与历史</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-network.png" alt="网络" width="70%">
   <br>
   <sub>网络</sub>
@@ -107,6 +138,18 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="系统页面与受保护操作" width="70%">
+  <br>
+  <sub>系统页面与受保护操作</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-protected-code.png" alt="受保护操作前的技术员代码" width="70%">
+  <br>
+  <sub>受保护操作前的技术员代码</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-settings.png" alt="语言、主题和亮度" width="70%">
   <br>
   <sub>语言、主题和亮度</sub>
@@ -116,12 +159,6 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
   <img src="docs/screenshots/screen-update.png" alt="更新" width="70%">
   <br>
   <sub>更新</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-about.png" alt="关于" width="70%">
-  <br>
-  <sub>关于</sub>
 </p>
 
 <p align="center">

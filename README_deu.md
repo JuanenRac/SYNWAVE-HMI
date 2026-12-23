@@ -65,12 +65,13 @@ Es erreicht das Rechenmodul über eine eigene USB-Verbindung, die Voreinstellung
 - Der einzige Befehl des Bildschirms ist die Anforderung zum Stummschalten, nach einer Rückfrage; nichts darauf schaltet scharf oder sendet. Die HF erscheint nur dann als stumm, wenn das bestätigt ist.
 - Über das Netzwerk verwendet er das Token eines Benutzers, der lesen und stummschalten darf, nie eines Administrators; unverschlüsseltes HTTP wird abgelehnt, solange es nicht eingeschaltet ist. WLAN-Passwort und Token liegen in einem unverschlüsselten Speicher.
 - Updates aus GitHub oder aus einem an den Bildschirm gesendeten Paket sind standardmäßig aus, verlangen, dass jemand Installieren drückt, und akzeptieren nur ein signiertes, neueres Abbild dieses Projekts, mit Rückfall.
+- Die Seiten: Status, Sender, Audioeingang, DAB-Multiplex, RDS, Alarme und Verlauf, Netzwerk und Server, System, Update und Einstellungen. Die Seiten zum Server sagen, was er nicht meldet, und füllen nichts auf. Installieren, Neustart, Zurücksetzen der Einstellungen und unverschlüsseltes HTTP verlangen einen Technikercode und eine Bestätigung.
 
 `docs/PANEL.md`
 
 ## 🔧 Was heute vorhanden ist
 
-Firmware für ein 7-Zoll-Display mit ESP32-P4 (1024 x 600) mit Seiten für Zustand, Netzwerk, Server, Einstellungen und Updates, fünf Themes und acht Sprachen; ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel, der LED-Steuerung der Frontplatte (mit Simulator) und der USB-Verbindung zum Rechenmodul (`USB_PROTOCOL.md`). Es wird in der CI gebaut und seine Bildschirme zeichnet ein Simulator: auf einem Display wurde es nicht erprobt, und für die echten LED-Streifen gibt es noch keinen Treiber.
+Firmware für ein 7-Zoll-Display mit ESP32-P4 (1024 x 600) mit Seiten für Zustand, Sender, Audio, DAB, RDS, Alarme, Netzwerk, System, Updates und Einstellungen, fünf Themes und acht Sprachen; ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel, der LED-Steuerung der Frontplatte (mit Simulator) und der USB-Verbindung zum Rechenmodul (`USB_PROTOCOL.md`). Es wird in der CI gebaut und seine Bildschirme zeichnet ein Simulator: auf einem Display wurde es nicht erprobt, und für die echten LED-Streifen gibt es noch keinen Treiber.
 
 ## 📸 Bildschirmfotos
 
@@ -95,6 +96,36 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Sender" width="70%">
+  <br>
+  <sub>Sender</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Audioeingang" width="70%">
+  <br>
+  <sub>Audioeingang</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab.png" alt="DAB-Multiplex" width="70%">
+  <br>
+  <sub>DAB-Multiplex</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <br>
+  <sub>RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Alarme und Verlauf" width="70%">
+  <br>
+  <sub>Alarme und Verlauf</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-network.png" alt="Netzwerk" width="70%">
   <br>
   <sub>Netzwerk</sub>
@@ -107,6 +138,18 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="System mit den geschützten Aktionen" width="70%">
+  <br>
+  <sub>System mit den geschützten Aktionen</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-protected-code.png" alt="Der Technikercode vor einer geschützten Aktion" width="70%">
+  <br>
+  <sub>Der Technikercode vor einer geschützten Aktion</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-settings.png" alt="Sprache, Design und Helligkeit" width="70%">
   <br>
   <sub>Sprache, Design und Helligkeit</sub>
@@ -116,12 +159,6 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
   <img src="docs/screenshots/screen-update.png" alt="Aktualisierungen" width="70%">
   <br>
   <sub>Aktualisierungen</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-about.png" alt="Info" width="70%">
-  <br>
-  <sub>Info</sub>
 </p>
 
 <p align="center">
