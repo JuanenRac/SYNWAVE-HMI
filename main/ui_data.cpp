@@ -18,8 +18,6 @@ namespace synwave::hmi {
 
 namespace {
 
-constexpr int kNameWidth = 330;
-
 int as_int(Text id) { return static_cast<int>(id); }
 
 // Words of the server (states, codes, settings) are Latin text in every language of the screen.
@@ -65,7 +63,7 @@ void Ui::line(lv_obj_t* parent, const std::string& name, const std::string& valu
     lv_obj_set_flex_align(holder, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_t* left = label(holder, name, 0, colors.muted);
     lv_label_set_long_mode(left, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(left, kNameWidth);
+    lv_obj_set_width(left, LV_PCT(45));
     lv_obj_t* right = label(holder, value, 0, color);
     lv_label_set_long_mode(right, LV_LABEL_LONG_WRAP);
     lv_obj_set_flex_grow(right, 1);
@@ -284,6 +282,15 @@ void Ui::build_system() {
         if (d.simulated) {
             label(server, tr(as_int(Text::simulated)), 0, colors.warning);
         }
+    }
+
+    // the screen and the server side by side, so that the protected actions below fit without scrolling
+    lv_obj_t* pair = row(content_);
+    lv_obj_set_flex_flow(pair, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(pair, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    for (lv_obj_t* half : {screen, server}) {
+        lv_obj_set_parent(half, pair);
+        lv_obj_set_flex_grow(half, 1);
     }
 
     lv_obj_t* guarded = card(tr(as_int(Text::word_protected)), colors.accent);
