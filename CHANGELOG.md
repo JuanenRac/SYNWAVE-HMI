@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.3] - Station pages on the screen and a technician code for updates
+
 ### Changed
 
 - The screen has ten pages in its side menu; the server settings are now the second part of the Network page and the About page is part of the new System page. The network server, when set up, is also read for these pages while the USB link is the data source; the state shown and the mute still come from the chosen source.

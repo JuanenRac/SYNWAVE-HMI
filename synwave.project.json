@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "ecosystem": "SYNWAVE",
   "name": "SYNWAVE-HMI",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "role": "Local console on the equipment",
   "stack": "C++17, ESP-IDF 5.5",
   "technologies": [
@@ -17,7 +17,7 @@
   "hardware_bound": true,
   "family": "Clients",
   "parent": "SYNWAVE-CORE",
-  "native_version": "0.0.2",
+  "native_version": "0.0.3",
   "build": "cmake -S tests -B build && cmake --build build && ctest --test-dir build",
   "notes": "Repository skeleton. Host-tested freshness rule and a minimal ESP-IDF application for ESP32-P4 that only starts and logs. Nothing has run on SYNWAVE hardware."
 }
