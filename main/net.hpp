@@ -22,6 +22,7 @@ struct Snapshot {
     EquipmentState state = EquipmentState::Unknown;
     NetMute mute = NetMute::None;
     bool may_mute = false;
+    bool audit_only = false;  // the token reads the audit and nothing else
     Details detail;  // not valid without an answer of the last 3 s
 };
 

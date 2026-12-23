@@ -9,6 +9,8 @@
 
 #include <array>
 #include <cstddef>
+#include <string>
+#include <string_view>
 
 namespace synwave::hmi {
 
@@ -146,6 +148,21 @@ enum class Text : std::size_t {
     http_q,
     code_needed,
     word_protected,
+    audit_only,
+    cond_tx_request,
+    cond_system_ready,
+    cond_config_valid,
+    cond_signal_ready,
+    cond_fpga_ready,
+    cond_dac_ready,
+    cond_clocks_valid,
+    cond_reference_ok,
+    cond_pa_ready,
+    cond_cooling_ok,
+    cond_rf_path_valid,
+    cond_watchdog_ok,
+    cond_interlock_ok,
+    cond_no_latched_fault,
     count
 };
 
@@ -291,12 +308,60 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"http_q", {"Send the token without encryption?", "¿Enviar el token sin cifrar?", "Token unverschlüsselt senden?", "Envoyer le jeton sans chiffrement ?", "Inviare il token senza cifratura?", "トークンを暗号化せずに送りますか？", "不加密发送令牌？", "Enviar o token sem cifra?"}},
     {"code_needed", {"Protected actions need a technician code", "Las acciones protegidas piden un código de técnico", "Geschützte Aktionen brauchen einen Technikercode", "Les actions protégées demandent un code technicien", "Le azioni protette richiedono un codice tecnico", "保護された操作には技術者コードが必要です", "受保护的操作需要技术员代码", "As ações protegidas exigem um código de técnico"}},
     {"protected", {"Protected actions", "Acciones protegidas", "Geschützte Aktionen", "Actions protégées", "Azioni protette", "保護された操作", "受保护的操作", "Ações protegidas"}},
+    {"audit_only", {"This token only reads the audit; use one that may read the state", "Este token solo lee la auditoría; usa uno que pueda leer el estado", "Dieses Token liest nur das Prüfprotokoll; eines mit Zustandsrecht verwenden", "Ce jeton lit uniquement l'audit ; utilisez-en un qui peut lire l'état", "Questo token legge solo il registro; usane uno che legga lo stato", "このトークンは監査記録のみ参照できます。状態を参照できるトークンを使ってください", "此令牌只能读取审计记录，请使用可读取状态的令牌", "Este token só lê a auditoria; use um que possa ler o estado"}},
+    {"cond_tx_request", {"Transmission requested", "Transmisión pedida", "Sendung angefordert", "Émission demandée", "Trasmissione richiesta", "送信要求あり", "已请求发射", "Emissão pedida"}},
+    {"cond_system_ready", {"System ready", "Sistema listo", "System bereit", "Système prêt", "Sistema pronto", "システム準備完了", "系统就绪", "Sistema pronto"}},
+    {"cond_config_valid", {"Configuration valid", "Configuración válida", "Konfiguration gültig", "Configuration valide", "Configurazione valida", "設定が有効", "配置有效", "Configuração válida"}},
+    {"cond_signal_ready", {"Signal ready on every active channel", "Señal lista en todos los canales activos", "Signal auf allen aktiven Kanälen bereit", "Signal prêt sur tous les canaux actifs", "Segnale pronto su tutti i canali attivi", "全有効チャンネルの信号準備完了", "所有启用通道的信号就绪", "Sinal pronto em todos os canais ativos"}},
+    {"cond_fpga_ready", {"FPGA ready", "FPGA lista", "FPGA bereit", "FPGA prêt", "FPGA pronta", "FPGA 準備完了", "FPGA 就绪", "FPGA pronta"}},
+    {"cond_dac_ready", {"DAC ready", "DAC listo", "DAC bereit", "CNA prêt", "DAC pronto", "DAC 準備完了", "DAC 就绪", "DAC pronto"}},
+    {"cond_clocks_valid", {"Clocks valid", "Relojes válidos", "Takte gültig", "Horloges valides", "Clock validi", "クロック有効", "时钟有效", "Relógios válidos"}},
+    {"cond_reference_ok", {"Reference in order", "Referencia correcta", "Referenz in Ordnung", "Référence correcte", "Riferimento corretto", "基準信号正常", "参考信号正常", "Referência correta"}},
+    {"cond_pa_ready", {"Power amplifier ready", "Amplificador listo", "Endstufe bereit", "Amplificateur prêt", "Amplificatore pronto", "電力増幅器準備完了", "功率放大器就绪", "Amplificador pronto"}},
+    {"cond_cooling_ok", {"Cooling in order", "Refrigeración correcta", "Kühlung in Ordnung", "Refroidissement correct", "Raffreddamento corretto", "冷却正常", "冷却正常", "Arrefecimento correto"}},
+    {"cond_rf_path_valid", {"RF path valid", "Camino de RF válido", "HF-Weg gültig", "Chemin RF valide", "Percorso RF valido", "RF経路有効", "射频通路有效", "Caminho de RF válido"}},
+    {"cond_watchdog_ok", {"Watchdog in order", "Perro guardián correcto", "Watchdog in Ordnung", "Chien de garde correct", "Watchdog corretto", "ウォッチドッグ正常", "看门狗正常", "Vigia correta"}},
+    {"cond_interlock_ok", {"Interlock in order", "Enclavamiento correcto", "Verriegelung in Ordnung", "Verrouillage correct", "Interblocco corretto", "インターロック正常", "联锁正常", "Encravamento correto"}},
+    {"cond_no_latched_fault", {"No latched fault", "Sin fallo retenido", "Kein gespeicherter Fehler", "Aucun défaut mémorisé", "Nessun guasto memorizzato", "保持中の故障なし", "无锁存故障", "Sem avaria retida"}},
 }};
 
 // An unknown language reads as English.
 constexpr const char* text(Text id, int language) {
     const std::size_t lang = language >= 0 && language < static_cast<int>(kLanguages.size()) ? static_cast<std::size_t>(language) : 0;
     return kTexts[static_cast<std::size_t>(id)].words[lang];
+}
+
+// The transmit conditions of the contract; the server sends the codes of those not met.
+struct Condition {
+    std::string_view code;
+    Text word;
+};
+
+inline constexpr std::array<Condition, 14> kConditions{{
+    {"TX_REQUEST", Text::cond_tx_request},
+    {"SYSTEM_READY", Text::cond_system_ready},
+    {"CONFIG_VALID", Text::cond_config_valid},
+    {"SIGNAL_READY", Text::cond_signal_ready},
+    {"FPGA_READY", Text::cond_fpga_ready},
+    {"DAC_READY", Text::cond_dac_ready},
+    {"CLOCKS_VALID", Text::cond_clocks_valid},
+    {"REFERENCE_OK", Text::cond_reference_ok},
+    {"PA_READY", Text::cond_pa_ready},
+    {"COOLING_OK", Text::cond_cooling_ok},
+    {"RF_PATH_VALID", Text::cond_rf_path_valid},
+    {"WATCHDOG_OK", Text::cond_watchdog_ok},
+    {"INTERLOCK_OK", Text::cond_interlock_ok},
+    {"NO_LATCHED_FAULT", Text::cond_no_latched_fault},
+}};
+
+// The words of a condition; a code this screen does not know is shown as it came.
+inline std::string condition_text(std::string_view code, int language) {
+    for (const Condition& condition : kConditions) {
+        if (condition.code == code) {
+            return text(condition.word, language);
+        }
+    }
+    return std::string(code);
 }
 
 }  // namespace synwave::hmi

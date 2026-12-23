@@ -85,6 +85,17 @@ static void server_answers() {
     CHECK(who.actor == "maria" && who.may_read && who.may_mute);
     CHECK(!parse_identity(R"({"status":"ok","data":{"actor":"v","permissions":["read"]}})").may_mute);
     CHECK(!parse_identity("nonsense").may_mute);
+    CHECK(!who.audit_only());
+    CHECK(parse_identity(R"({"status":"ok","data":{"actor":"eva","role":"auditor","permissions":["audit"]}})").audit_only());
+    CHECK(!parse_identity(R"({"status":"ok","data":{"actor":"a","permissions":["read","audit"]}})").audit_only());
+    // SIGNAL_READY is said in words in every language; a code not known is shown as it came.
+    for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
+        for (const Condition& condition : kConditions) {
+            CHECK(condition_text(condition.code, language) != condition.code);
+        }
+    }
+    CHECK(condition_text("SIGNAL_READY", 1) == "Señal lista en todos los canales activos");
+    CHECK(condition_text("SOMETHING_NEW", 1) == "SOMETHING_NEW");
     const auto told = [](const char* status) {
         return parse_mute_request(std::string(R"({"status":"ok","data":{"transmitter":{"mute_request":{"status":")") + status + R"("}}}})");
     };

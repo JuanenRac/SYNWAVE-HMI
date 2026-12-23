@@ -88,6 +88,10 @@ bool Ui::server_page() {
         note(tr(as_int(Text::net_needed)), colors.warning);
         return false;
     }
+    if (model_.audit_only) {
+        note(tr(as_int(Text::audit_only)), colors.warning);
+        return false;
+    }
     if (!model_.detail.valid) {
         note(tr(as_int(Text::no_answer)), colors.warning);
         return false;
@@ -118,10 +122,10 @@ void Ui::build_transmitter() {
     said(box, Text::tx_permission, d.transmit);
     std::string blockers;
     for (const std::string& blocker : d.blockers) {
-        blockers += (blockers.empty() ? "" : "\n") + blocker;
+        blockers += (blockers.empty() ? "" : "\n") + condition_text(blocker, model_.settings.language);
     }
     if (!blockers.empty()) {
-        said(box, Text::tx_blockers, blockers);
+        line(box, tr(as_int(Text::tx_blockers)), blockers, colors.text);
     }
 
     lv_obj_t* mute = card(tr(as_int(Text::mute_feedback)), colors.border);

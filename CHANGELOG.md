@@ -4,10 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-### Changed
+### Added
 
-- The picture of the former About page is removed: that page is now part of the System page.
-- README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
+- The transmitter page says in words the transmit conditions not met, `SIGNAL_READY` among them, in eight languages; a code it does not know is shown as it came.
+- A token of the role `auditor` is told apart: the screen does not ask for the state, which is closed to it, and the server pages say that another token is needed. The audit is not shown on the screen. Host-tested parsing; nothing has run on a display.
 
 ## [0.0.3] - Station pages on the screen and a technician code for updates
 

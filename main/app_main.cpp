@@ -304,6 +304,7 @@ Model model_of(const PanelView& usb, unsigned dropped) {
         m.server_set = server_usable(g_settings);
     }
     m.detail = std::move(s.detail);
+    m.audit_only = s.audit_only;
     if (m.settings.source == Source::Usb) {
         m.linked = usb.linked;
         m.state = usb.state;

@@ -5,7 +5,7 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 ## Pages
 
 - **Status**: the state of the equipment (unknown without fresh data) and the request to mute, after a question. It is the only order the screen sends to the equipment: nothing on it arms or transmits.
-- **Transmitter**: state, RF condition, what blocks transmission, the three mute readings and the telemetry.
+- **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them), the three mute readings and the telemetry.
 - **Audio**, **DAB** and **RDS**: the configuration in force, read only (see below).
 - **Alarms**: the active alarms first, then the past ones, newest first (20 at most). Acknowledging and clearing are done in SYNWAVE-STUDIO.
 - **Network**: Wi-Fi search, join and forget and the cable address (IP101, DHCP); in its second part the data source (USB link, the default, or the server over the network), the server address and the access token.
@@ -13,7 +13,7 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 - **Update**: see below.
 - **Settings**: eight languages, five themes (the main one is white, silver, red and black) and the brightness.
 
-The pages of the transmitter, audio, DAB, RDS and alarms need the network server, whatever the data source of the state: the USB link carries only the state and the mute. Without a server, or without an answer of the last three seconds, they say so and show nothing old. What the server says is simulated is marked as simulated.
+The pages of the transmitter, audio, DAB, RDS and alarms need the network server, whatever the data source of the state: the USB link carries only the state and the mute. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. What the server says is simulated is marked as simulated.
 
 The server does not define radio settings yet. The audio, DAB and RDS pages read the configuration in force by the names of the configuration files of SYNWAVE-ENCODER and SYNWAVE-MUX (`input_sample_rate_hz`, `preemphasis_us`, `ensemble.label`, `service.*`, `subchannel.*`, `rds_ps` and so on). This is a draft: a setting with another name is shown as not reported.
 
