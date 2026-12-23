@@ -124,6 +124,16 @@ void run(void*) {
         if (who.actor.empty()) {
             who = parse_identity(ask(s, "/api/v1/me", nullptr, 200));
         }
+        if (who.audit_only()) {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_identity = who;
+                g_report.reset();
+                g_detail = Details();
+                g_mute = NetMute::None;
+            }
+            continue;
+        }
         const std::string system = ask(s, "/api/v1/system", nullptr, 200);
         const std::string telemetry = system.empty() ? std::string() : ask(s, "/api/v1/telemetry", nullptr, 200);
         const std::string alarms = telemetry.empty() ? std::string() : ask(s, "/api/v1/alarms", nullptr, 200);
@@ -196,6 +206,7 @@ Snapshot snapshot(std::uint64_t now) {
     out.state = panel_state(g_report, elapsed);
     out.mute = g_mute;
     out.may_mute = server_usable(g_settings) && g_identity.may_mute;
+    out.audit_only = server_usable(g_settings) && g_identity.audit_only();
     if (out.linked) {
         out.detail = g_detail;
     }
