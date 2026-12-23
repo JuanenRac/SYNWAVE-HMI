@@ -763,7 +763,7 @@ void Ui::code_line(lv_obj_t* parent) {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* line = row(parent);
     button(line, tr(as_int(model_.code_set ? Text::code_change : Text::code_set)), [this] { define_code(); },
-           colors.surface, colors.text);
+           page_ == Page::System ? colors.border : colors.surface, page_ == Page::System ? 0xFFFFFF : colors.text);
     if (!model_.code_set) {
         label(line, tr(as_int(page_ == Page::Update ? Text::code_none : Text::code_needed)), 0, colors.muted);
     } else if (page_ == Page::Update && model_.state == EquipmentState::Transmitting) {
