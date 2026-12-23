@@ -3,14 +3,16 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// The screens, drawn with LVGL 9. It reaches no hardware and no network: it shows a Model and calls Actions, so that
+// The screens, drawn with LVGL 9 (ui.cpp; the pages that only show the server are in ui_data.cpp). It reaches no hardware and no network: it shows a Model and calls Actions, so that
 // the firmware and the screen simulator run the same code. Call every method from the task that owns LVGL.
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
 
+#include "detail.hpp"
 #include "led_effects.hpp"
 #include "lvgl.h"
 #include "server_client.hpp"
@@ -19,7 +21,10 @@
 
 namespace synwave::hmi {
 
-enum class Page { Status, Network, Server, Settings, Update, About };
+enum class Page { Status, Transmitter, Audio, Dab, Rds, Alarms, Network, System, Update, Settings };
+
+// What is asked before it is done. All but the mute also need the technician code first.
+enum class Question { Mute, Install, Restart, Reset, PlainHttp };
 
 struct Network {
     std::string ssid;
@@ -49,6 +54,11 @@ struct Model {
     std::string version;
     std::string board;
     unsigned dropped_frames = 0;
+    bool server_set = false;  // a network server is set up and may be read
+    Details detail;           // what that server reports; not valid without a fresh answer
+    std::uint64_t uptime_s = 0;
+    unsigned free_kb = 0;
+    bool can_restart = false;  // not while a new version is still on trial
 };
 
 struct Actions {
@@ -70,6 +80,8 @@ struct Actions {
     std::function<CodeResult(const std::string&, const std::string&)> set_code;  // current (empty the first time), new
     std::function<void()> install_update;
     std::function<void(bool)> receive;  // true: open the door for a package
+    std::function<void()> restart;      // allowed once by check_code, like install_update and plain HTTP on
+    std::function<void()> reset;        // the settings go back to their defaults; the technician code stays
 };
 
 class Ui {
@@ -80,10 +92,14 @@ public:
     // Shows what changed.
     void update(const Model& model);
     void show(Page page);
-    // The question shown before a mute or an install, for the pictures of the simulator.
-    void ask(bool mute);
-    // The keypad: to authorise an installation, or (define) to set or change the code.
-    void ask_code(bool define);
+    // The second part of the network page: the source of the data and the server.
+    void show_server(bool server);
+    // The question shown before an order.
+    void ask(Question question);
+    // The keypad that authorises a protected order.
+    void ask_code(Question next);
+    // The keypad that sets or changes the code.
+    void define_code();
 
 private:
     static void on_event(lv_event_t* event);
@@ -91,11 +107,25 @@ private:
     void show_link();
     void build_page();
     void build_status();
+    void build_transmitter();
+    void build_audio();
+    void build_dab();
+    void build_rds();
+    void build_alarms();
     void build_network();
+    void build_wifi();
     void build_server();
+    void build_system();
     void build_settings();
     void build_update();
-    void build_about();
+    void code_line(lv_obj_t* parent);
+    void keypad(bool define, Question next);
+    // False, with the reason on the page, when there is nothing of the server to show.
+    bool server_page();
+    lv_obj_t* card(const std::string& title, std::uint32_t edge);
+    void line(lv_obj_t* parent, const std::string& name, const std::string& value, std::uint32_t color);
+    void setting_line(lv_obj_t* parent, const std::string& name, const char* key);
+    void note(const std::string& value, std::uint32_t color);
     lv_obj_t* label(lv_obj_t* parent, const std::string& text, int size, std::uint32_t color);
     lv_obj_t* button(lv_obj_t* parent, const std::string& text, std::function<void()> action, std::uint32_t fill,
                      std::uint32_t ink);
@@ -105,7 +135,7 @@ private:
     void bind(lv_obj_t* object, lv_event_code_t code, std::function<void(lv_obj_t*)> handler);
     void keyboard_for(lv_obj_t* textarea);
     void close_dialog();
-    void submit_code(bool define);
+    void submit_code(bool define, Question next);
     const char* tr(int id) const;
     std::string page_key() const;
 
@@ -121,6 +151,8 @@ private:
     lv_obj_t* code_note_ = nullptr;
     lv_obj_t* url_field_ = nullptr;
     lv_obj_t* token_field_ = nullptr;
+    lv_obj_t* http_switch_ = nullptr;
+    bool server_tab_ = false;
     std::vector<std::function<void(lv_obj_t*)>*> handlers_;
     std::vector<std::function<void(lv_obj_t*)>*> fixed_handlers_;
     bool building_fixed_ = false;

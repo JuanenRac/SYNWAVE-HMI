@@ -32,6 +32,7 @@ std::mutex g_lock;  // guards everything below it
 Settings g_settings;
 unsigned g_generation = 0;
 std::optional<StateReport> g_report;
+Details g_detail;
 std::uint64_t g_report_ms = 0;
 NetMute g_mute = NetMute::None;
 Identity g_identity;
@@ -86,6 +87,10 @@ std::string new_command_id() {
 void run(void*) {
     unsigned seen = 0;
     std::string server_time;
+    // the configuration and the version of the server: asked again only when they can have changed
+    std::string configs;
+    std::string version;
+    std::string configs_of;
     std::uint64_t last_poll = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(50));
@@ -98,11 +103,11 @@ void run(void*) {
             who = g_identity;
             generation = g_generation;
         }
-        if (s.source != Source::Network || !server_usable(s)) {
+        if (!server_usable(s)) {
             g_mute_asked = false;
             continue;
         }
-        if (g_mute_asked.exchange(false)) {
+        if (g_mute_asked.exchange(false) && s.source == Source::Network) {
             const std::string body = mute_command(new_command_id(), who.actor, server_time);
             const bool taken = !who.actor.empty() && !ask(s, "/api/v1/rf/inhibit", &body, 202).empty();
             const std::lock_guard<std::mutex> lock(g_lock);
@@ -125,6 +130,17 @@ void run(void*) {
         if (!system.empty()) {
             server_time = answer_time(system);
         }
+        if (!alarms.empty()) {
+            // the server, its start and the generation of its configuration
+            const std::string key = std::to_string(generation) + "/" + configuration_of(system);
+            if (key != configs_of) {
+                configs = ask(s, "/api/v1/configs", nullptr, 200);
+                version = parse_server_version(ask(s, "/api/info", nullptr, 200));
+                configs_of = configs.empty() ? std::string() : key;
+            }
+        }
+        Details detail = parse_details(system, telemetry, alarms, configs);
+        detail.server_version = version;
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation != g_generation) {
             continue;  // the settings changed while asking: the answer is of another server
@@ -132,6 +148,7 @@ void run(void*) {
         g_identity = who;
         if (alarms.empty()) {
             g_report.reset();
+            g_detail = Details();
             if (g_mute == NetMute::Pending || g_mute == NetMute::Confirmed) {
                 g_mute = NetMute::Unconfirmed;
             }
@@ -139,6 +156,7 @@ void run(void*) {
             continue;
         }
         g_report = report_from_server(system, telemetry, alarms);
+        g_detail = std::move(detail);
         g_report_ms = asked;  // the age counts from before the question
         const NetMute told = parse_mute_request(system);
         if (told != NetMute::None || g_mute != NetMute::Failed) {
@@ -158,6 +176,7 @@ void configure(const Settings& settings) {
         ++g_generation;
         g_identity = Identity();
         g_report.reset();
+        g_detail = Details();
         g_mute = NetMute::None;
     }
 }
@@ -177,6 +196,9 @@ Snapshot snapshot(std::uint64_t now) {
     out.state = panel_state(g_report, elapsed);
     out.mute = g_mute;
     out.may_mute = server_usable(g_settings) && g_identity.may_mute;
+    if (out.linked) {
+        out.detail = g_detail;
+    }
     return out;
 }
 

@@ -87,6 +87,28 @@ Model sample() {
     m.update_version = "9.9.9";
     m.version = "0.0.0";
     m.board = "simulator";
+    m.uptime_s = 3 * 3600 + 25 * 60;
+    m.free_kb = 18432;
+    m.can_restart = true;
+    m.server_set = true;
+    // made-up answers in the shape of the server, read by the same code as the real ones
+    m.detail = parse_details(
+        R"({"status":"ok","data":{"health":"ONLINE","simulated":true,"config_generation":7,"transmitter":{"state":"TX_ACTIVE",
+"rf_condition":"ACTIVE","transmit":"inhibited","blockers":["REFERENCE_LOCKED"],
+"mute_feedback":{"command_mute":false,"rf_permit":true,"rf_silent":null}}}})",
+        R"({"status":"ok","data":{"readings":[{"metric_id":"sim.exciter.temperature","value":41.5,"unit":"degC","quality":"VALID"},
+{"metric_id":"sim.supply.voltage","value":12,"unit":"V","quality":"VALID"},
+{"metric_id":"sim.fan.speed","value":null,"unit":"rpm","quality":"SENSOR_FAULT"}]}})",
+        R"({"status":"ok","data":{"alarms":[{"code":"SENSOR_FAULT","severity":"WARNING","source":"simulator",
+"started_at":"2030-01-02T10:15:00Z","updated_at":"2030-01-02T10:15:00Z","active":true,"latched":false},
+{"code":"RF_MUTE_UNCONFIRMED","severity":"CRITICAL","source":"server","started_at":"2030-01-01T08:00:00Z",
+"updated_at":"2030-01-01T08:20:00Z","active":false,"latched":true,"acknowledged_by":"maria"}]}})",
+        R"({"status":"ok","data":{"settings":{"input_sample_rate_hz":48000,"input_channels":2,"input_format":"s16",
+"preemphasis_us":50,"fm_enabled":true,"dab_enabled":true,"ensemble.label":"SYNWAVE Lab","ensemble.id":"4FFF",
+"service.4001.label":"Radio One","service.4002.label":"Radio Two","subchannel.1.bitrate_kbps":64,
+"subchannel.5.bitrate_kbps":48,"rds_enabled":true,"rds_ps":"SYNWAVE","rds_radiotext":"Laboratory test signal",
+"rds_pi":11265,"rds_pty":10,"rds_tp":false,"rds_ta":false,"rds_music":true,"rds_level":0.03}}})");
+    m.detail.server_version = "0.0.0";
     return m;
 }
 
@@ -144,28 +166,48 @@ int main(int argc, char** argv) {
     Ui ui(sample(), actions);
     ui.start();
 
-    const char* const pages[] = {"status", "network", "server", "settings", "update", "about"};
+    const char* const pages[] = {"status", "transmitter", "audio", "dab", "rds", "alarms",
+                                 "network", "system", "update", "settings"};
+    constexpr int kPages = 10;
     for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
         Model m = sample();
         m.settings.language = language;
         const std::string head = std::string(kLanguages[static_cast<std::size_t>(language)]) + "_";
-        for (int page = 0; page < 6; ++page) {
+        for (int page = 0; page < kPages; ++page) {
             ui.show(static_cast<Page>(page));
             ui.update(m);
             save(out, head + pages[page]);
         }
+        ui.show_server(true);
+        ui.update(m);
+        save(out, head + "server");
+        ui.show_server(false);
+        Model bare = m;
+        bare.server_set = false;
+        bare.detail = Details();
+        ui.show(Page::Transmitter);
+        ui.update(bare);
+        save(out, head + "no-server");
         Model ready = m;
         ready.state = EquipmentState::Standby;
         ready.code_set = true;
+        ui.show(Page::System);
+        ui.update(ready);
+        save(out, head + "system-code-set");
+        ui.ask_code(Question::Restart);
+        save(out, head + "protected-code");
+        ui.show(Page::System);
+        ui.ask(Question::Reset);
+        save(out, head + "reset-question");
         ui.show(Page::Update);
         ui.update(ready);
-        ui.ask_code(false);
+        ui.ask_code(Question::Install);
         save(out, head + "update-code");
         ui.show(Page::Status);
-        ui.ask_code(true);
+        ui.define_code();
         save(out, head + "code-change");
         ui.show(Page::Status);
-        ui.ask(true);
+        ui.ask(Question::Mute);
         save(out, head + "mute-question");
         ui.show(Page::Status);
         Model muted = m;
@@ -183,7 +225,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < static_cast<int>(kThemes.size()); ++i) {
         Model m = sample();
         m.settings.theme = i;
-        for (const Page page : {Page::Status, Page::Settings}) {
+        for (const Page page : {Page::Status, Page::Settings, Page::Alarms}) {
             ui.show(page);
             ui.update(m);
             save(out, "theme" + std::to_string(i) + "_" + pages[static_cast<int>(page)]);

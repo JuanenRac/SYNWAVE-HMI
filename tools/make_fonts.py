@@ -78,7 +78,7 @@ def main() -> int:
         wanted |= names if lang == "ja" else set("中文")
         plan = [["--font", path, "--symbols", symbols] for path, symbols in slices(family, wanted)]
         for tag, size in SIZES.items():
-            convert(f"synwave_font_{lang}_{tag}", size, [["--font", inter, "-r", "0x20-0x7F,0xB0,0x2014,0x2026"], *plan])
+            convert(f"synwave_font_{lang}_{tag}", size, [["--font", inter, "-r", "0x20-0x7F,0xB0,0xB5,0x2014,0x2026"], *plan])
     # the language list shows each name in its own letters, whatever the language of the screen
     plan = [["--font", path, "--symbols", symbols] for path, symbols in slices("noto-sans-jp", set("日本語"))]
     plan += [["--font", path, "--symbols", symbols] for path, symbols in slices("noto-sans-sc", set("中文"))]

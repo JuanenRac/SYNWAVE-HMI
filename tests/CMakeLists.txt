@@ -81,6 +81,11 @@ add_executable(test_tech_code test_tech_code.cpp)
 target_include_directories(test_tech_code PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_tech_code COMMAND test_tech_code)
 
+# What the pages read from the server.
+add_executable(test_detail test_detail.cpp)
+target_include_directories(test_detail PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_detail COMMAND test_detail)
+
 # The screen without hardware: settings, themes, texts, server answers and what an update must pass.
 add_executable(test_panel_core test_panel_core.cpp)
 target_include_directories(test_panel_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")

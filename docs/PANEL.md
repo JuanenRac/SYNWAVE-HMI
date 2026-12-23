@@ -4,20 +4,30 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 
 ## Pages
 
-- **Status**: the state of the equipment (unknown without fresh data) and the request to mute, after a question. It is the only order the screen has: nothing on it arms or transmits.
-- **Network**: Wi-Fi search, join and forget; the cable address (IP101, DHCP).
-- **Server**: the data source (USB link, the default, or the server over the network), the server address and the access token.
-- **Settings**: eight languages, five themes (the main one is white, silver, red and black) and the brightness.
+- **Status**: the state of the equipment (unknown without fresh data) and the request to mute, after a question. It is the only order the screen sends to the equipment: nothing on it arms or transmits.
+- **Transmitter**: state, RF condition, what blocks transmission, the three mute readings and the telemetry.
+- **Audio**, **DAB** and **RDS**: the configuration in force, read only (see below).
+- **Alarms**: the active alarms first, then the past ones, newest first (20 at most). Acknowledging and clearing are done in SYNWAVE-STUDIO.
+- **Network**: Wi-Fi search, join and forget and the cable address (IP101, DHCP); in its second part the data source (USB link, the default, or the server over the network), the server address and the access token.
+- **System**: version, board, running time and memory of the screen; health, version and configuration generation of the server; restart and reset of the settings.
 - **Update**: see below.
-- **About**: version and board.
+- **Settings**: eight languages, five themes (the main one is white, silver, red and black) and the brightness.
+
+The pages of the transmitter, audio, DAB, RDS and alarms need the network server, whatever the data source of the state: the USB link carries only the state and the mute. Without a server, or without an answer of the last three seconds, they say so and show nothing old. What the server says is simulated is marked as simulated.
+
+The server does not define radio settings yet. The audio, DAB and RDS pages read the configuration in force by the names of the configuration files of SYNWAVE-ENCODER and SYNWAVE-MUX (`input_sample_rate_hz`, `preemphasis_us`, `ensemble.label`, `service.*`, `subchannel.*`, `rds_ps` and so on). This is a draft: a setting with another name is shown as not reported.
+
+## Protected actions
+
+Installing an update, restarting the screen, resetting its settings and switching plain HTTP on need the technician code and then a confirmation. The request to mute needs only the confirmation, so that whoever is at the screen can silence the equipment. A reset returns the settings (language, theme, networks, server, token, updates) to their defaults and keeps the code.
 
 ## Server over the network
 
-The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second and sends `POST /api/v1/rf/inhibit`. The RF is shown as silenced only when the server says `CONFIRMED`.
+The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second (`/configs` and `GET /api/info` only when the server has restarted or its configuration generation changed) and sends `POST /api/v1/rf/inhibit`. The RF is shown as silenced only when the server says `CONFIRMED`.
 
 - Give it the token of a user that may read and mute (`operator`), never an administrator.
 - `https` uses the public certificate authorities: a server behind a certificate of your own is not accepted.
-- Plain `http` is refused unless it is switched on in the Server page, because the token then travels in clear. The server itself listens outside its own computer only with `SYNWAVE_ALLOW_PLAINTEXT_REMOTE=1`; use that on a bench network only.
+- Plain `http` is refused unless it is switched on in the Server part of the Network page, because the token then travels in clear. The server itself listens outside its own computer only with `SYNWAVE_ALLOW_PLAINTEXT_REMOTE=1`; use that on a bench network only.
 - Changing the server address forgets the saved token.
 
 The settings, the Wi-Fi password and the token are kept in NVS, which is not encrypted.
