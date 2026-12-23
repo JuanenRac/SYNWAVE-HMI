@@ -65,12 +65,13 @@ Chega ao módulo de computação por uma ligação USB dedicada, a predefinida, 
 - A única ordem do ecrã é o pedido de silêncio, depois de uma pergunta; nada nele arma nem transmite. A RF só aparece silenciada quando isso está confirmado.
 - Pela rede usa o token de um utilizador que possa ler e silenciar, nunca de um administrador; o HTTP sem cifra é recusado enquanto não for ligado. A palavra-passe do Wi-Fi e o token ficam numa memória não cifrada.
 - As atualizações a partir do GitHub ou de um pacote enviado ao ecrã vêm desligadas, exigem que alguém carregue em Instalar e só aceitam uma imagem assinada e mais recente deste projeto, com reversão.
+- As páginas: estado, emissor, entrada de áudio, multiplex DAB, RDS, alarmes e histórico, rede e servidor, sistema, atualização e definições. As páginas do servidor dizem o que ele não informa e nada é preenchido. Instalar, reiniciar, repor as definições e permitir HTTP sem cifra exigem um código de técnico e uma confirmação.
 
 `docs/PANEL.md`
 
 ## 🔧 O que existe hoje
 
-Firmware para um ecrã ESP32-P4 de 7 polegadas (1024 x 600) com páginas de estado, rede, servidor, definições e atualizações, cinco temas e oito idiomas; um núcleo C++ testado no computador com a regra de atualidade, o controlo dos LED frontais (com simulador) e a ligação USB ao módulo de computação (`USB_PROTOCOL.md`). É compilado em CI e os seus ecrãs são desenhados por um simulador: não foi experimentado num ecrã e ainda não há controlador para as fitas de LED reais.
+Firmware para um ecrã ESP32-P4 de 7 polegadas (1024 x 600) com páginas de estado, emissor, áudio, DAB, RDS, alarmes, rede, sistema, atualizações e definições, cinco temas e oito idiomas; um núcleo C++ testado no computador com a regra de atualidade, o controlo dos LED frontais (com simulador) e a ligação USB ao módulo de computação (`USB_PROTOCOL.md`). É compilado em CI e os seus ecrãs são desenhados por um simulador: não foi experimentado num ecrã e ainda não há controlador para as fitas de LED reais.
 
 ## 📸 Capturas de ecrã
 
@@ -95,6 +96,36 @@ Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Emissor" width="70%">
+  <br>
+  <sub>Emissor</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Entrada de áudio" width="70%">
+  <br>
+  <sub>Entrada de áudio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab.png" alt="Multiplex DAB" width="70%">
+  <br>
+  <sub>Multiplex DAB</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <br>
+  <sub>RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Alarmes e histórico" width="70%">
+  <br>
+  <sub>Alarmes e histórico</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-network.png" alt="Rede" width="70%">
   <br>
   <sub>Rede</sub>
@@ -107,6 +138,18 @@ Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="Sistema, com as ações protegidas" width="70%">
+  <br>
+  <sub>Sistema, com as ações protegidas</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-protected-code.png" alt="O código de técnico antes de uma ação protegida" width="70%">
+  <br>
+  <sub>O código de técnico antes de uma ação protegida</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-settings.png" alt="Idioma, tema e brilho" width="70%">
   <br>
   <sub>Idioma, tema e brilho</sub>
@@ -116,12 +159,6 @@ Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow
   <img src="docs/screenshots/screen-update.png" alt="Atualizações" width="70%">
   <br>
   <sub>Atualizações</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-about.png" alt="Acerca de" width="70%">
-  <br>
-  <sub>Acerca de</sub>
 </p>
 
 <p align="center">

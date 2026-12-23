@@ -65,12 +65,13 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 - 画面から送れる命令は、確認の質問を経たミュート要求だけです。有効化や送信を行う操作はありません。RF は確認が取れた場合にのみミュート中と表示します。
 - ネットワーク経由では、閲覧とミュートができるユーザーのトークンを使い、管理者のトークンは使いません。暗号化なしの HTTP は有効にしない限り拒否します。Wi-Fi のパスワードとトークンは暗号化されていないメモリに保存します。
 - GitHub からの更新も、画面に送るパッケージからの更新も既定では無効です。人がインストールを押す必要があり、このプロジェクトの署名付きで現行より新しいイメージだけを受け付け、失敗時は元に戻します。
+- ページは、状態、送信機、音声入力、DAB マルチプレックス、RDS、警報と履歴、ネットワークとサーバー、システム、更新、設定です。サーバーを表示するページは、サーバーが報告しない項目をそのまま示し、値を補いません。インストール、再起動、設定の初期化、暗号化なし HTTP の許可には、技術者コードと確認が必要です。
 
 `docs/PANEL.md`
 
 ## 🔧 現時点の内容
 
-7 インチの ESP32-P4 ディスプレイ（1024 x 600）用ファームウェアで、状態、ネットワーク、サーバー、設定、更新の画面、5 つのテーマ、8 言語を備えます。ホストでテスト済みの C++ コアには、鮮度の規則、前面 LED の制御（シミュレーター付き）、演算モジュールとの USB リンク（`USB_PROTOCOL.md`）があります。CI でビルドし、画面はシミュレーターが描画します。実際のディスプレイでは試しておらず、実際の LED ストリップ用ドライバーもまだありません。
+7 インチの ESP32-P4 ディスプレイ（1024 x 600）用ファームウェアで、状態、送信機、音声、DAB、RDS、警報、ネットワーク、システム、更新、設定の画面、5 つのテーマ、8 言語を備えます。ホストでテスト済みの C++ コアには、鮮度の規則、前面 LED の制御（シミュレーター付き）、演算モジュールとの USB リンク（`USB_PROTOCOL.md`）があります。CI でビルドし、画面はシミュレーターが描画します。実際のディスプレイでは試しておらず、実際の LED ストリップ用ドライバーもまだありません。
 
 ## 📸 スクリーンショット
 
@@ -95,6 +96,36 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="送信機" width="70%">
+  <br>
+  <sub>送信機</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="音声入力" width="70%">
+  <br>
+  <sub>音声入力</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab.png" alt="DAB マルチプレックス" width="70%">
+  <br>
+  <sub>DAB マルチプレックス</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <br>
+  <sub>RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="警報と履歴" width="70%">
+  <br>
+  <sub>警報と履歴</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-network.png" alt="ネットワーク" width="70%">
   <br>
   <sub>ネットワーク</sub>
@@ -107,6 +138,18 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="システムと保護された操作" width="70%">
+  <br>
+  <sub>システムと保護された操作</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-protected-code.png" alt="保護された操作の前の技術者コード" width="70%">
+  <br>
+  <sub>保護された操作の前の技術者コード</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-settings.png" alt="言語、テーマ、明るさ" width="70%">
   <br>
   <sub>言語、テーマ、明るさ</sub>
@@ -116,12 +159,6 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
   <img src="docs/screenshots/screen-update.png" alt="更新" width="70%">
   <br>
   <sub>更新</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-about.png" alt="このアプリについて" width="70%">
-  <br>
-  <sub>このアプリについて</sub>
 </p>
 
 <p align="center">

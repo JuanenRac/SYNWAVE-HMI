@@ -65,12 +65,13 @@ Elle atteint le module de calcul par une liaison USB dédiée, choisie par défa
 - Le seul ordre de l'écran est la demande de coupure, après une question ; rien n'y arme ni n'émet. La RF n'est affichée coupée que lorsque c'est confirmé.
 - Par le réseau, il utilise le jeton d'un utilisateur autorisé à lire et à couper, jamais d'un administrateur ; le HTTP non chiffré est refusé tant qu'il n'est pas activé. Le mot de passe Wi-Fi et le jeton sont gardés dans une mémoire non chiffrée.
 - Les mises à jour depuis GitHub ou depuis un paquet envoyé à l'écran sont désactivées par défaut, exigent qu'une personne appuie sur Installer et n'acceptent qu'une image signée et plus récente de ce projet, avec retour arrière.
+- Ses pages : état, émetteur, entrée audio, multiplex DAB, RDS, alarmes et historique, réseau et serveur, système, mise à jour et réglages. Les pages du serveur disent ce qu'il n'indique pas, et rien n'est inventé. Installer, redémarrer, réinitialiser les réglages et autoriser le HTTP non chiffré demandent un code technicien et une confirmation.
 
 `docs/PANEL.md`
 
 ## 🔧 Ce qui existe aujourd'hui
 
-Micrologiciel pour un écran ESP32-P4 de 7 pouces (1024 x 600) avec des pages d'état, de réseau, de serveur, de réglages et de mises à jour, cinq thèmes et huit langues ; un cœur C++ testé sur ordinateur avec la règle de fraîcheur, la commande des LED de la façade (avec simulateur) et la liaison USB avec le module de calcul (`USB_PROTOCOL.md`). Il est compilé en CI et ses écrans sont dessinés par un simulateur : il n'a pas été essayé sur un écran, et il n'y a pas encore de pilote pour les vrais bandeaux de LED.
+Micrologiciel pour un écran ESP32-P4 de 7 pouces (1024 x 600) avec des pages d'état, d'émetteur, d'audio, de DAB, de RDS, d'alarmes, de réseau, de système, de mises à jour et de réglages, cinq thèmes et huit langues ; un cœur C++ testé sur ordinateur avec la règle de fraîcheur, la commande des LED de la façade (avec simulateur) et la liaison USB avec le module de calcul (`USB_PROTOCOL.md`). Il est compilé en CI et ses écrans sont dessinés par un simulateur : il n'a pas été essayé sur un écran, et il n'y a pas encore de pilote pour les vrais bandeaux de LED.
 
 ## 📸 Captures d'écran
 
@@ -95,6 +96,36 @@ Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-transmitter.png" alt="Émetteur" width="70%">
+  <br>
+  <sub>Émetteur</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Entrée audio" width="70%">
+  <br>
+  <sub>Entrée audio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab.png" alt="Multiplex DAB" width="70%">
+  <br>
+  <sub>Multiplex DAB</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <br>
+  <sub>RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms.png" alt="Alarmes et historique" width="70%">
+  <br>
+  <sub>Alarmes et historique</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-network.png" alt="Réseau" width="70%">
   <br>
   <sub>Réseau</sub>
@@ -107,6 +138,18 @@ Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-system.png" alt="Système, avec les actions protégées" width="70%">
+  <br>
+  <sub>Système, avec les actions protégées</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-protected-code.png" alt="Le code technicien avant une action protégée" width="70%">
+  <br>
+  <sub>Le code technicien avant une action protégée</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-settings.png" alt="Langue, thème et luminosité" width="70%">
   <br>
   <sub>Langue, thème et luminosité</sub>
@@ -116,12 +159,6 @@ Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `
   <img src="docs/screenshots/screen-update.png" alt="Mises à jour" width="70%">
   <br>
   <sub>Mises à jour</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/screen-about.png" alt="À propos" width="70%">
-  <br>
-  <sub>À propos</sub>
 </p>
 
 <p align="center">
