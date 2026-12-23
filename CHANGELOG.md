@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The transmitter page says in words the transmit conditions not met, `SIGNAL_READY` among them, in eight languages; a code it does not know is shown as it came.
+- A token of the role `auditor` is told apart: the screen does not ask for the state, which is closed to it, and the server pages say that another token is needed. The audit is not shown on the screen. Host-tested parsing; nothing has run on a display.
+
 ## [0.0.3] - Station pages on the screen and a technician code for updates
 
 ### Changed

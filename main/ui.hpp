@@ -56,6 +56,7 @@ struct Model {
     unsigned dropped_frames = 0;
     bool server_set = false;  // a network server is set up and may be read
     Details detail;           // what that server reports; not valid without a fresh answer
+    bool audit_only = false;  // its token may not read the state
     std::uint64_t uptime_s = 0;
     unsigned free_kb = 0;
     bool can_restart = false;  // not while a new version is still on trial

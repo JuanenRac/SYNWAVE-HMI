@@ -22,6 +22,10 @@ struct Identity {
     std::string actor;
     bool may_read = false;
     bool may_mute = false;
+    bool may_audit = false;
+
+    // A role that reads the audit and nothing else: the state is closed to it, so it is not asked for.
+    bool audit_only() const { return may_audit && !may_read; }
 };
 
 inline Identity parse_identity(std::string_view body) {
@@ -42,6 +46,7 @@ inline Identity parse_identity(std::string_view body) {
     for (const json::Value& item : list->items) {
         who.may_read = who.may_read || item.text == "read";
         who.may_mute = who.may_mute || item.text == "inhibit";
+        who.may_audit = who.may_audit || item.text == "audit";
     }
     return who;
 }

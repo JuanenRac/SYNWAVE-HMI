@@ -433,7 +433,7 @@ std::string Ui::page_key() const {
             add(std::to_string(m.uptime_s / 60) + "," + std::to_string(m.free_kb / 256));
             add(std::to_string(m.dropped_frames));
             add(std::to_string(m.code_set) + std::to_string(m.can_restart) + std::to_string(m.server_set) +
-                std::to_string(m.detail.valid) + std::to_string(m.detail.simulated));
+                std::to_string(m.detail.valid) + std::to_string(m.detail.simulated) + std::to_string(m.audit_only));
             add(m.detail.health + std::to_string(m.detail.generation) + m.detail.server_version);
             break;
         case Page::Settings:
@@ -444,7 +444,7 @@ std::string Ui::page_key() const {
         case Page::Rds:
         case Page::Alarms: {
             const Details& d = m.detail;
-            add(std::to_string(m.server_set) + std::to_string(d.valid) + std::to_string(d.simulated));
+            add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(d.valid) + std::to_string(d.simulated));
             add(d.tx_state + d.rf + d.transmit + d.mute_status);
             add(std::to_string(static_cast<int>(d.command_mute)) + std::to_string(static_cast<int>(d.rf_permit)) +
                 std::to_string(static_cast<int>(d.rf_silent)) + std::to_string(d.total_alarms));
