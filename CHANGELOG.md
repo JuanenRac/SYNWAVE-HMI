@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
+- The picture of the former About page is removed: that page is now part of the System page.
+
 ### Added
 
 - The transmitter page says in words the transmit conditions not met, `SIGNAL_READY` among them, in eight languages; a code it does not know is shown as it came.
