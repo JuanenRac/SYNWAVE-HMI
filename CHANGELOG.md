@@ -6,10 +6,14 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The screen has ten pages in its side menu; the server settings are now the second part of the Network page and the About page is part of the new System page. The network server, when set up, is also read for these pages while the USB link is the data source; the state shown and the mute still come from the chosen source.
+- Switching plain HTTP on needs the technician code and then the confirmation.
 - Installing an update from the screen needs a technician code and then the confirmation, and is not offered while the equipment transmits.
 
 ### Added
 
+- Pages for the transmitter (state, RF condition, blockers, the three mute readings and the telemetry), the audio input, the DAB multiplex, RDS, alarms (active and past) and the system, in eight languages. They only show what the network server reports and say what it does not; audio, DAB and RDS are read from the configuration in force by the setting names of SYNWAVE-ENCODER and SYNWAVE-MUX (draft, the server does not define them). Host-tested parsing (`tests/test_detail.cpp`) and simulator pictures only; nothing has run on a display.
+- Restarting the screen and resetting its settings from the System page, each behind the technician code and a confirmation; the code itself is kept. A restart is not offered while a new version is still on trial.
 - Technician code set on the screen (4 to 12 digits, none from the factory, only its salted hash kept), changed only with the current one; after `SYNWAVE_CODE_TRIES` wrong ones (default 5) the screen waits `SYNWAVE_CODE_LOCK_MINUTES` (default 15), also over a restart. A forgotten code needs the flash erased.
 - Documentation of the tests and of the security design of the screen (`docs/TESTING.md`, `docs/SECURITY_DESIGN.md`).
 - Pictures of the screens in the README files (`docs/screenshots`), drawn by the screen simulator with made-up data; they are not photographs of a panel.

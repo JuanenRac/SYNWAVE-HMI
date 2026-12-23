@@ -179,8 +179,12 @@ void Ui::close_dialog() {
     }
 }
 
+void Ui::ask_code(Question next) { keypad(false, next); }
+
+void Ui::define_code() { keypad(true, Question::Install); }
+
 // The keypad covers the lower part, the fields the upper one.
-void Ui::ask_code(bool define) {
+void Ui::keypad(bool define, Question next) {
     close_dialog();
     const Palette& colors = theme(model_.settings.theme);
     dialog_ = lv_obj_create(lv_screen_active());
@@ -220,31 +224,31 @@ void Ui::ask_code(bool define) {
         code_fields_[i] = input;
     }
     lv_keyboard_set_textarea(keys, code_fields_[0]);
-    bind(keys, LV_EVENT_READY, [this, define](lv_obj_t*) { submit_code(define); });
+    bind(keys, LV_EVENT_READY, [this, define, next](lv_obj_t*) { submit_code(define, next); });
     bind(keys, LV_EVENT_CANCEL, [this](lv_obj_t*) { close_dialog(); });
 
     code_note_ = label(dialog_, "", 0, colors.danger);
     lv_obj_set_pos(code_note_, 40, 190);
     lv_obj_t* cancel = button(dialog_, tr(as_int(Text::cancel)), [this] { close_dialog(); }, colors.border, 0xFFFFFF);
     lv_obj_set_pos(cancel, 780, 10);
-    lv_obj_t* accept = button(dialog_, tr(as_int(Text::yes)), [this, define] { submit_code(define); }, colors.accent,
-                              colors.on_accent);
+    lv_obj_t* accept = button(dialog_, tr(as_int(Text::yes)), [this, define, next] { submit_code(define, next); },
+                              colors.accent, colors.on_accent);
     lv_obj_set_pos(accept, 780, 90);
 }
 
-void Ui::submit_code(bool define) {
+void Ui::submit_code(bool define, Question next) {
     const auto value = [this](int i) {
         return code_fields_[i] == nullptr ? std::string() : std::string(lv_textarea_get_text(code_fields_[i]));
     };
     CodeResult result = CodeResult::Invalid;
     if (define) {
         const bool change = code_fields_[2] != nullptr;
-        const std::string next = value(change ? 1 : 0);
-        if (next != value(change ? 2 : 1)) {
+        const std::string code = value(change ? 1 : 0);
+        if (code != value(change ? 2 : 1)) {
             lv_label_set_text(code_note_, tr(as_int(Text::code_mismatch)));
             return;
         }
-        result = actions_.set_code ? actions_.set_code(change ? value(0) : std::string(), next) : CodeResult::Invalid;
+        result = actions_.set_code ? actions_.set_code(change ? value(0) : std::string(), code) : CodeResult::Invalid;
     } else {
         result = actions_.check_code ? actions_.check_code(value(0)) : CodeResult::NotSet;
     }
@@ -255,7 +259,7 @@ void Ui::submit_code(bool define) {
             key_.clear();
         } else {
             // the second confirmation
-            ask(false);
+            ask(next);
         }
         return;
     }
@@ -271,7 +275,7 @@ void Ui::submit_code(bool define) {
     }
 }
 
-void Ui::ask(bool mute) {
+void Ui::ask(Question question) {
     close_dialog();
     const Palette& colors = theme(model_.settings.theme);
     dialog_ = lv_obj_create(lv_screen_active());
@@ -282,24 +286,39 @@ void Ui::ask(bool mute) {
     lv_obj_set_style_border_width(dialog_, 3, 0);
     lv_obj_set_flex_flow(dialog_, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(dialog_, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t* question = label(dialog_, tr(as_int(mute ? Text::mute_question : Text::upd_question)), 1, colors.text);
-    lv_label_set_long_mode(question, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(question, LV_PCT(95));
-    lv_obj_set_style_text_align(question, LV_TEXT_ALIGN_CENTER, 0);
+    Text words = Text::mute_question;
+    switch (question) {
+        case Question::Mute: break;
+        case Question::Install: words = Text::upd_question; break;
+        case Question::Restart: words = Text::restart_q; break;
+        case Question::Reset: words = Text::reset_q; break;
+        case Question::PlainHttp: words = Text::http_q; break;
+    }
+    lv_obj_t* asked = label(dialog_, tr(as_int(words)), 1, colors.text);
+    lv_label_set_long_mode(asked, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(asked, LV_PCT(95));
+    lv_obj_set_style_text_align(asked, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_t* buttons = row(dialog_);
     lv_obj_set_flex_align(buttons, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     button(buttons, tr(as_int(Text::cancel)), [this] { close_dialog(); }, colors.border, 0xFFFFFF);
     button(
         buttons, tr(as_int(Text::yes)),
-        [this, mute] {
+        [this, question] {
             close_dialog();
-            if (mute) {
-                actions_.mute();
-            } else {
-                actions_.install_update();
+            switch (question) {
+                case Question::Mute: actions_.mute(); break;
+                case Question::Install: actions_.install_update(); break;
+                case Question::Restart: actions_.restart(); break;
+                case Question::Reset: actions_.reset(); break;
+                case Question::PlainHttp: actions_.set_allow_http(true); break;
             }
         },
         colors.accent, colors.on_accent);
+}
+
+void Ui::show_server(bool server) {
+    server_tab_ = server;
+    show(Page::Network);
 }
 
 void Ui::show(Page page) {
@@ -347,18 +366,22 @@ void Ui::rebuild() {
     plain(menu);
     lv_obj_set_pos(menu, 0, kBar);
     lv_obj_set_size(menu, kMenu, BOARD_H - kBar);
-    lv_obj_set_style_pad_all(menu, 8, 0);
-    lv_obj_set_style_pad_row(menu, 8, 0);
+    lv_obj_set_style_pad_all(menu, 6, 0);
+    lv_obj_set_style_pad_row(menu, 5, 0);
     lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
-    const std::pair<Page, Text> pages[] = {{Page::Status, Text::nav_home},     {Page::Network, Text::nav_network},
-                                           {Page::Server, Text::nav_server},   {Page::Settings, Text::nav_settings},
-                                           {Page::Update, Text::nav_update},   {Page::About, Text::nav_about}};
+    const std::pair<Page, Text> pages[] = {
+        {Page::Status, Text::nav_home},     {Page::Transmitter, Text::nav_tx}, {Page::Audio, Text::nav_audio},
+        {Page::Dab, Text::nav_dab},         {Page::Rds, Text::nav_rds},        {Page::Alarms, Text::nav_alarms},
+        {Page::Network, Text::nav_network}, {Page::System, Text::nav_system},  {Page::Update, Text::nav_update},
+        {Page::Settings, Text::nav_settings}};
     for (const auto& entry : pages) {
         const bool here = entry.first == page_;
         lv_obj_t* item = button(menu, tr(as_int(entry.second)), [this, page = entry.first] { show(page); },
                                 here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
-        lv_obj_set_size(item, LV_PCT(100), 78);
+        lv_obj_set_style_text_font(lv_obj_get_child(item, 0), font_of(model_.settings.language, 0), 0);
+        lv_obj_set_style_pad_all(item, 4, 0);
+        lv_obj_set_size(item, LV_PCT(100), 48);
     }
 
     content_ = lv_obj_create(screen);
@@ -390,15 +413,13 @@ std::string Ui::page_key() const {
             add(m.wifi_address);
             add(m.cable_text);
             add(m.settings.wifi_ssid);
-            add(std::to_string(m.scanning));
+            add(std::to_string(m.scanning) + std::to_string(server_tab_));
             for (const Network& n : m.networks) {
                 add(n.ssid);
             }
-            break;
-        case Page::Server:
             add(m.settings.server_url);
             add(std::to_string(m.token_saved) + std::to_string(m.settings.allow_plain_http) +
-                std::to_string(static_cast<int>(m.settings.source)));
+                std::to_string(static_cast<int>(m.settings.source)) + std::to_string(m.code_set));
             break;
         case Page::Update:
             add(std::to_string(static_cast<int>(m.update)) + std::to_string(m.settings.update_github) +
@@ -408,11 +429,39 @@ std::string Ui::page_key() const {
             add(std::to_string(m.code_set) + std::to_string(m.state == EquipmentState::Transmitting));
             add(m.wifi_address);
             break;
-        case Page::About:
+        case Page::System:
+            add(std::to_string(m.uptime_s / 60) + "," + std::to_string(m.free_kb / 256));
             add(std::to_string(m.dropped_frames));
+            add(std::to_string(m.code_set) + std::to_string(m.can_restart) + std::to_string(m.server_set) +
+                std::to_string(m.detail.valid) + std::to_string(m.detail.simulated));
+            add(m.detail.health + std::to_string(m.detail.generation) + m.detail.server_version);
             break;
         case Page::Settings:
             break;
+        case Page::Transmitter:
+        case Page::Audio:
+        case Page::Dab:
+        case Page::Rds:
+        case Page::Alarms: {
+            const Details& d = m.detail;
+            add(std::to_string(m.server_set) + std::to_string(d.valid) + std::to_string(d.simulated));
+            add(d.tx_state + d.rf + d.transmit + d.mute_status);
+            add(std::to_string(static_cast<int>(d.command_mute)) + std::to_string(static_cast<int>(d.rf_permit)) +
+                std::to_string(static_cast<int>(d.rf_silent)) + std::to_string(d.total_alarms));
+            for (const std::string& blocker : d.blockers) {
+                add(blocker);
+            }
+            for (const Reading& r : d.readings) {
+                add(r.id + r.value + r.quality);
+            }
+            for (const AlarmRow& a : d.alarms) {
+                add(a.code + a.severity + a.updated + a.acknowledged_by + std::to_string(a.active) + std::to_string(a.latched));
+            }
+            for (const auto& setting : d.settings) {
+                add(setting.first + "=" + setting.second);
+            }
+            break;
+        }
     }
     return key;
 }
@@ -442,6 +491,7 @@ void Ui::build_page() {
     lv_obj_clean(content_);
     url_field_ = nullptr;
     token_field_ = nullptr;
+    http_switch_ = nullptr;
     if (keyboard_ != nullptr) {
         lv_obj_add_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_height(content_, BOARD_H - kBar);
@@ -454,11 +504,15 @@ void Ui::build_page() {
     lv_obj_set_style_text_color(content_, lv_color_hex(colors.text), 0);
     switch (page_) {
         case Page::Status: build_status(); break;
+        case Page::Transmitter: build_transmitter(); break;
+        case Page::Audio: build_audio(); break;
+        case Page::Dab: build_dab(); break;
+        case Page::Rds: build_rds(); break;
+        case Page::Alarms: build_alarms(); break;
         case Page::Network: build_network(); break;
-        case Page::Server: build_server(); break;
-        case Page::Settings: build_settings(); break;
+        case Page::System: build_system(); break;
         case Page::Update: build_update(); break;
-        case Page::About: build_about(); break;
+        case Page::Settings: build_settings(); break;
     }
     key_ = page_key();
     lv_obj_update_layout(content_);
@@ -501,7 +555,7 @@ void Ui::build_status() {
         label(content_, tr(as_int(note)), 1, color);
     }
     // the only order of this panel: it silences, it never starts anything
-    lv_obj_t* mute = button(content_, tr(as_int(Text::mute_btn)), [this] { ask(true); }, colors.accent, colors.on_accent);
+    lv_obj_t* mute = button(content_, tr(as_int(Text::mute_btn)), [this] { ask(Question::Mute); }, colors.accent, colors.on_accent);
     lv_obj_set_size(mute, LV_PCT(100), 90);
     if (!model_.can_mute) {
         lv_obj_add_state(mute, LV_STATE_DISABLED);
@@ -510,6 +564,21 @@ void Ui::build_status() {
 }
 
 void Ui::build_network() {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* tabs = row(content_);
+    for (const bool server : {false, true}) {
+        const bool here = server_tab_ == server;
+        button(tabs, tr(as_int(server ? Text::nav_server : Text::tab_wifi)), [this, server] { show_server(server); },
+               here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
+    }
+    if (server_tab_) {
+        build_server();
+    } else {
+        build_wifi();
+    }
+}
+
+void Ui::build_wifi() {
     const Palette& colors = theme(model_.settings.theme);
     const std::string saved = model_.settings.wifi_ssid.empty() ? std::string(tr(as_int(Text::wifi_none)))
                                                                 : model_.settings.wifi_ssid;
@@ -583,8 +652,19 @@ void Ui::build_server() {
             actions_.set_server(url, token);
         },
         colors.accent, colors.on_accent);
-    toggle(content_, tr(as_int(Text::allow_http)), model_.settings.allow_plain_http,
-           [this](bool on) { actions_.set_allow_http(on); });
+    // switching plain HTTP on sends the token in clear: it needs the code and a question; switching it off does not
+    http_switch_ = toggle(content_, tr(as_int(Text::allow_http)), model_.settings.allow_plain_http, [this](bool on) {
+        if (!on) {
+            actions_.set_allow_http(false);
+            return;
+        }
+        lv_obj_remove_state(http_switch_, LV_STATE_CHECKED);
+        if (model_.code_set) {
+            ask_code(Question::PlainHttp);
+        } else {
+            note(tr(as_int(Text::code_needed)), theme(model_.settings.theme).warning);
+        }
+    });
 }
 
 void Ui::build_settings() {
@@ -641,20 +721,13 @@ void Ui::build_update() {
         lv_obj_add_state(receive, LV_STATE_DISABLED);
     }
     if (model_.update == UpdatePhase::Available || model_.update == UpdatePhase::Ready) {
-        lv_obj_t* install = button(buttons, tr(as_int(Text::upd_install)), [this] { ask_code(false); }, colors.accent,
+        lv_obj_t* install = button(buttons, tr(as_int(Text::upd_install)), [this] { ask_code(Question::Install); }, colors.accent,
                                    colors.on_accent);
         if (!model_.code_set || model_.state == EquipmentState::Transmitting) {
             lv_obj_add_state(install, LV_STATE_DISABLED);
         }
     }
-    lv_obj_t* code_row = row(content_);
-    button(code_row, tr(as_int(model_.code_set ? Text::code_change : Text::code_set)), [this] { ask_code(true); },
-           colors.surface, colors.text);
-    if (!model_.code_set) {
-        label(code_row, tr(as_int(Text::code_none)), 0, colors.muted);
-    } else if (model_.state == EquipmentState::Transmitting) {
-        label(code_row, tr(as_int(Text::upd_on_air)), 0, colors.warning);
-    }
+    code_line(content_);
 
     std::string status;
     std::uint32_t color = colors.text;
@@ -686,15 +759,16 @@ void Ui::build_update() {
     }
 }
 
-void Ui::build_about() {
+void Ui::code_line(lv_obj_t* parent) {
     const Palette& colors = theme(model_.settings.theme);
-    label(content_, "SYNWAVE-HMI", 1, colors.text);
-    label(content_, std::string(tr(as_int(Text::version))) + ": " + model_.version, 1, colors.muted);
-    label(content_, std::string(tr(as_int(Text::about_board))) + ": " + model_.board, 1, colors.muted);
-    label(content_, std::string(tr(as_int(Text::about_link))) + ": " + std::to_string(model_.dropped_frames), 1, colors.muted);
-    label(content_, "Copyright (C) JuanenRac (Electro Hobby 3D)", 0, colors.muted);
-    label(content_, "GPL-3.0-or-later", 0, colors.muted);
-    label(content_, tr(as_int(Text::no_transmit)), 1, colors.text);
+    lv_obj_t* line = row(parent);
+    button(line, tr(as_int(model_.code_set ? Text::code_change : Text::code_set)), [this] { define_code(); },
+           colors.surface, colors.text);
+    if (!model_.code_set) {
+        label(line, tr(as_int(page_ == Page::Update ? Text::code_none : Text::code_needed)), 0, colors.muted);
+    } else if (page_ == Page::Update && model_.state == EquipmentState::Transmitting) {
+        label(line, tr(as_int(Text::upd_on_air)), 0, colors.warning);
+    }
 }
 
 }  // namespace synwave::hmi

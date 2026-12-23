@@ -18,6 +18,7 @@
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "esp_system.h"
 #include "esp_lvgl_port.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -45,6 +46,7 @@ const char* const TAG = "synwave_hmi";
 constexpr std::uint32_t kReadWaitMs = 20;
 constexpr std::uint64_t kDrawEveryMs = 200;
 constexpr std::uint64_t kConfirmAfterMs = 60000;
+constexpr std::uint32_t kRestartDelayMs = 500;
 
 #if CONFIG_SYNWAVE_LCD_PANEL_OLD
 constexpr const char* kBoard = "Guition JC1060P470C (ESP32-P4 rev 3), old panel";
@@ -122,6 +124,12 @@ void change(const std::function<void(Settings&)>& edit) {
             ESP_LOGW(TAG, "the settings could not be saved");
         }
     });
+}
+
+// One protected order for each right technician code, soon after it.
+bool code_allows() {
+    const std::lock_guard<std::mutex> lock(g_code_lock);
+    return g_code.take(now_ms());
 }
 
 void join_saved() {
@@ -203,7 +211,28 @@ Actions actions() {
             s.server_url = url;
         });
     };
-    a.set_allow_http = [](bool on) { change([on](Settings& s) { s.allow_plain_http = on; }); };
+    // on: the token may travel in clear, so it needs the code; off is always allowed
+    a.set_allow_http = [](bool on) {
+        if (!on || code_allows()) {
+            change([on](Settings& s) { s.allow_plain_http = on; });
+        }
+    };
+    a.restart = [] {
+        // a version still on trial would be rolled back by a restart
+        if (code_allows() && now_ms() > kConfirmAfterMs) {
+            later([] {
+                vTaskDelay(pdMS_TO_TICKS(kRestartDelayMs));
+                esp_restart();
+            });
+        }
+    };
+    // the technician code is kept apart and stays
+    a.reset = [] {
+        if (code_allows()) {
+            change([](Settings& s) { s = Settings(); });
+            later(join_saved);
+        }
+    };
     a.set_source = [](Source v) { change([v](Settings& s) { s.source = v; }); };
     a.set_update_github = [](bool on) { change([on](Settings& s) { s.update_github = on; }); };
     a.set_update_package = [](bool on) { change([on](Settings& s) { s.update_package = on; }); };
@@ -224,8 +253,7 @@ Actions actions() {
     };
     // nothing installs without a right technician code just before, nor while the equipment transmits
     a.install_update = [] {
-        const std::lock_guard<std::mutex> lock(g_code_lock);
-        if (g_code.take(now_ms()) && !g_on_air) {
+        if (code_allows() && !g_on_air) {
             later(update::install);
         }
     };
@@ -270,13 +298,18 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.token_saved = !m.settings.token.empty();
     m.settings.token.clear();
     m.settings.wifi_password.clear();
+    net::Snapshot s = net::snapshot(now_ms());
+    {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        m.server_set = server_usable(g_settings);
+    }
+    m.detail = std::move(s.detail);
     if (m.settings.source == Source::Usb) {
         m.linked = usb.linked;
         m.state = usb.state;
         m.mute = mute_of(usb.mute);
         m.can_mute = usb.linked;
     } else {
-        const net::Snapshot s = net::snapshot(now_ms());
         m.linked = s.linked;
         m.state = s.state;
         m.mute = s.mute;
@@ -301,6 +334,9 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.version = esp_app_get_description()->version;
     m.board = kBoard;
     m.dropped_frames = dropped;
+    m.uptime_s = now_ms() / 1000;
+    m.free_kb = static_cast<unsigned>(esp_get_free_heap_size() / 1024);
+    m.can_restart = now_ms() > kConfirmAfterMs;
     return m;
 }
 
