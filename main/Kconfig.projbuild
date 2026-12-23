@@ -95,4 +95,14 @@ menu "SYNWAVE HMI: board"
         bool "Start the cable network (IP101)"
         default y
 
+    config SYNWAVE_CODE_TRIES
+        int "Wrong technician codes before the screen waits"
+        range 1 20
+        default 5
+
+    config SYNWAVE_CODE_LOCK_MINUTES
+        int "Minutes the screen waits after too many wrong codes"
+        range 1 1440
+        default 15
+
 endmenu

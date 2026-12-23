@@ -17,6 +17,7 @@
 #include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_lvgl_port.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -76,6 +77,16 @@ Settings g_settings;
 std::vector<Network> g_networks;
 bool g_scanning = false;
 std::atomic<bool> g_usb_mute{false};
+std::atomic<bool> g_on_air{false};
+std::mutex g_code_lock;
+CodeGate g_code;  // the technician code, guarded by g_code_lock
+
+// Saved at once: a count of wrong tries must not be lost by switching off.
+void keep_code() {
+    if (g_code.changed() && !store::save_code(g_code.record())) {
+        ESP_LOGW(TAG, "the technician code could not be saved");
+    }
+}
 QueueHandle_t g_jobs = nullptr;  // slow work, one at a time, away from the drawing
 
 void later(std::function<void()> job) {
@@ -197,7 +208,27 @@ Actions actions() {
     a.set_update_github = [](bool on) { change([on](Settings& s) { s.update_github = on; }); };
     a.set_update_package = [](bool on) { change([on](Settings& s) { s.update_package = on; }); };
     a.check_update = [] { later(update::check); };
-    a.install_update = [] { later(update::install); };
+    a.check_code = [](const std::string& code) {
+        const std::lock_guard<std::mutex> lock(g_code_lock);
+        const CodeResult result = g_code.unlock(code, now_ms());
+        keep_code();
+        return result;
+    };
+    a.set_code = [](const std::string& current, const std::string& next) {
+        std::array<std::uint8_t, 16> salt{};
+        esp_fill_random(salt.data(), salt.size());
+        const std::lock_guard<std::mutex> lock(g_code_lock);
+        const CodeResult result = g_code.define(current, next, salt, now_ms());
+        keep_code();
+        return result;
+    };
+    // nothing installs without a right technician code just before, nor while the equipment transmits
+    a.install_update = [] {
+        const std::lock_guard<std::mutex> lock(g_code_lock);
+        if (g_code.take(now_ms()) && !g_on_air) {
+            later(update::install);
+        }
+    };
     a.receive = [](bool open) { later([open] { update::receive(open); }); };
     return a;
 }
@@ -251,6 +282,11 @@ Model model_of(const PanelView& usb, unsigned dropped) {
         m.mute = s.mute;
         m.can_mute = s.may_mute;
     }
+    g_on_air = m.state == EquipmentState::Transmitting;
+    {
+        const std::lock_guard<std::mutex> lock(g_code_lock);
+        m.code_set = g_code.is_set();
+    }
     char address[20] = "";
     wave_wifi_address(address, sizeof address);
     m.wifi_address = address;
@@ -295,6 +331,7 @@ Ui* start_screen() {
 
 extern "C" void app_main(void) {
     g_settings = store::load();
+    g_code = CodeGate(store::load_code(), {CONFIG_SYNWAVE_CODE_TRIES, CONFIG_SYNWAVE_CODE_LOCK_MINUTES * 60000ULL}, now_ms());
     g_jobs = xQueueCreate(8, sizeof(std::function<void()>*));
     update::switches(g_settings.update_github, g_settings.update_package);
 

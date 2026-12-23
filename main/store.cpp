@@ -86,4 +86,34 @@ bool save(const Settings& s) {
     return ok;
 }
 
+CodeRecord load_code() {
+    CodeRecord record;
+    nvs_handle_t handle = 0;
+    if (nvs_open(kSpace, NVS_READONLY, &handle) != ESP_OK) {
+        return record;
+    }
+    std::size_t salt = record.salt.size();
+    std::size_t hash = record.hash.size();
+    record.set = nvs_get_blob(handle, "csalt", record.salt.data(), &salt) == ESP_OK && salt == record.salt.size() &&
+                 nvs_get_blob(handle, "chash", record.hash.data(), &hash) == ESP_OK && hash == record.hash.size();
+    record.failures = read_number(handle, "cfail", 0, 1000);
+    nvs_close(handle);
+    return record;
+}
+
+bool save_code(const CodeRecord& record) {
+    nvs_handle_t handle = 0;
+    if (nvs_open(kSpace, NVS_READWRITE, &handle) != ESP_OK) {
+        return false;
+    }
+    bool ok = nvs_set_i32(handle, "cfail", record.failures) == ESP_OK;
+    if (record.set) {
+        ok = nvs_set_blob(handle, "csalt", record.salt.data(), record.salt.size()) == ESP_OK && ok;
+        ok = nvs_set_blob(handle, "chash", record.hash.data(), record.hash.size()) == ESP_OK && ok;
+    }
+    ok = nvs_commit(handle) == ESP_OK && ok;
+    nvs_close(handle);
+    return ok;
+}
+
 }  // namespace synwave::hmi::store
