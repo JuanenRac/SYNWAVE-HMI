@@ -1,0 +1,11 @@
+# Testing SYNWAVE-HMI
+
+```bash
+cmake -S tests -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+The logic of `core/` is compiled for the computer: `test_panel_core`, `test_freshness`, `test_link`, `test_supervisor_socket` (Linux), `test_led`, `test_build_settings`. `tests/screens` draws the pages with LVGL to images. CI also builds the firmware.
+
+Not covered: the display, the touch controller, Wi-Fi, the cable network, the USB link and an update on a real board. The screen has not been tried on hardware.

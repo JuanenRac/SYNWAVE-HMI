@@ -1,0 +1,9 @@
+# Security design of the screen
+
+To report a vulnerability see [SECURITY.md](../SECURITY.md). Behaviour and limits are described in [PANEL.md](PANEL.md).
+
+- The only order the screen can give is the request to mute RF, after a question; it cannot arm or transmit.
+- The server over the network, plain HTTP and both ways of updating start off.
+- The token is never shown again and is forgotten when the server address changes. Use one of an `operator`, never of an administrator.
+- An update starts only with a good Ed25519 signature, a newer version and the right project inside the image, and is rolled back when it does not stay up.
+- **Limit:** settings, Wi-Fi password and token are kept in NVS, which is not encrypted: whoever has the board can read them.
