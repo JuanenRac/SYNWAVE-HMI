@@ -26,6 +26,8 @@ The settings, the Wi-Fi password and the token are kept in NVS, which is not enc
 
 Both ways are **off** until switched on, and nothing is installed without a person pressing Install. An image starts only when it is signed with the SYNWAVE update key (Ed25519 over `synwave-pkg/1|hmi|<version>|<sha256>`), is newer than the running one and is an image of this project. An update that does not stay up for one minute is rolled back at the next restart.
 
+**Technician code.** Installing from the screen, from GitHub or from a received package, needs a code of 4 to 12 digits and then the confirmation; it is not offered while the equipment transmits. There is no code from the factory: it is set on the Update page (do it when the equipment is installed, since whoever is first at the screen chooses it) and changed only with the current one. Only its salted hash is kept, in NVS. After five wrong codes the screen waits fifteen minutes (`SYNWAVE_CODE_TRIES` and `SYNWAVE_CODE_LOCK_MINUTES`, chosen when the firmware is built), also over a restart. A forgotten code needs the flash erased. It stops a person at the screen, not one who can write the flash.
+
 - **GitHub**: the newest release of this repository, with `synwave-hmi-<version>-esp32p4-app.bin`, `.sha256` and `.sig`.
 - **A package sent directly**: "Receive a package" opens port 8480 for ten minutes and shows a code; send the signed image with `python tools/send_package.py <address> <code> <image>`. Three wrong codes close the door.
 

@@ -154,6 +154,16 @@ int main(int argc, char** argv) {
             ui.update(m);
             save(out, head + pages[page]);
         }
+        Model ready = m;
+        ready.state = EquipmentState::Standby;
+        ready.code_set = true;
+        ui.show(Page::Update);
+        ui.update(ready);
+        ui.ask_code(false);
+        save(out, head + "update-code");
+        ui.show(Page::Status);
+        ui.ask_code(true);
+        save(out, head + "code-change");
         ui.show(Page::Status);
         ui.ask(true);
         save(out, head + "mute-question");

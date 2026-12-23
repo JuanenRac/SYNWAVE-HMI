@@ -179,6 +179,98 @@ void Ui::close_dialog() {
     }
 }
 
+// The keypad covers the lower part, the fields the upper one.
+void Ui::ask_code(bool define) {
+    close_dialog();
+    const Palette& colors = theme(model_.settings.theme);
+    dialog_ = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(dialog_, BOARD_W, BOARD_H);
+    lv_obj_set_pos(dialog_, 0, 0);
+    lv_obj_set_style_bg_color(dialog_, lv_color_hex(colors.surface), 0);
+    lv_obj_set_style_border_color(dialog_, lv_color_hex(colors.accent), 0);
+    lv_obj_set_style_border_width(dialog_, 3, 0);
+    lv_obj_set_style_pad_all(dialog_, 16, 0);
+    lv_obj_remove_flag(dialog_, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* keys = lv_keyboard_create(dialog_);
+    lv_keyboard_set_mode(keys, LV_KEYBOARD_MODE_NUMBER);
+    lv_obj_set_size(keys, 640, 270);
+    lv_obj_align(keys, LV_ALIGN_BOTTOM_MID, 0, 0);
+
+    const bool change = define && model_.code_set;
+    const Text names[3] = {change ? Text::code_current : (define ? Text::code_new : Text::code_enter),
+                           change ? Text::code_new : Text::code_repeat, Text::code_repeat};
+    const int fields = define ? (change ? 3 : 2) : 1;
+    for (int i = 0; i < 3; ++i) {
+        code_fields_[i] = nullptr;
+        if (i >= fields) {
+            continue;
+        }
+        lv_obj_t* name = label(dialog_, tr(as_int(names[i])), 0, colors.text);
+        lv_obj_set_pos(name, 40, 14 + i * 56);
+        lv_obj_t* input = lv_textarea_create(dialog_);
+        lv_textarea_set_one_line(input, true);
+        lv_textarea_set_password_mode(input, true);
+        lv_textarea_set_accepted_chars(input, "0123456789");
+        lv_textarea_set_max_length(input, static_cast<std::uint32_t>(kMaxCode));
+        lv_obj_set_size(input, 300, 48);
+        lv_obj_set_pos(input, 440, 4 + i * 56);
+        lv_obj_set_style_text_font(input, &synwave_font_latin_m, 0);
+        bind(input, LV_EVENT_CLICKED, [keys](lv_obj_t* target) { lv_keyboard_set_textarea(keys, target); });
+        code_fields_[i] = input;
+    }
+    lv_keyboard_set_textarea(keys, code_fields_[0]);
+    bind(keys, LV_EVENT_READY, [this, define](lv_obj_t*) { submit_code(define); });
+    bind(keys, LV_EVENT_CANCEL, [this](lv_obj_t*) { close_dialog(); });
+
+    code_note_ = label(dialog_, "", 0, colors.danger);
+    lv_obj_set_pos(code_note_, 40, 190);
+    lv_obj_t* cancel = button(dialog_, tr(as_int(Text::cancel)), [this] { close_dialog(); }, colors.border, 0xFFFFFF);
+    lv_obj_set_pos(cancel, 780, 10);
+    lv_obj_t* accept = button(dialog_, tr(as_int(Text::yes)), [this, define] { submit_code(define); }, colors.accent,
+                              colors.on_accent);
+    lv_obj_set_pos(accept, 780, 90);
+}
+
+void Ui::submit_code(bool define) {
+    const auto value = [this](int i) {
+        return code_fields_[i] == nullptr ? std::string() : std::string(lv_textarea_get_text(code_fields_[i]));
+    };
+    CodeResult result = CodeResult::Invalid;
+    if (define) {
+        const bool change = code_fields_[2] != nullptr;
+        const std::string next = value(change ? 1 : 0);
+        if (next != value(change ? 2 : 1)) {
+            lv_label_set_text(code_note_, tr(as_int(Text::code_mismatch)));
+            return;
+        }
+        result = actions_.set_code ? actions_.set_code(change ? value(0) : std::string(), next) : CodeResult::Invalid;
+    } else {
+        result = actions_.check_code ? actions_.check_code(value(0)) : CodeResult::NotSet;
+    }
+    if (result == CodeResult::Ok) {
+        if (define) {
+            model_.code_set = true;
+            close_dialog();
+            key_.clear();
+        } else {
+            // the second confirmation
+            ask(false);
+        }
+        return;
+    }
+    const Text why = result == CodeResult::Locked    ? Text::code_locked
+                     : result == CodeResult::Invalid ? Text::code_shape
+                     : result == CodeResult::NotSet  ? Text::code_none
+                                                     : Text::code_wrong;
+    lv_label_set_text(code_note_, tr(as_int(why)));
+    for (lv_obj_t* input : code_fields_) {
+        if (input != nullptr) {
+            lv_textarea_set_text(input, "");
+        }
+    }
+}
+
 void Ui::ask(bool mute) {
     close_dialog();
     const Palette& colors = theme(model_.settings.theme);
@@ -313,6 +405,7 @@ std::string Ui::page_key() const {
                 std::to_string(m.settings.update_package));
             add(m.update_version + m.update_reason + m.receive_code);
             add(std::to_string(m.update_percent));
+            add(std::to_string(m.code_set) + std::to_string(m.state == EquipmentState::Transmitting));
             add(m.wifi_address);
             break;
         case Page::About:
@@ -334,7 +427,8 @@ void Ui::update(const Model& model) {
     show_link();
     // never under a person who is typing
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
-    if (!typing && page_key() != key_) {
+    // nor under a question: its buttons belong to the page
+    if (!typing && dialog_ == nullptr && page_key() != key_) {
         build_page();
     }
 }
@@ -547,7 +641,19 @@ void Ui::build_update() {
         lv_obj_add_state(receive, LV_STATE_DISABLED);
     }
     if (model_.update == UpdatePhase::Available || model_.update == UpdatePhase::Ready) {
-        button(buttons, tr(as_int(Text::upd_install)), [this] { ask(false); }, colors.accent, colors.on_accent);
+        lv_obj_t* install = button(buttons, tr(as_int(Text::upd_install)), [this] { ask_code(false); }, colors.accent,
+                                   colors.on_accent);
+        if (!model_.code_set || model_.state == EquipmentState::Transmitting) {
+            lv_obj_add_state(install, LV_STATE_DISABLED);
+        }
+    }
+    lv_obj_t* code_row = row(content_);
+    button(code_row, tr(as_int(model_.code_set ? Text::code_change : Text::code_set)), [this] { ask_code(true); },
+           colors.surface, colors.text);
+    if (!model_.code_set) {
+        label(code_row, tr(as_int(Text::code_none)), 0, colors.muted);
+    } else if (model_.state == EquipmentState::Transmitting) {
+        label(code_row, tr(as_int(Text::upd_on_air)), 0, colors.warning);
     }
 
     std::string status;

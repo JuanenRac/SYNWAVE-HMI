@@ -8,11 +8,16 @@
 #pragma once
 
 #include "settings.hpp"
+#include "tech_code.hpp"
 
 namespace synwave::hmi::store {
 
 // Starts the NVS partition and reads what is saved; anything missing or out of range keeps its default.
 Settings load();
 bool save(const Settings& settings);
+
+// The technician code: salt, hash and the count of wrong tries. Call load() first.
+CodeRecord load_code();
+bool save_code(const CodeRecord& record);
 
 }  // namespace synwave::hmi::store

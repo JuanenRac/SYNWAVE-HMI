@@ -73,6 +73,18 @@ enum class Text : std::size_t {
     upd_off,
     about_board,
     about_link,
+    code_none,
+    code_set,
+    code_change,
+    code_enter,
+    code_current,
+    code_new,
+    code_repeat,
+    code_wrong,
+    code_locked,
+    code_mismatch,
+    code_shape,
+    upd_on_air,
     count
 };
 
@@ -145,6 +157,18 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"upd_off", {"Switched off", "Desactivado", "Ausgeschaltet", "Désactivé", "Disattivato", "無効", "已关闭", "Desativado"}},
     {"about_board", {"Board", "Placa", "Platine", "Carte", "Scheda", "ボード", "主板", "Placa"}},
     {"about_link", {"Messages dropped", "Mensajes descartados", "Verworfene Nachrichten", "Messages rejetés", "Messaggi scartati", "破棄したメッセージ", "丢弃的消息", "Mensagens descartadas"}},
+    {"code_none", {"Set a technician code to install", "Define un código de técnico para instalar", "Zum Installieren einen Technikercode festlegen", "Définissez un code technicien pour installer", "Imposta un codice tecnico per installare", "インストールには技術者コードの設定が必要です", "安装前请设置技术员代码", "Defina um código de técnico para instalar"}},
+    {"code_set", {"Set technician code", "Definir código de técnico", "Technikercode festlegen", "Définir le code technicien", "Imposta codice tecnico", "技術者コードを設定", "设置技术员代码", "Definir código de técnico"}},
+    {"code_change", {"Change technician code", "Cambiar código de técnico", "Technikercode ändern", "Changer le code technicien", "Cambia codice tecnico", "技術者コードを変更", "更改技术员代码", "Mudar código de técnico"}},
+    {"code_enter", {"Technician code", "Código de técnico", "Technikercode", "Code technicien", "Codice tecnico", "技術者コード", "技术员代码", "Código de técnico"}},
+    {"code_current", {"Current code", "Código actual", "Aktueller Code", "Code actuel", "Codice attuale", "現在のコード", "当前代码", "Código atual"}},
+    {"code_new", {"New code (4 to 12 digits)", "Código nuevo (4 a 12 cifras)", "Neuer Code (4 bis 12 Ziffern)", "Nouveau code (4 à 12 chiffres)", "Nuovo codice (da 4 a 12 cifre)", "新しいコード（数字4～12桁）", "新代码（4至12位数字）", "Código novo (4 a 12 algarismos)"}},
+    {"code_repeat", {"Repeat the new code", "Repite el código nuevo", "Neuen Code wiederholen", "Répétez le nouveau code", "Ripeti il nuovo codice", "新しいコードをもう一度", "再次输入新代码", "Repita o código novo"}},
+    {"code_wrong", {"Wrong code", "Código incorrecto", "Falscher Code", "Code incorrect", "Codice errato", "コードが違います", "代码错误", "Código errado"}},
+    {"code_locked", {"Too many tries. Wait and try again.", "Demasiados intentos. Espera y prueba otra vez.", "Zu viele Versuche. Bitte warten.", "Trop d'essais. Patientez.", "Troppi tentativi. Attendi.", "試行回数が多すぎます。しばらく待ってください。", "尝试次数过多，请稍后再试。", "Demasiadas tentativas. Aguarde."}},
+    {"code_mismatch", {"The two codes differ", "Los dos códigos no coinciden", "Die beiden Codes sind verschieden", "Les deux codes diffèrent", "I due codici sono diversi", "2つのコードが一致しません", "两次代码不一致", "Os dois códigos não coincidem"}},
+    {"code_shape", {"Use 4 to 12 digits", "Usa de 4 a 12 cifras", "4 bis 12 Ziffern verwenden", "Utilisez 4 à 12 chiffres", "Usa da 4 a 12 cifre", "数字4～12桁にしてください", "请使用4至12位数字", "Use 4 a 12 algarismos"}},
+    {"upd_on_air", {"Not while transmitting", "No mientras se emite", "Nicht während der Sendung", "Pas pendant l'émission", "Non durante l'emissione", "送信中はできません", "发射时不可安装", "Não durante a emissão"}},
 }};
 
 // An unknown language reads as English.

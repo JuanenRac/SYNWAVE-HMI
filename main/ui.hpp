@@ -15,6 +15,7 @@
 #include "lvgl.h"
 #include "server_client.hpp"
 #include "settings.hpp"
+#include "tech_code.hpp"
 
 namespace synwave::hmi {
 
@@ -44,6 +45,7 @@ struct Model {
     std::string update_reason;
     int update_percent = 0;
     std::string receive_code;  // shown while the screen waits for a package
+    bool code_set = false;     // a technician code exists
     std::string version;
     std::string board;
     unsigned dropped_frames = 0;
@@ -63,6 +65,9 @@ struct Actions {
     std::function<void(bool)> set_update_github;
     std::function<void(bool)> set_update_package;
     std::function<void()> check_update;
+    // True when the code is right: the next install_update is allowed, once.
+    std::function<CodeResult(const std::string&)> check_code;
+    std::function<CodeResult(const std::string&, const std::string&)> set_code;  // current (empty the first time), new
     std::function<void()> install_update;
     std::function<void(bool)> receive;  // true: open the door for a package
 };
@@ -77,6 +82,8 @@ public:
     void show(Page page);
     // The question shown before a mute or an install, for the pictures of the simulator.
     void ask(bool mute);
+    // The keypad: to authorise an installation, or (define) to set or change the code.
+    void ask_code(bool define);
 
 private:
     static void on_event(lv_event_t* event);
@@ -98,6 +105,7 @@ private:
     void bind(lv_obj_t* object, lv_event_code_t code, std::function<void(lv_obj_t*)> handler);
     void keyboard_for(lv_obj_t* textarea);
     void close_dialog();
+    void submit_code(bool define);
     const char* tr(int id) const;
     std::string page_key() const;
 
@@ -109,6 +117,8 @@ private:
     lv_obj_t* link_label_ = nullptr;
     lv_obj_t* keyboard_ = nullptr;
     lv_obj_t* dialog_ = nullptr;
+    lv_obj_t* code_fields_[3] = {nullptr, nullptr, nullptr};  // current or only, new, repeated
+    lv_obj_t* code_note_ = nullptr;
     lv_obj_t* url_field_ = nullptr;
     lv_obj_t* token_field_ = nullptr;
     std::vector<std::function<void(lv_obj_t*)>*> handlers_;
