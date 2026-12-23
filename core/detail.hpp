@@ -249,6 +249,17 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
     return d;
 }
 
+// What changes when the configuration of the server can have changed: its start and the generation in the answer of
+// GET /api/v1/system.
+inline std::string configuration_of(std::string_view system_body) {
+    const auto doc = json::parse(system_body);
+    if (!doc) {
+        return {};
+    }
+    const json::Value* generation = detail::member(&*doc, "config_generation", json::Value::Kind::Number);
+    return std::string(doc->string_at("system_boot_id")) + "/" + (generation != nullptr ? shown_number(generation->number) : "");
+}
+
 // The version of GET /api/info, or empty.
 inline std::string parse_server_version(std::string_view info_body) {
     const auto doc = json::parse(info_body);

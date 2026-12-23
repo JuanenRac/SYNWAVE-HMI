@@ -83,6 +83,14 @@ static void settings_are_read_by_name() {
     CHECK(d.setting("rds_pi") != nullptr && shown_pi(*d.setting("rds_pi")) == "2C01");
 }
 
+static void a_new_start_or_generation_asks_for_the_configuration_again() {
+    const std::string first = configuration_of("{\"system_boot_id\":\"a\",\"config_generation\":1}");
+    CHECK(first == "a/1");
+    CHECK(configuration_of("{\"system_boot_id\":\"b\",\"config_generation\":1}") != first);
+    CHECK(configuration_of("{\"system_boot_id\":\"a\",\"config_generation\":2}") != first);
+    CHECK(configuration_of("").empty());
+}
+
 static void texts_and_numbers() {
     CHECK(shown_text("a\nb") == "a b");
     // a two byte letter that would be cut is left out whole
@@ -106,6 +114,7 @@ int main() {
     the_transmitter_and_its_readings();
     active_alarms_come_first_and_the_list_has_a_limit();
     settings_are_read_by_name();
+    a_new_start_or_generation_asks_for_the_configuration_again();
     texts_and_numbers();
     std::printf("%s\n", failures == 0 ? "PASS" : "FAIL");
     return failures == 0 ? 0 : 1;

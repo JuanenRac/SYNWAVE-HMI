@@ -23,7 +23,7 @@ Installing an update, restarting the screen, resetting its settings and switchin
 
 ## Server over the network
 
-The screen reads `GET /api/v1/me`, `/system`, `/telemetry`, `/alarms` and `/configs` of SYNWAVE-SERVER once a second (and `GET /api/info` once) and sends `POST /api/v1/rf/inhibit`. The RF is shown as silenced only when the server says `CONFIRMED`.
+The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second (`/configs` and `GET /api/info` only when the server has restarted or its configuration generation changed) and sends `POST /api/v1/rf/inhibit`. The RF is shown as silenced only when the server says `CONFIRMED`.
 
 - Give it the token of a user that may read and mute (`operator`), never an administrator.
 - `https` uses the public certificate authorities: a server behind a certificate of your own is not accepted.

@@ -87,8 +87,10 @@ std::string new_command_id() {
 void run(void*) {
     unsigned seen = 0;
     std::string server_time;
+    // the configuration and the version of the server: asked again only when they can have changed
+    std::string configs;
     std::string version;
-    unsigned version_of = 0;
+    std::string configs_of;
     std::uint64_t last_poll = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(50));
@@ -125,16 +127,17 @@ void run(void*) {
         const std::string system = ask(s, "/api/v1/system", nullptr, 200);
         const std::string telemetry = system.empty() ? std::string() : ask(s, "/api/v1/telemetry", nullptr, 200);
         const std::string alarms = telemetry.empty() ? std::string() : ask(s, "/api/v1/alarms", nullptr, 200);
-        const std::string configs = alarms.empty() ? std::string() : ask(s, "/api/v1/configs", nullptr, 200);
-        if (version_of != generation) {
-            version.clear();
-            version_of = generation;
-        }
-        if (!system.empty() && version.empty()) {
-            version = parse_server_version(ask(s, "/api/info", nullptr, 200));
-        }
         if (!system.empty()) {
             server_time = answer_time(system);
+        }
+        if (!alarms.empty()) {
+            // the server, its start and the generation of its configuration
+            const std::string key = std::to_string(generation) + "/" + configuration_of(system);
+            if (key != configs_of) {
+                configs = ask(s, "/api/v1/configs", nullptr, 200);
+                version = parse_server_version(ask(s, "/api/info", nullptr, 200));
+                configs_of = configs.empty() ? std::string() : key;
+            }
         }
         Details detail = parse_details(system, telemetry, alarms, configs);
         detail.server_version = version;
