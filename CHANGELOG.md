@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 ### Added
 
 - Technician code set on the screen (4 to 12 digits, none from the factory, only its salted hash kept), changed only with the current one; after `SYNWAVE_CODE_TRIES` wrong ones (default 5) the screen waits `SYNWAVE_CODE_LOCK_MINUTES` (default 15), also over a restart. A forgotten code needs the flash erased.
+- Documentation of the tests and of the security design of the screen (`docs/TESTING.md`, `docs/SECURITY_DESIGN.md`).
 - Pictures of the screens in the README files (`docs/screenshots`), drawn by the screen simulator with made-up data; they are not photographs of a panel.
 - Screen of the display (LVGL 9, JD9165 panel and GT911 touch): status with the request to mute behind a question, network, server, settings, update and about pages (`main/`, `docs/PANEL.md`). No order on it arms or transmits. Compiled in CI and drawn by a simulator only; nothing has run on a display.
 - Five colour themes, the main one in white, silver, red and black, and the texts in eight languages with their fonts (`core/themes.hpp`, `core/screen_text.hpp`, `tools/make_fonts.py`).
