@@ -155,6 +155,7 @@ struct Waterfall {
     std::size_t rows = 0;
     std::size_t cols = 0;
     bool simulated = false;  // any row of it
+    bool too_large = false;  // the server answered more than the screen can take
     std::vector<std::uint8_t> cells;  // rows * cols
 };
 
@@ -286,8 +287,9 @@ inline AnalyzerView parse_analyzer(std::string_view summary, std::string_view sp
 namespace detail {
 
 // The answer with every array "levels" emptied and its numbers in `rows`: a waterfall holds tens of thousands of them,
-// too many to keep each as a value of the reader. False when one of the arrays cannot be read.
-inline bool take_levels(std::string_view body, std::string& rest, std::vector<std::vector<float>>& rows) {
+// too many to keep each as a value of the reader. False when one of the arrays cannot be read; `too_large` when there
+// are more of them, or longer ones, than the screen takes.
+inline bool take_levels(std::string_view body, std::string& rest, std::vector<std::vector<float>>& rows, bool& too_large) {
     constexpr std::size_t kMostRows = 512;
     constexpr std::size_t kMostLevels = 16384;
     constexpr std::string_view kKey = "\"levels\"";
@@ -306,7 +308,8 @@ inline bool take_levels(std::string_view body, std::string& rest, std::vector<st
             if (next < body.size() && body[next] == ':') {
                 next = skip(next + 1);
                 const std::size_t end = next < body.size() && body[next] == '[' ? body.find(']', next) : std::string_view::npos;
-                if (end == std::string_view::npos || rows.size() >= kMostRows) {
+                too_large = rows.size() >= kMostRows;
+                if (end == std::string_view::npos || too_large) {
                     return false;
                 }
                 std::vector<float> levels;
@@ -314,7 +317,8 @@ inline bool take_levels(std::string_view body, std::string& rest, std::vector<st
                     std::size_t to = body.find(',', from);
                     to = to == std::string_view::npos || to > end ? end : to;
                     char text[32];
-                    if (to - from >= sizeof text || levels.size() >= kMostLevels) {
+                    too_large = levels.size() >= kMostLevels;
+                    if (to - from >= sizeof text || too_large) {
                         return false;
                     }
                     body.copy(text, to - from, from);
@@ -350,7 +354,7 @@ inline Waterfall parse_waterfall(std::string_view body) {
     Waterfall out;
     std::string rest;
     std::vector<std::vector<float>> levels;
-    if (!detail::take_levels(body, rest, levels)) {
+    if (!detail::take_levels(body, rest, levels, out.too_large)) {
         return out;
     }
     const auto doc = json::parse(rest);

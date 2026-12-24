@@ -511,6 +511,12 @@ int main(int argc, char** argv) {
         save(out, head + "fm-analyzer");
         lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
         save(out, head + "fm-analyzer-waterfall");
+        Model large = measured;
+        large.analyzer.waterfall = Waterfall();
+        large.analyzer.waterfall.too_large = true;
+        ui.update(large);
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+        save(out, head + "fm-analyzer-waterfall-too-large");
         measured.analyzer = parse_analyzer(summary, trace,
             R"({"status":"ok","data":{"reading":{"simulated":true,"dab":{"status":"ok","mer_db":31.5,"sync":{"frequency_offset_hz":4},"occupancy":{"occupied_bandwidth_hz":1536000}}}}})",
             true);

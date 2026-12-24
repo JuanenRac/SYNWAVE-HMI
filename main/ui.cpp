@@ -778,7 +778,7 @@ std::string Ui::page_key() const {
             add(std::to_string(m.analyzer.loaded) + std::to_string(m.analyzer.enabled) + m.analyzer.link +
                 std::to_string(m.analyzer.has_reading) + std::to_string(m.analyzer.stale) + std::to_string(m.analyzer.simulated) +
                 std::to_string(m.analyzer.dab) + m.analyzer.status + m.analyzer.span + std::to_string(m.analyzer.spectrum.size()) + std::to_string(m.analyzer.waterfall.rows == 0) +
-                std::to_string(m.analyzer.waterfall.simulated));
+                std::to_string(m.analyzer.waterfall.simulated) + std::to_string(m.analyzer.waterfall.too_large));
             // the streaming stations: what there is; their levels are written live
             const StreamsView& s = m.streams;
             add(std::to_string(streams_tab_) + std::to_string(s.loaded) + std::to_string(s.enabled) + s.block + s.ensemble + s.chain +

@@ -4,8 +4,8 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
-"""Writes core/catalog_data.hpp from the catalogs of SYNWAVE-CORE (schemas/catalog): the names of the quantities in
-the eight languages of the screen, the settings with their type, range and permission, and the factory limits of
+"""Writes core/catalog_data.hpp from the catalogs of SYNWAVE-CORE (schemas/catalog): the names of the quantities and
+of the states of the unit in the eight languages of the screen, the settings with their type, range and permission, and the factory limits of
 the alarms.
 
     python3 tools/make_catalog.py PATH_TO_SYNWAVE_CORE           write core/catalog_data.hpp
@@ -132,6 +132,9 @@ def build(core: str):
     limited = [item for item in quantities if item["type"] == "number"]
     body += "\ninline constexpr std::array<LimitSpec, %d> kLimits{{\n%s}};\n" % (
         len(limited), "".join(limit_row(item) for item in limited))
+    with open(os.path.join(core, "schemas", "catalog", "states.json"), encoding="utf-8") as handle:
+        states = [(item["id"], item["names"]) for item in json.load(handle)["states"]]
+    body += "\ninline constexpr std::array<QuantityName, %d> kStateNames{{\n%s}};\n" % (len(states), rows(states))
     body += "\n}  // namespace synwave::hmi\n"
     return body, len(entries)
 

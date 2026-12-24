@@ -392,6 +392,27 @@ static std::string waterfall_row(int sequence, const std::string& levels, const 
     return "{\"sequence\":" + std::to_string(sequence) + ",\"levels\":[" + levels + "]" + more + "}";
 }
 
+static void a_waterfall_too_large_is_said_and_a_state_is_named() {
+    std::string rows;
+    for (int i = 1; i <= 512; ++i) {
+        rows += std::string(i == 1 ? "" : ",") + waterfall_row(i, "-60", "");
+    }
+    const Waterfall most = parse_waterfall(answer("{\"reading\":{\"rows\":[" + rows + "]}}"));
+    CHECK(!most.too_large && most.rows == kWaterfallRows);
+    const Waterfall more = parse_waterfall(answer("{\"reading\":{\"rows\":[" + rows + "," + waterfall_row(513, "-60", "") + "]}}"));
+    CHECK(more.too_large && more.rows == 0);
+    std::string levels = "-60";
+    for (int i = 0; i < 16384; ++i) {
+        levels += ",-60";
+    }
+    CHECK(parse_waterfall(answer("{\"reading\":{\"rows\":[" + waterfall_row(1, levels, "") + "]}}")).too_large);
+    CHECK(!parse_waterfall("not json").too_large);
+
+    CHECK(state_name("TX_ACTIVE", 1) == kStateNames[10].name[1] && !state_name("TX_ACTIVE", 1).empty());
+    CHECK(!state_name("ARMED_MUTED", 0).empty());
+    CHECK(state_name("NEW_STATE", 0).empty() && state_name("", 0).empty());
+}
+
 static void the_waterfall_is_newest_first_and_of_one_tuning() {
     const auto of = [](const std::string& rows) { return parse_waterfall(answer("{\"reading\":{\"rows\":[" + rows + "]}}")); };
     CHECK(parse_waterfall("").rows == 0);
@@ -451,6 +472,7 @@ int main() {
     the_multiplex_editor_data();
     stream_words_and_meters();
     the_waterfall_is_newest_first_and_of_one_tuning();
+    a_waterfall_too_large_is_said_and_a_state_is_named();
     std::printf("%s\n", failures == 0 ? "PASS" : "FAIL");
     return failures == 0 ? 0 : 1;
 }

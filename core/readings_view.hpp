@@ -30,6 +30,18 @@ inline std::string quantity_name(std::string_view id, int language) {
     return std::string(id);
 }
 
+// The name of a state of the unit ("TX_ACTIVE"...) in the language of the screen; empty for one the catalog does not
+// know, which is shown as the server writes it.
+inline std::string state_name(std::string_view id, int language) {
+    const std::size_t lang = language >= 0 && language < static_cast<int>(kLanguages.size()) ? static_cast<std::size_t>(language) : 0;
+    for (const QuantityName& state : kStateNames) {
+        if (state.id == id) {
+            return state.name[lang];
+        }
+    }
+    return {};
+}
+
 // The name of a group of quantities ("pa", "psu"...) in the language of the screen.
 inline std::string group_name(std::string_view id, int language) {
     const std::size_t lang = language >= 0 && language < static_cast<int>(kLanguages.size()) ? static_cast<std::size_t>(language) : 0;
