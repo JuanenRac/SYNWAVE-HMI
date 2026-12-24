@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Renew the time without a reference.** While the time reference is lost, the transmitter page has a button that, after a question, asks the server for a new period, for FM only; it says when DAB has to wait for the reference. It needs a token that may arm, and arms and transmits nothing. Fonts generated again. Host tests and simulator pictures only.
+
 ## [0.0.4] - Live readings, settings and stop from the screen
 
 - **Stop from the screen.** The transmitter page shows where the equipment is and the last order to arm or activate, and has a button that asks the server to stop and disarm after a question. The screen still does not arm or activate. Host tests and simulator pictures only.

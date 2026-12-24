@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <string>
 
+#include "config_form.hpp"
 #include "detail.hpp"
 #include "led_effects.hpp"
 #include "server_client.hpp"
@@ -26,6 +27,8 @@ struct Snapshot {
     bool audit_only = false;  // the token reads the audit and nothing else
     bool may_configure = false;
     bool may_programme = false;
+    bool may_arm = false;
+    RenewNote renew_note = RenewNote::None;  // of the last renewal of the time without a reference
     int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
     std::string write_why;
     Details detail;  // not valid without an answer of the last 3 s
@@ -36,6 +39,8 @@ void configure(const Settings& settings);
 void mute();
 // Asks the server to stop and disarm. There is no order to arm or to activate.
 void stop();
+// Renews the time without a reference, FM only; called only once a person confirmed it.
+void renew_holdover();
 // What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones, 3 the settings.
 void watch(int what);
 // Writes one setting (`literal` is its value as JSON writes it) or, with an empty key, goes back to the values before the

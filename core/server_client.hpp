@@ -25,6 +25,7 @@ struct Identity {
     bool may_audit = false;
     bool may_configure = false;
     bool may_programme = false;
+    bool may_arm = false;  // to renew the time without a reference
 
     // A role that reads the audit and nothing else: the state is closed to it, so it is not asked for.
     bool audit_only() const { return may_audit && !may_read; }
@@ -51,6 +52,7 @@ inline Identity parse_identity(std::string_view body) {
         who.may_audit = who.may_audit || item.text == "audit";
         who.may_configure = who.may_configure || item.text == "configure";
         who.may_programme = who.may_programme || item.text == "programme";
+        who.may_arm = who.may_arm || item.text == "arm";
     }
     return who;
 }
@@ -96,6 +98,14 @@ inline std::string stop_command(std::string_view command_id, std::string_view ac
     return "{\"command_id\":" + json::quote(command_id) + ",\"actor\":" + json::quote(actor) +
            ",\"target\":\"transmitter\",\"action\":\"transmitter.stop\",\"timestamp_utc\":" +
            json::quote(time.empty() ? std::string_view("1970-01-01T00:00:00Z") : time) + "}";
+}
+
+// The body of POST /api/v1/clock/holdover/renew, sent only after a person confirmed it: a new period without the time
+// reference, FM only. It arms and starts nothing.
+inline std::string holdover_command(std::string_view command_id, std::string_view actor, std::string_view time) {
+    return "{\"command_id\":" + json::quote(command_id) + ",\"actor\":" + json::quote(actor) +
+           ",\"target\":\"clock\",\"action\":\"holdover.renew\",\"timestamp_utc\":" +
+           json::quote(time.empty() ? std::string_view("1970-01-01T00:00:00Z") : time) + ",\"parameters\":{\"confirm\":true}}";
 }
 
 }  // namespace synwave::hmi

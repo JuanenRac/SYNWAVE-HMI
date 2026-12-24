@@ -191,6 +191,10 @@ static void server_answers() {
     const auto stop = json::parse(stop_command("hmi-2", "maria", ""));
     CHECK(stop && stop->string_at("action") == "transmitter.stop" && stop->string_at("target") == "transmitter" &&
           stop->members.size() == 5);
+    const auto renew = json::parse(holdover_command("hmi-3", "maria", ""));
+    CHECK(renew && renew->string_at("action") == "holdover.renew" && renew->string_at("target") == "clock" &&
+          renew->find("parameters") != nullptr);
+    CHECK(parse_identity("{\"status\":\"ok\",\"data\":{\"actor\":\"a\",\"permissions\":[\"arm\"]}}").may_arm);
 }
 
 // A signature made by another implementation (Node.js) with a throwaway key whose private half was not kept.

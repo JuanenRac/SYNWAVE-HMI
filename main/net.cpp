@@ -43,6 +43,8 @@ NetMute g_mute = NetMute::None;
 Identity g_identity;
 std::atomic<bool> g_mute_asked{false};
 std::atomic<bool> g_stop_asked{false};
+std::atomic<bool> g_renew_asked{false};
+RenewNote g_renew_note = RenewNote::None;
 std::atomic<int> g_watch{0};
 struct Write {
     std::string key;
@@ -157,6 +159,7 @@ void run(void*) {
         if (!server_usable(s)) {
             g_mute_asked = false;
             g_stop_asked = false;
+            g_renew_asked = false;
             continue;
         }
         // stopping only takes away, so it is sent whatever the data source of the state
@@ -173,6 +176,19 @@ void run(void*) {
             const bool taken = !who.actor.empty() && !ask(s, "/api/v1/rf/inhibit", &body, 202).empty();
             const std::lock_guard<std::mutex> lock(g_lock);
             g_mute = taken ? NetMute::Pending : NetMute::Failed;
+            last_poll = 0;
+            continue;
+        }
+        if (g_renew_asked.exchange(false) && s.source == Source::Network) {
+            RenewNote note = RenewNote::Refused;
+            if (!who.actor.empty()) {
+                const std::string body = holdover_command(new_command_id(), who.actor, server_time);
+                note = renew_note(ask(s, "/api/v1/clock/holdover/renew", &body, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_renew_note = note;
+            }
             last_poll = 0;
             continue;
         }
@@ -277,6 +293,7 @@ void configure(const Settings& settings) {
         g_report.reset();
         g_detail = Details();
         g_mute = NetMute::None;
+        g_renew_note = RenewNote::None;
         g_write.reset();
         g_write_state = 0;
         g_write_why.clear();
@@ -292,9 +309,16 @@ void mute() { g_mute_asked = true; }
 
 void stop() { g_stop_asked = true; }
 
+void renew_holdover() {
+    g_renew_asked = true;
+    const std::lock_guard<std::mutex> lock(g_lock);
+    g_renew_note = RenewNote::None;
+}
+
 void watch(int what) {
     if (g_watch.exchange(what) != what) {
         const std::lock_guard<std::mutex> lock(g_lock);
+        g_renew_note = RenewNote::None;
         if (g_write_state != 1) {
             g_write_state = 0;  // what was said about a change is not kept for the next visit
             g_write_why.clear();
@@ -345,6 +369,8 @@ Snapshot snapshot(std::uint64_t now) {
     out.audit_only = server_usable(g_settings) && g_identity.audit_only();
     out.may_configure = server_usable(g_settings) && g_identity.may_configure;
     out.may_programme = server_usable(g_settings) && g_identity.may_programme;
+    out.may_arm = server_usable(g_settings) && g_identity.may_arm;
+    out.renew_note = g_renew_note;
     out.write = g_write_state;
     out.write_why = g_write_why;
     if (out.linked) {
