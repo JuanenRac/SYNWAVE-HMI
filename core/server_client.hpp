@@ -236,6 +236,9 @@ inline bool path_word(std::string_view id) {
            id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") == std::string_view::npos;
 }
 
+// The alarm takes the place of {}.
+constexpr const char* kAcknowledgeRoute = "/api/v1/alarms/{}/acknowledge";
+
 // An order of a person signed in, sent only after they asked for it on the screen.
 enum class OrderKind { Arm, Activate, Acknowledge, ClearFault };
 
@@ -255,8 +258,13 @@ inline std::string order_path(const Order& order) {
                        : "";
         case OrderKind::Activate:
             return !order.id.empty() && !order.extra.empty() ? "/api/v1/transmitter/activate-request" : "";
-        case OrderKind::Acknowledge:
-            return path_word(order.id) ? "/api/v1/alarms/" + order.id + "/acknowledge" : std::string();
+        case OrderKind::Acknowledge: {
+            if (!path_word(order.id)) {
+                return {};
+            }
+            std::string path = kAcknowledgeRoute;
+            return path.replace(path.find("{}"), 2, order.id);
+        }
         case OrderKind::ClearFault: return path_word(order.id) ? "/api/v1/maintenance/clear-fault" : "";
     }
     return {};

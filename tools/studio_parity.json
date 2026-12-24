@@ -26,9 +26,7 @@
   },
   "routes_left_out": {
     "/api/v1/transmitter/level-ceiling": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
-    "/api/v1/capabilities": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
-    "/api/v1/transmitter/arm-request": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
-    "/api/v1/transmitter/activate-request": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
+    "/api/v1/capabilities": "The screen learns whether arming is offered from /api/auth/panel and what the person may do from /api/v1/me",
     "/api/auth/account": "The screen signs in with a token, not with a user",
     "/api/auth/password": "The screen signs in with a token, not with a user",
     "/api/auth/two-factor/confirm": "The screen signs in with a token, not with a user",
@@ -65,8 +63,6 @@
     "/api/v1/notifications/test": "Notice channels are checked in Studio; testing one needs an administrator, whose token the screen is not to hold",
     "/api/v1/audit/events": "The audit is read in Studio",
     "/api/v1/audit/verify": "The audit is read in Studio",
-    "/api/v1/alarms/{}/acknowledge": "The alarms page shows them; acknowledging is done in Studio",
-    "/api/v1/maintenance/clear-fault": "Clearing a latched fault is a maintenance order, done in Studio",
     "/api/v1/events": "The screen polls the state every second and keeps no event log",
     "/ws": "The screen polls the server every second instead of keeping a channel open",
     "/api/v1/history": "Charts of the history are not drawn on the screen yet",
@@ -89,6 +85,8 @@
   "screen_routes_alone": {
     "/api/health": "Check of the server after an update of the screen",
     "/api/auth/pin-login": "Signing in with a PIN belongs to the screen of the equipment",
+    "/api/auth/panel": "What the screen needs to know before anybody signs in: PINs, arming from it, the idle time and whether the unit was set up",
+    "/api/auth/pin-touch": "Keeps the session of the person open while somebody is at the screen",
     "/api/auth/pin": "A person sets their PIN for the screen on the screen; Studio has no field for it yet",
     "/api/v1/programs": "Stations page: choosing the source in front of the equipment; Studio has no page for it yet",
     "/api/v1/programs/": "Stations page: choosing the source in front of the equipment; Studio has no page for it yet",
@@ -106,7 +104,16 @@
       }
     },
     "Identity": { "in": ["core/server_client.hpp"], "left_out": { "role": "The permissions say what the token may do" } },
-    "Transmitter": {"in": ["core/detail.hpp", "core/server_client.hpp"], "left_out": {"arm": "Arming and going on air is not offered on the screen for now; it shows the state and can stop"}},
+    "Transmitter": {"in": ["core/detail.hpp", "core/server_client.hpp"]},
+    "ArmView": {
+      "in": ["core/detail.hpp"],
+      "left_out": {
+        "expires_at": "The arming leaves the answer of the server when it expires, and the screen with it",
+        "summary.mode": "The screen says whether the arming is simulated",
+        "summary.config_generation": "The server refuses a confirmation of an older configuration",
+        "summary.boot_id": "The server refuses a confirmation from before a restart"
+      }
+    },
     "TxRequest": {"in": ["core/detail.hpp"], "left_out": {"requested_at": "The status of the order is shown", "deadline": "The status of the order is shown"}},
     "ReferenceView": {
       "in": ["core/detail.hpp"],
@@ -118,8 +125,7 @@
     },
     "SystemView": { "in": ["core/detail.hpp"] },
     "Alarm": {
-      "in": ["core/detail.hpp"],
-      "left_out": { "alarm_id": "Only needed to acknowledge or clear, which is done in Studio" }
+      "in": ["core/detail.hpp"]
     },
     "FmSnapshot": { "in": ["core/wave.hpp"], "left_out": { "timestamp": "The screen shows only an answer of the last three seconds" } },
     "DabSnapshot": { "in": ["core/wave.hpp"], "left_out": { "timestamp": "The screen shows only an answer of the last three seconds" } },
@@ -153,8 +159,7 @@
     "LevelCeiling": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "SupervisorService": "The figures of the supervisor service are not shown on the screen yet",
     "DabChain": "The statistics of the DAB chain service are not shown on the screen yet",
-    "Capabilities": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
-    "ArmView": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
+    "Capabilities": "The screen learns whether arming is offered from /api/auth/panel and what the person may do from /api/v1/me",
     "AnalyzerAnswer": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
     "AnalyzerMask": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
     "AnalyzerSummary": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
