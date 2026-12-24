@@ -32,6 +32,9 @@ namespace {
 constexpr const char* TAG = "net";
 constexpr std::size_t kMaxAnswer = 128 * 1024;  // one reading for each quantity and instance
 constexpr std::uint32_t kPollMs = 1000;
+constexpr std::uint32_t kHistoryMs = 10000;
+constexpr std::uint32_t kAnalyzerMs = 2000;
+constexpr std::uint32_t kNoticesMs = 5000;
 constexpr std::uint32_t kPanelMs = 10000;       // how often the settings of the server for the screen are asked
 constexpr std::uint32_t kOrderShownMs = 15000;  // what was said about an order is forgotten after
 
@@ -54,6 +57,10 @@ std::string g_order_why;
 std::uint64_t g_order_ms = 0;
 RenewNote g_renew_note = RenewNote::None;
 std::atomic<int> g_watch{0};
+HistoryAsk g_history_ask;
+HistoryView g_history;
+AnalyzerView g_analyzer;
+Notices g_notices;
 struct Write {
     std::string key;
     std::string literal;
@@ -244,7 +251,61 @@ void account(const Settings& s, Account& order, unsigned generation) {
     }
 }
 
+// What only the open page shows, each at its own pace: history, analyzer, programme and RDS.
+struct Extra {
+    int watched = 0;
+    unsigned generation = 0;
+    HistoryAsk asked;
+    std::uint64_t at = 0;
+};
+
+void read_extra(const Settings& s, unsigned generation, int watched, const std::string& server_time, Extra& last) {
+    HistoryAsk ask_for;
+    {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        ask_for = g_history_ask;
+    }
+    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 ? kNoticesMs : kAnalyzerMs);
+    const std::uint64_t now = now_ms();
+    if (watched < 4 || (watched == last.watched && generation == last.generation && (watched != 4 || ask_for == last.asked) &&
+                        now - last.at < every)) {
+        return;
+    }
+    last = {watched, generation, ask_for, now};
+    if (watched == 4) {
+        const std::string path = history_path(ask_for, server_time);
+        if (path.empty()) {
+            last.at = 0;  // the time of the server is not known yet
+            return;
+        }
+        HistoryView view = parse_history(ask(s, path.c_str(), nullptr, 200), ask_for);
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            g_history = std::move(view);
+        }
+    } else if (watched == 7) {
+        const std::string programme = ask(s, "/api/v1/programme", nullptr, 200);
+        const std::string preview = ask(s, "/api/v1/programme/preview", nullptr, 200);
+        Notices notices = parse_notices(programme, preview, ask(s, "/api/v1/rds", nullptr, 200));
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            g_notices = std::move(notices);
+        }
+    } else {
+        const bool dab = watched == 6;
+        const std::string summary = ask(s, "/api/v1/analyzer", nullptr, 200);
+        const std::string spectrum = ask(s, "/api/v1/analyzer/spectrum", nullptr, 200);
+        const std::string figures = ask(s, dab ? "/api/v1/analyzer/dab" : "/api/v1/analyzer/fm", nullptr, 200);
+        AnalyzerView view = parse_analyzer(summary, spectrum, figures, dab);
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            g_analyzer = std::move(view);
+        }
+    }
+}
+
 void run(void*) {
+    Extra extra;
     unsigned seen = 0;
     unsigned listed = 0;
     std::string server_time;
@@ -407,6 +468,9 @@ void run(void*) {
             offset = g_list_offset;
             turn = g_list_turn;
         }
+        if (!who.actor.empty() && !who.audit_only()) {
+            read_extra(s, generation, watched, server_time, extra);
+        }
         if (generation == seen && watched == watched_last && turn == listed && asked - last_poll < kPollMs) {
             continue;
         }
@@ -520,6 +584,9 @@ void configure(const Settings& settings) {
         g_mute = NetMute::None;
         g_renew_note = RenewNote::None;
         g_panel = PanelInfo();
+        g_history = HistoryView();
+        g_analyzer = AnalyzerView();
+        g_notices = Notices();
         g_order.reset();
         g_order_state = 0;
         g_order_why.clear();
@@ -616,6 +683,11 @@ void watch(int what) {
     }
 }
 
+void history(const HistoryAsk& ask_for) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    g_history_ask = ask_for;
+}
+
 void write(const std::string& key, const std::string& literal, long long generation, bool confirm) {
     const std::lock_guard<std::mutex> lock(g_lock);
     if (generation < 0 || g_write_state == 1) {
@@ -689,6 +761,9 @@ Snapshot snapshot(std::uint64_t now) {
     out.write_why = g_write_why;
     if (out.linked) {
         out.detail = g_detail;
+        out.history = g_history;
+        out.analyzer = g_analyzer;
+        out.notices = g_notices;
     }
     return out;
 }

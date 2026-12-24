@@ -10,6 +10,7 @@
 
 #include "config_form.hpp"
 #include "detail.hpp"
+#include "monitor.hpp"
 #include "readings_view.hpp"
 
 using namespace synwave::hmi;
@@ -74,6 +75,47 @@ static void the_transmitter_and_its_readings() {
     CHECK(d.readings.size() == 2);
     CHECK(d.readings[0].value == "41.5 \xC2\xB0" "C");
     CHECK(d.readings[1].value.empty() && d.readings[1].quality == "SENSOR_FAULT");
+}
+
+static void history_analyzer_and_notices() {
+    CHECK(utc_minus("2030-01-02T03:04:05.000Z", 3600) == "2030-01-02T02:04:05Z");
+    CHECK(utc_minus("2030-03-01T00:00:00Z", 24 * 3600) == "2030-02-28T00:00:00Z");
+    CHECK(utc_minus("2028-03-01T00:00:00Z", 24 * 3600) == "2028-02-29T00:00:00Z");
+    CHECK(utc_minus("2030-01-03T00:00:00Z", 7 * 24 * 3600) == "2029-12-27T00:00:00Z");
+    CHECK(utc_minus("soon", 1).empty());
+    const HistoryAsk asked{"pa.vswr", "1", 3600};
+    CHECK(history_path(asked, "2030-01-02T03:00:00Z") ==
+          "/api/v1/history?metric_id=pa.vswr&instance=1&from=2030-01-02T02:00:00Z&limit=240");
+    CHECK(history_path(asked, "").empty());
+    CHECK(history_path({"a&b", "", 3600}, "2030-01-02T03:00:00Z").empty());
+    const HistoryView h = parse_history(answer("{\"metric_id\":\"pa.vswr\",\"instance\":\"1\",\"unit\":\"ratio\",\"origin\":\"SIMULATED\","
+                                               "\"thinned\":true,\"points\":[{\"value\":1.5,\"min\":1,\"max\":2},{\"value\":null},{\"value\":3}]}"),
+                                        asked);
+    CHECK(h.loaded && h.any && h.simulated && h.thinned && h.values.size() == 3 && h.low == 1 && h.high == 3);
+    CHECK(h.values[1] != h.values[1]);  // no value is no value, never 0
+    CHECK(!parse_history(answer("{\"metric_id\":\"pa.vswr\",\"points\":[]}"), asked).loaded);  // another instance
+    CHECK(!parse_history("", asked).loaded);
+
+    const std::string on = answer("{\"enabled\":true,\"link\":\"ok\",\"mask\":{\"exceeded\":null}}");
+    const std::string fm = answer("{\"reading\":{\"simulated\":true,\"fm\":{\"status\":\"ok\",\"peak_deviation_hz\":68000,\"rds\":{\"ps\":\"SYNWAVE\"}}}}");
+    const std::string trace = answer("{\"reading\":{\"spectrum\":{\"first_offset_hz\":-1000,\"bin_hz\":1000,\"levels\":[-80,-20,-200]}}}");
+    const AnalyzerView a = parse_analyzer(on, trace, fm, false);
+    CHECK(a.enabled && a.has_reading && a.simulated && a.cards.size() == 2 && a.spectrum.size() == 3);
+    CHECK(a.cards[0].lines[0].value == "-" && a.cards[0].lines[1].value == "68000 Hz" && a.cards[1].lines[1].value == "SYNWAVE");
+    CHECK(a.spectrum[2] == -120.0f && a.span == "-1 ... 1 kHz");
+    CHECK(!parse_analyzer(answer("{\"enabled\":false,\"link\":\"off\"}"), trace, fm, false).has_reading);
+    const AnalyzerView lost = parse_analyzer(answer("{\"enabled\":true,\"link\":\"unreachable\"}"), trace, fm, false);
+    CHECK(lost.loaded && !lost.has_reading && lost.cards.empty() && lost.spectrum.empty());
+    CHECK(!parse_analyzer("", "", "", true).loaded);
+
+    const Notices n = parse_notices(answer("{\"override\":{\"actor\":\"maria\",\"until\":null},\"next\":{\"local\":\"2030-01-02 08:00\"}}"),
+                                    answer("{\"skipped\":[{\"name\":\"Night\",\"at_utc\":\"2030-03-31T01:00:00Z\"}]}"),
+                                    answer("{\"encoder_connected\":false,\"announcements\":[{\"station\":null,\"actor\":\"eva\"}],"
+                                           "\"effective\":{\"altered\":[\"radiotext\"]}}"));
+    CHECK(n.programme && n.rds && n.override_by == "maria" && n.override_until.empty() && n.next_change == "2030-01-02 08:00");
+    CHECK(n.skipped.size() == 1 && n.traffic.size() == 1 && n.altered.size() == 1 && !n.encoder_connected);
+    const Notices none = parse_notices("", "", "");
+    CHECK(!none.programme && !none.rds);
 }
 
 static void an_arming_is_shown_only_whole() {
@@ -264,6 +306,7 @@ int main() {
     what_is_missing_stays_missing();
     the_transmitter_and_its_readings();
     an_arming_is_shown_only_whole();
+    history_analyzer_and_notices();
     active_alarms_come_first_and_the_list_has_a_limit();
     fm_says_what_it_has_and_no_more();
     dab_services_carry_their_sub_channels();

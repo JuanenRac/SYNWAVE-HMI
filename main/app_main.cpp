@@ -194,6 +194,7 @@ Actions actions() {
     a.stop = [] { net::stop(); };
     a.renew_holdover = [] { net::renew_holdover(); };
     a.watch = [](int what) { net::watch(what); };
+    a.watch_history = [](const HistoryAsk& ask) { net::history(ask); };
     a.open_list = [](ListKind kind, std::size_t offset) {
         const std::lock_guard<std::mutex> lock(g_lock);
         g_open_list = kind;
@@ -397,6 +398,9 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.idle_s = s.idle_s;
     m.order = static_cast<WritePhase>(s.order);
     m.order_why = std::move(s.order_why);
+    m.history = std::move(s.history);
+    m.analyzer = std::move(s.analyzer);
+    m.notices = std::move(s.notices);
     m.commissioned = m.server_set ? s.commissioned : usb.commissioned;
     m.write = static_cast<WritePhase>(s.write);
     m.write_why = std::move(s.write_why);

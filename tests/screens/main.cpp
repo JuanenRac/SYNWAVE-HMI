@@ -448,6 +448,47 @@ int main(int argc, char** argv) {
         muted.mute = NetMute::Confirmed;
         ui.update(muted);
         save(out, head + "status-muted");
+        // history, analyzer and what to notice, with made-up answers in the shape of the server
+        Model charted = m;
+        charted.history = parse_history(
+            R"({"status":"ok","data":{"metric_id":"pa.forward_power","instance":"1","unit":"W","origin":"SIMULATED","from":"2030-01-02T09:15:00Z",
+"to":"2030-01-02T10:15:00Z","thinned":true,"points":[{"value":240,"min":238,"max":241},{"value":246},{"value":248},{"value":null},{"value":247},{"value":249,"min":247,"max":251}]}})",
+            {"pa.forward_power", "1", 3600});
+        ui.show_history(0, 0);
+        ui.update(charted);
+        save(out, head + "history");
+        ui.show_history(2, 1);
+        ui.update(m);
+        save(out, head + "history-waiting");
+        Model measured = m;
+        const char* const summary = R"({"status":"ok","data":{"enabled":true,"link":"ok","mask":{"exceeded":false,"worst_margin_db":3.5,"worst_offset_hz":970000}}})";
+        const char* const trace = R"({"status":"ok","data":{"reading":{"spectrum":{"first_offset_hz":-4000,"bin_hz":1000,"levels":[-90,-70,-30,-12,-10,-12,-31,-72,-90]}}}})";
+        measured.analyzer = parse_analyzer(summary, trace,
+            R"({"status":"ok","data":{"reading":{"simulated":true,"fm":{"status":"ok","carrier_offset_hz":12,"peak_deviation_hz":68000,"over_deviation":false,"pilot_deviation_hz":6750,"mpx_power_dbr":-1.5,"rds":{"pi":"2C01","ps":"SYNWAVE"}}}}})",
+            false);
+        ui.show_fm(3);
+        ui.update(measured);
+        save(out, head + "fm-analyzer");
+        measured.analyzer = parse_analyzer(summary, trace,
+            R"({"status":"ok","data":{"reading":{"simulated":true,"dab":{"status":"ok","mer_db":31.5,"sync":{"frequency_offset_hz":4},"occupancy":{"occupied_bandwidth_hz":1536000}}}}})",
+            true);
+        ui.show_dab(3);
+        ui.update(measured);
+        save(out, head + "dab-analyzer");
+        measured.analyzer = parse_analyzer(R"({"status":"ok","data":{"enabled":false,"link":"off"}})", "", "", true);
+        ui.update(measured);
+        save(out, head + "dab-analyzer-none");
+        ui.show_fm(0);
+        ui.show_dab(0);
+        Model noticed = m;
+        noticed.notices = parse_notices(
+            R"({"status":"ok","data":{"override":{"actor":"maria","until":"2030-01-02T11:00:00Z"},"next":{"local":"2030-01-02 12:00"}}})",
+            R"({"status":"ok","data":{"skipped":[{"name":"Night","at_utc":"2030-03-31T01:00:00Z"}]}})",
+            R"({"status":"ok","data":{"encoder_connected":false,"announcements":[{"station":null,"actor":"eva","until":"2030-01-02T10:30:00Z"}],"effective":{"altered":["radiotext"]}}})");
+        noticed.detail.alarms.clear();
+        ui.show(Page::Alarms);
+        ui.update(noticed);
+        save(out, head + "alarms-notices");
         // equipment never set up: the assistant opens by itself from the first page, once
         Model fresh = m;
         fresh.commissioned = 0;

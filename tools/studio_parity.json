@@ -10,14 +10,14 @@
     "power": "Power",
     "alarms": "Alarms",
     "settings": "Config",
-    "maintenance": "Update"
+    "maintenance": "Update",
+    "analyzer": "Fm"
   },
   "areas_left_out": {
-    "programme": "The timetable is edited with a keyboard and a calendar in Studio; the programme on air is a later step",
+    "programme": "The timetable is edited with a keyboard and a calendar in Studio; the screen shows on the alarms page only what is worth noticing about it",
     "profiles": "Configuration transactions are written by name in Studio; the screen changes the settings of the catalog",
     "validation": "Placeholder in Studio: it has nothing to show yet",
     "rf": "Placeholder in Studio: it has nothing to show yet",
-    "analyzer": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
     "sync": "Placeholder in Studio: it has nothing to show yet",
     "network": "Placeholder in Studio; the Network page of the screen is about the screen itself",
     "nodes": "Enrolling nodes and input modules needs comparing long fingerprints; it is done in Studio",
@@ -54,27 +54,19 @@
     "/api/v1/input-modules": "Authorising input modules is done in Studio",
     "/api/v1/input-modules/{}/authorize": "Authorising input modules is done in Studio",
     "/api/v1/input-modules/{}/revoke": "Authorising input modules is done in Studio",
-    "/api/v1/analyzer": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
-    "/api/v1/analyzer/dab": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
-    "/api/v1/analyzer/fm": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
-    "/api/v1/analyzer/spectrum": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
-    "/api/v1/analyzer/waterfall": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
+    "/api/v1/analyzer/waterfall": "The waterfall is not drawn on the screen; its spectrum and figures are",
     "/api/v1/notifications": "Notice channels are checked in Studio; testing one needs an administrator, whose token the screen is not to hold",
     "/api/v1/notifications/test": "Notice channels are checked in Studio; testing one needs an administrator, whose token the screen is not to hold",
     "/api/v1/audit/events": "The audit is read in Studio",
     "/api/v1/audit/verify": "The audit is read in Studio",
     "/api/v1/events": "The screen polls the state every second and keeps no event log",
     "/ws": "The screen polls the server every second instead of keeping a channel open",
-    "/api/v1/history": "Charts of the history are not drawn on the screen yet",
     "/api/v1/history/export": "A CSV file has nowhere to be saved on the screen",
     "/api/v1/telemetry/catalog": "The catalog is embedded in the screen and checked against SYNWAVE-CORE",
     "/api/v1/settings/catalog": "The catalog is embedded in the screen and checked against SYNWAVE-CORE",
-    "/api/v1/programme": "The programme timetable is edited in Studio",
     "/api/v1/programme/override": "The programme timetable is edited in Studio",
-    "/api/v1/programme/preview": "The programme timetable is edited in Studio",
     "/api/v1/programme/release": "The programme timetable is edited in Studio",
     "/api/v1/programme/timetable": "The programme timetable is edited in Studio",
-    "/api/v1/rds": "RDS is read from the FM snapshot and set with the fm settings of the catalog",
     "/api/v1/rds/settings": "RDS is set with the fm settings of the catalog",
     "/api/v1/rds/traffic": "Announcing traffic is an operator task of Studio",
     "/api/v1/configs": "The screen reads the settings of the catalog, not the free configuration",
@@ -124,6 +116,55 @@
       "left_out": { "requested_at": "The status of the request is shown", "deadline": "The status of the request is shown" }
     },
     "SystemView": { "in": ["core/detail.hpp"] },
+    "HistorySeries": {"in": ["core/monitor.hpp"], "left_out": {"points.t": "The points are even spans between the two times shown under the chart"}},
+    "AnalyzerAnswer": {"in": ["core/monitor.hpp"], "left_out": {"link_age_ms": "The analyzer marks old data as stale, which the screen says"}},
+    "AnalyzerSummary": {"in": ["core/monitor.hpp"]},
+    "AnalyzerMask": {
+      "in": ["core/monitor.hpp"],
+      "left_out": {
+        "limits": "Which mask applies is chosen and shown in Studio",
+        "simulated": "The screen marks the reading of the analyzer as simulated",
+        "measured_at": "The screen shows only fresh answers"
+      }
+    },
+    "ProgrammeView": {
+      "in": ["core/monitor.hpp"],
+      "left_out": {
+        "time_zone": "The local time of the next change is shown as the server writes it",
+        "revision": "Only needed to change the timetable, done in Studio",
+        "now_utc": "The screen has no timetable to place it on",
+        "now_local": "The screen has no timetable to place it on",
+        "programme": "What is on air is on the FM and DAB pages",
+        "sources": "Which entry wins each field is shown in Studio",
+        "entries": "Only the names of entries are of use with the timetable, in Studio",
+        "override.changes": "What was forced is on the FM and DAB pages",
+        "override.since": "Who forced it and until when is shown"
+      }
+    },
+    "ProgrammePreview": {
+      "in": ["core/monitor.hpp"],
+      "left_out": {
+        "time_zone": "The times are shown as they come",
+        "from_utc": "The preview starts now",
+        "days": "Only skipped entries are shown",
+        "changes": "The next change comes from the programme itself",
+        "skipped.entry": "The entry is named by its name",
+        "skipped.reason": "There is one reason, which the line says",
+        "truncated": "At most a few skipped entries are shown"
+      }
+    },
+    "RdsView": {
+      "in": ["core/monitor.hpp"],
+      "left_out": {
+        "revision": "Only needed to change the RDS, done in Studio",
+        "settings": "RDS is set with the fm settings of the catalog",
+        "effective.ps": "RDS on air is on the FM page, from the FM snapshot",
+        "effective.radiotext": "RDS on air is on the FM page, from the FM snapshot",
+        "effective.ta": "A running traffic announcement is listed by who started it",
+        "effective.ta_source": "A running traffic announcement is listed by who started it",
+        "encoder_settings": "What would be handed to an encoder is shown in Studio"
+      }
+    },
     "Alarm": {
       "in": ["core/detail.hpp"]
     },
@@ -160,18 +201,12 @@
     "SupervisorService": "The figures of the supervisor service are not shown on the screen yet",
     "DabChain": "The statistics of the DAB chain service are not shown on the screen yet",
     "Capabilities": "The screen learns whether arming is offered from /api/auth/panel and what the person may do from /api/v1/me",
-    "AnalyzerAnswer": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
-    "AnalyzerMask": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
-    "AnalyzerSummary": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
     "NoticeChannel": "Notice channels are checked in Studio; testing one needs an administrator, whose token the screen is not to hold",
     "NotificationsView": "Notice channels are checked in Studio; testing one needs an administrator, whose token the screen is not to hold",
-    "RdsView": "RDS on air is read from the FM snapshot",
     "ProgrammeFields": "The programme timetable is edited in Studio",
     "Timetable": "The programme timetable is edited in Studio",
     "StoredTimetable": "The programme timetable is edited in Studio",
     "ProgrammeChange": "The programme timetable is edited in Studio",
-    "ProgrammeView": "The programme timetable is edited in Studio",
-    "ProgrammePreview": "The programme timetable is edited in Studio",
     "ProgrammeProblem": "The programme timetable is edited in Studio",
     "ServerEvent": "The screen keeps no event log",
     "Snapshot": "Message of the live channel, which the screen does not use",
@@ -194,7 +229,6 @@
     "SettingsCatalog": "Embedded from SYNWAVE-CORE, checked by this guard",
     "QuantitySpec": "Embedded from SYNWAVE-CORE, checked by this guard",
     "QuantityCatalog": "Embedded from SYNWAVE-CORE, checked by this guard",
-    "HistorySeries": "Charts of the history are not drawn on the screen yet",
     "HistoryExport": "A CSV file has nowhere to be saved on the screen"
   },
   "words": {

@@ -410,17 +410,36 @@ void Ui::show_dab(std::size_t tab) {
 }
 
 void Ui::show(Page page) {
-    if (actions_.watch) {
-        actions_.watch(page == Page::Fm ? 1 : (page == Page::Dab ? 2 : (page == Page::Config ? 3 : 0)));
-    }
+
     if (page_ == Page::Update && page != Page::Update && model_.update == UpdatePhase::Waiting && actions_.receive) {
         actions_.receive(false);
     }
     page_ = page;
+    if (actions_.watch) {
+        actions_.watch(watched());
+    }
     holding_ = false;
     list_offset_ = 0;
     open_list(0);
     rebuild();
+}
+
+// What the open page needs read besides the usual (net::watch).
+int Ui::watched() const {
+    switch (page_) {
+        case Page::Fm: return fm_tab_ == 3 ? 5 : 1;
+        case Page::Dab: return dab_tab_ == 3 ? 6 : 2;
+        case Page::Config: return 3;
+        case Page::History: return 4;
+        case Page::Alarms: return 7;
+        default: return 0;
+    }
+}
+
+void Ui::show_history(std::size_t quantity, std::size_t span) {
+    history_quantity_ = quantity < kMainCount ? quantity : 0;
+    history_span_ = span < sizeof kHistorySpans / sizeof kHistorySpans[0] ? span : 0;
+    show(Page::History);
 }
 
 ListKind Ui::page_list() const {
@@ -571,6 +590,15 @@ std::string Ui::page_key() const {
             break;
         case Page::Settings:
             break;
+        case Page::History: {
+            const HistoryView& h = m.history;
+            add(std::to_string(history_quantity_) + "," + std::to_string(history_span_));
+            add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(m.detail.valid) +
+                std::to_string(m.detail.simulated));
+            add(h.of.metric + std::to_string(h.of.span_s) + std::to_string(h.loaded) + std::to_string(h.any));
+            add(h.from + h.to + std::to_string(h.values.size()) + std::to_string(h.low) + std::to_string(h.high));
+            break;
+        }
         case Page::Setup:
             add(std::to_string(m.settings.setup_step) + std::to_string(m.code_set) + std::to_string(m.server_set));
             add(m.wifi_address + m.cable_text + m.settings.wifi_ssid + m.settings.server_url + m.settings.cert_sha256);
@@ -608,6 +636,22 @@ std::string Ui::page_key() const {
             add(std::to_string(m.may_programme) + std::to_string(m.code_set) + m.user + std::to_string(static_cast<int>(m.write)));
             for (const ListRow& row : m.list.rows) {
                 add(row.id + row.title + row.text + row.state + row.chosen + std::to_string(row.level));
+            }
+            // the analyzer: what there is to show; its figures and trace are written live
+            add(std::to_string(m.analyzer.loaded) + std::to_string(m.analyzer.enabled) + m.analyzer.link +
+                std::to_string(m.analyzer.has_reading) + std::to_string(m.analyzer.stale) + std::to_string(m.analyzer.simulated) +
+                std::to_string(m.analyzer.dab) + m.analyzer.status + m.analyzer.span + std::to_string(m.analyzer.spectrum.size()));
+            for (const WaveCard& card : m.analyzer.cards) {
+                add(std::to_string(static_cast<int>(card.title)) + std::to_string(card.lines.size()));
+            }
+            const Notices& n = m.notices;
+            add(std::to_string(n.programme) + std::to_string(n.rds) + std::to_string(n.encoder_connected) + n.override_by +
+                n.override_until + n.next_change);
+            for (const auto* list : {&n.skipped, &n.traffic, &n.altered}) {
+                add(std::to_string(list->size()));
+                for (const std::string& item : *list) {
+                    add(item);
+                }
             }
             add(std::to_string(power_part_) + std::to_string(fm_tab_) + std::to_string(dab_tab_) + std::to_string(channel_));
             // which channels, cards and lines there are; what they say is written live
@@ -723,6 +767,7 @@ void Ui::build_page() {
         case Page::Settings: build_settings(); break;
         case Page::Stations: build_stations(); break;
         case Page::Setup: build_setup(); break;
+        case Page::History: build_history(); break;
     }
     key_ = page_key();
     lv_obj_update_layout(content_);

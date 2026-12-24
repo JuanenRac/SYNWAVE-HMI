@@ -5,6 +5,8 @@
 // =============================================================================
 // The pages that show what the network server reports (transmitter, audio, DAB, RDS, alarms) and the system page.
 // Only the equipment settings write to the server, after the technician code and a confirmation. What the server does not report is said to be missing.
+#include <algorithm>
+#include <cmath>
 #include <string_view>
 
 #include "config_form.hpp"
@@ -79,10 +81,11 @@ void Ui::build_tiles() {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* grid = row(content_);
     lv_obj_set_style_pad_column(grid, 10, 0);
-    constexpr const char* kTiles[] = {"pa.forward_power",      "pa.reflected_power", "pa.vswr",
-                                      "pa.module_temperature", "supply.total_power", "frequency.carrier"};
-    for (const char* id : kTiles) {
+    for (std::size_t tile_at = 0; tile_at < kMainCount; ++tile_at) {
+        const char* id = kMainQuantities[tile_at];
         lv_obj_t* box = lv_obj_create(grid);
+        // a touch on a reading opens its chart
+        bind(box, LV_EVENT_CLICKED, [this, tile_at](lv_obj_t*) { show_history(tile_at, history_span_); });
         lv_obj_set_size(box, 260, 112);
         lv_obj_set_style_bg_color(box, lv_color_hex(colors.surface), 0);
         lv_obj_set_style_border_color(box, lv_color_hex(colors.border), 0);
@@ -359,6 +362,8 @@ void Ui::build_power() {
     if (!server_page()) {
         return;
     }
+    button(content_, tr(as_int(Text::hi_title)), [this] { show_history(history_quantity_, history_span_); }, colors.surface,
+           colors.text);
     lv_obj_t* values = card("", colors.border);
     bool any = false;
     for (const Reading& r : model_.detail.readings) {
@@ -504,8 +509,12 @@ void Ui::spectrum(std::size_t at) {
 }
 
 void Ui::build_fm() {
-    wave_tabs({Text::tab_signal, Text::audio_in, Text::nav_rds}, fm_tab_, [this](std::size_t tab) { show_fm(tab); });
+    wave_tabs({Text::tab_signal, Text::audio_in, Text::nav_rds, Text::an_tab}, fm_tab_, [this](std::size_t tab) { show_fm(tab); });
     if (!server_page()) {
+        return;
+    }
+    if (fm_tab_ == 3) {
+        build_analyzer(false);
         return;
     }
     std::vector<int> numbers;
@@ -521,9 +530,13 @@ void Ui::build_fm() {
 }
 
 void Ui::build_dab() {
-    wave_tabs({Text::tab_multiplex, Text::services, Text::tab_outputs}, dab_tab_,
+    wave_tabs({Text::tab_multiplex, Text::services, Text::tab_outputs, Text::an_tab}, dab_tab_,
               [this](std::size_t tab) { show_dab(tab); });
     if (!server_page()) {
+        return;
+    }
+    if (dab_tab_ == 3) {
+        build_analyzer(true);
         return;
     }
     std::vector<int> numbers;
@@ -791,6 +804,7 @@ void Ui::build_alarms() {
     order_note();
     if (d.alarms.empty()) {
         note(tr(as_int(Text::al_none)), colors.ok);
+        build_notices();
         return;
     }
     note(std::string(tr(as_int(Text::al_history))) + "  (" + std::to_string(d.active_alarms) + " / " +
@@ -833,6 +847,198 @@ void Ui::build_alarms() {
                    },
                    colors.warning, 0x000000);
         }
+    }
+    build_notices();
+}
+
+// Programme and RDS: only what the server said and is worth a look.
+void Ui::build_notices() {
+    const Palette& colors = theme(model_.settings.theme);
+    const Notices& n = model_.notices;
+    const bool programme = n.programme && (!n.override_by.empty() || !n.next_change.empty() || !n.skipped.empty());
+    const bool rds = n.rds && (!n.traffic.empty() || !n.altered.empty() || !n.encoder_connected);
+    if (!programme && !rds) {
+        return;
+    }
+    lv_obj_t* box = card(tr(as_int(Text::nt_title)), colors.border);
+    const auto said = [this, box, &colors](Text name, const std::string& value, std::uint32_t color) {
+        line(box, tr(as_int(name)), value, color);
+        as_data(lv_obj_get_child(lv_obj_get_child(box, -1), 1));
+    };
+    if (!n.override_by.empty()) {
+        said(Text::nt_override, n.override_by + (n.override_until.empty() ? "" : "  >  " + n.override_until), colors.warning);
+    }
+    if (!n.next_change.empty()) {
+        said(Text::nt_next, n.next_change, colors.text);
+    }
+    for (const std::string& skipped : n.skipped) {
+        said(Text::nt_skipped, skipped, colors.warning);
+    }
+    for (const std::string& traffic : n.traffic) {
+        said(Text::nt_traffic, traffic, colors.warning);
+    }
+    for (const std::string& altered : n.altered) {
+        said(Text::nt_altered, altered, colors.warning);
+    }
+    if (n.rds && !n.encoder_connected) {
+        lv_obj_t* none = label(box, tr(as_int(Text::nt_no_encoder)), 0, colors.muted);
+        lv_label_set_long_mode(none, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(none, LV_PCT(100));
+    }
+}
+
+// What the RF analyzer measured, as the server passes it on; without it, why there is nothing.
+void Ui::build_analyzer(bool dab) {
+    const Palette& colors = theme(model_.settings.theme);
+    const AnalyzerView& a = model_.analyzer;
+    if (!a.loaded || a.dab != dab) {
+        note(tr(as_int(Text::an_no_answer)), colors.muted);
+        return;
+    }
+    if (!a.enabled) {
+        note(tr(as_int(Text::an_none)), colors.muted);
+        return;
+    }
+    if (!a.has_reading) {
+        note(std::string(tr(as_int(Text::an_no_answer))) + "  (" + a.link + ")", colors.warning);
+        return;
+    }
+    if (a.simulated) {
+        note(tr(as_int(Text::simulated)), colors.warning);
+    }
+    if (a.stale) {
+        note(tr(as_int(Text::q_stale)), colors.warning);
+    }
+    if (!a.status.empty() && a.status != "ok") {
+        note(std::string(tr(as_int(Text::not_reported))) + "  (" + a.status + ")", colors.warning);
+    }
+    for (std::size_t i = 0; i < a.cards.size(); ++i) {
+        lv_obj_t* box = card(tr(as_int(a.cards[i].title)), colors.border);
+        for (std::size_t j = 0; j < a.cards[i].lines.size(); ++j) {
+            line(box, tr(as_int(a.cards[i].lines[j].name)), "-", colors.text);
+            lv_obj_t* value = lv_obj_get_child(lv_obj_get_child(box, -1), 1);
+            live(value, [this, i, j, &colors] {
+                const std::vector<WaveCard>& cards = model_.analyzer.cards;
+                if (i >= cards.size() || j >= cards[i].lines.size()) {
+                    return std::make_pair(std::string("-"), colors.muted);
+                }
+                const WaveLine& said = cards[i].lines[j];
+                const std::string words = said.word ? std::string(tr(as_int(said.yes ? Text::yes : Text::word_no))) : said.value;
+                return std::make_pair(words, said.warn ? colors.warning : colors.text);
+            });
+        }
+    }
+    if (a.spectrum.empty()) {
+        return;
+    }
+    lv_obj_t* box = card(tr(as_int(Text::w_spectrum)), colors.border);
+    lv_obj_t* chart = lv_chart_create(box);
+    lv_obj_set_size(chart, LV_PCT(100), 180);
+    lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_range(chart, LV_CHART_AXIS_PRIMARY_Y, -120, 0);
+    lv_chart_set_point_count(chart, static_cast<std::uint32_t>(a.spectrum.size()));
+    lv_chart_set_div_line_count(chart, 5, 7);
+    lv_obj_set_style_bg_color(chart, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_border_color(chart, lv_color_hex(colors.border), 0);
+    lv_obj_set_style_line_color(chart, lv_color_hex(colors.border), LV_PART_MAIN);
+    lv_obj_set_style_size(chart, 0, 0, LV_PART_INDICATOR);
+    lv_chart_series_t* series = lv_chart_add_series(chart, lv_color_hex(colors.accent), LV_CHART_AXIS_PRIMARY_Y);
+    live_.push_back([this, chart, series] {
+        const std::vector<float>& levels = model_.analyzer.spectrum;
+        const std::uint32_t points = lv_chart_get_point_count(chart);
+        for (std::uint32_t i = 0; i < points; ++i) {
+            lv_chart_set_value_by_id(chart, series, i, i < levels.size() ? static_cast<int>(levels[i]) : LV_CHART_POINT_NONE);
+        }
+        lv_chart_refresh(chart);
+    });
+    live_.back()();
+    as_data(label(box, a.span + (a.span.empty() ? "" : "   ") + "-120 ... 0 dBFS", 0, colors.muted));
+    lv_obj_t* levels = label(box, tr(as_int(Text::an_levels)), 0, colors.muted);
+    lv_label_set_long_mode(levels, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(levels, LV_PCT(100));
+}
+
+// The chart of one of the main quantities, from what the server recorded.
+void Ui::build_history() {
+    const Palette& colors = theme(model_.settings.theme);
+    const int language = model_.settings.language;
+    lv_obj_t* quantities = row(content_);
+    for (std::size_t i = 0; i < kMainCount; ++i) {
+        const bool here = history_quantity_ == i;
+        lv_obj_t* item = button(quantities, quantity_name(kMainQuantities[i], language),
+                                [this, i] { show_history(i, history_span_); }, here ? colors.accent : colors.surface,
+                                here ? colors.on_accent : colors.text);
+        lv_obj_set_style_text_font(lv_obj_get_child(item, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        lv_obj_set_style_pad_ver(item, 8, 0);
+    }
+    lv_obj_t* spans = row(content_);
+    for (std::size_t i = 0; i < sizeof kHistorySpans / sizeof kHistorySpans[0]; ++i) {
+        const bool here = history_span_ == i;
+        button(spans, kHistorySpanNames[i], [this, i] { show_history(history_quantity_, i); },
+               here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
+    }
+    if (!server_page()) {
+        return;
+    }
+    HistoryAsk ask;
+    ask.metric = kMainQuantities[history_quantity_];
+    ask.span_s = kHistorySpans[history_span_];
+    for (const Reading& r : model_.detail.readings) {
+        if (r.id == ask.metric) {
+            ask.instance = r.instance;
+            break;
+        }
+    }
+    if (actions_.watch_history) {
+        actions_.watch_history(ask);
+    }
+    const HistoryView& h = model_.history;
+    if (h.of != ask) {
+        note("...", colors.muted);  // asked, not answered yet
+        return;
+    }
+    if (!h.loaded || !h.any) {
+        note(tr(as_int(Text::hi_none)), colors.muted);
+        return;
+    }
+    if (h.simulated) {
+        note(tr(as_int(Text::simulated)), colors.warning);
+    }
+    const auto written = [&ask, &h](double number) {
+        json::Value value;
+        value.kind = json::Value::Kind::Number;
+        value.number = number;
+        return detail::reading_text(ask.metric, h.unit, value);
+    };
+    lv_obj_t* box = card(quantity_name(ask.metric, language) + (ask.instance.empty() ? "" : "  " + ask.instance), colors.border);
+    lv_obj_t* chart = lv_chart_create(box);
+    lv_obj_set_size(chart, LV_PCT(100), 220);
+    lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_range(chart, LV_CHART_AXIS_PRIMARY_Y, 0, 1000);
+    lv_chart_set_point_count(chart, static_cast<std::uint32_t>(std::max<std::size_t>(h.values.size(), 2)));
+    lv_chart_set_div_line_count(chart, 5, 7);
+    lv_obj_set_style_bg_color(chart, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_border_color(chart, lv_color_hex(colors.border), 0);
+    lv_obj_set_style_line_color(chart, lv_color_hex(colors.border), LV_PART_MAIN);
+    lv_obj_set_style_size(chart, 3, 3, LV_PART_INDICATOR);
+    lv_chart_series_t* series = lv_chart_add_series(chart, lv_color_hex(colors.accent), LV_CHART_AXIS_PRIMARY_Y);
+    // the lowest and the highest are a little inside the frame; a flat line is in the middle
+    const double margin = h.high > h.low ? (h.high - h.low) * 0.05 : 1.0;
+    const double bottom = h.low - margin;
+    const double height = h.high + margin - bottom;
+    for (std::size_t i = 0; i < h.values.size(); ++i) {
+        const float value = h.values[i];
+        lv_chart_set_value_by_id(chart, series, static_cast<std::uint32_t>(i),
+                                 std::isnan(value) ? LV_CHART_POINT_NONE : static_cast<int>((value - bottom) / height * 1000));
+    }
+    lv_chart_refresh(chart);
+    as_data(label(box, h.from + "  >  " + h.to, 0, colors.muted));
+    line(box, tr(as_int(Text::hi_lowest)), written(h.low), colors.text);
+    line(box, tr(as_int(Text::hi_highest)), written(h.high), colors.text);
+    if (h.thinned) {
+        lv_obj_t* gathered = label(box, tr(as_int(Text::hi_gathered)), 0, colors.muted);
+        lv_label_set_long_mode(gathered, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(gathered, LV_PCT(100));
     }
 }
 

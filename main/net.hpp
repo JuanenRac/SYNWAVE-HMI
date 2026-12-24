@@ -15,6 +15,7 @@
 #include "detail.hpp"
 #include "led_effects.hpp"
 #include "lists.hpp"
+#include "monitor.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
 
@@ -38,6 +39,9 @@ struct Snapshot {
     int commissioned = -1;      // -1 not said, 0 never set up, 1 set up
     int order = 0;              // of the last order of a person: 0 none, 1 being sent, 2 accepted, 3 refused
     std::string order_why;
+    HistoryView history;    // of the chart asked for
+    AnalyzerView analyzer;  // while its tab is open
+    Notices notices;        // while the alarms page is open
     RenewNote renew_note = RenewNote::None;  // of the last renewal of the time without a reference
     int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
     std::string write_why;
@@ -60,8 +64,11 @@ void order(const Order& order);
 void touch();
 // Renews the time without a reference, FM only; called only once a person confirmed it.
 void renew_holdover();
-// What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones, 3 the settings.
+// What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones, 3 the settings,
+// 4 the history, 5 the analyzer (FM), 6 the analyzer (DAB), 7 programme and RDS.
 void watch(int what);
+// Which chart the history page shows.
+void history(const HistoryAsk& ask);
 // Writes one setting (`literal` is its value as JSON writes it) or, with an empty key, goes back to the values before the
 // last change. The server checks and audits it.
 void write(const std::string& key, const std::string& literal, long long generation, bool confirm);
