@@ -104,6 +104,7 @@
       "in": ["core/streams.hpp"],
       "left_out": {
         "on_air_rf": "Always false: the screen says that there is no radio output",
+        "sbr_available": "Only says whether Studio may offer HE-AAC when a station is added or changed, which the screen does not do",
         "encoder": "Which encoder program runs is set up and shown in Studio",
         "ensemble.id": "The multiplex is named by its label",
         "monitor": "Listening on the server computer is done in Studio",
