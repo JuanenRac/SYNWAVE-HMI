@@ -353,6 +353,7 @@ void Ui::ask(Question question) {
         case Question::Reset: words = Text::reset_q; break;
         case Question::Source: words = Text::source_q; break;
         case Question::Streams: words = pending_question_; break;
+        case Question::Tune: words = Text::tn_question; break;
         case Question::Arm: words = Text::arm_q; break;
         case Question::ClearFault: words = Text::clear_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
@@ -387,6 +388,14 @@ void Ui::ask(Question question) {
                 case Question::Streams:
                     if (actions_.stations) {
                         actions_.stations(pending_key_, pending_literal_);
+                    }
+                    break;
+                case Question::Tune:
+                    if (actions_.tune) {
+                        actions_.tune(pending_literal_);
+                        tune_hz_.reset();
+                        tune_span_.reset();
+                        tune_gain_.reset();
                     }
                     break;
                 case Question::Source:
@@ -786,6 +795,11 @@ std::string Ui::page_key() const {
                 std::to_string(m.analyzer.has_reading) + std::to_string(m.analyzer.stale) + std::to_string(m.analyzer.simulated) +
                 std::to_string(m.analyzer.dab) + m.analyzer.status + m.analyzer.span + std::to_string(m.analyzer.spectrum.size()) + std::to_string(m.analyzer.waterfall.rows == 0) +
                 std::to_string(m.analyzer.waterfall.simulated) + std::to_string(m.analyzer.waterfall.too_large));
+            const Tuning& t = m.analyzer.tuning;
+            add(std::to_string(t.known) + std::to_string(t.tunable) + std::to_string(t.frequency_hz) + "," +
+                std::to_string(t.sample_rate_hz) + "," + std::to_string(t.gain_db) + "," + std::to_string(t.spans_hz.size()) +
+                std::to_string(static_cast<int>(m.tune_write)) + std::to_string(m.may_configure) + std::to_string(tune_hz_.value_or(0)) +
+                "," + std::to_string(tune_span_.value_or(0)) + "," + std::to_string(tune_gain_.value_or(0)));
             // the streaming stations: what there is; their levels are written live
             const StreamsView& s = m.streams;
             add(std::to_string(streams_tab_) + std::to_string(s.loaded) + std::to_string(s.enabled) + s.block + s.ensemble + s.chain +

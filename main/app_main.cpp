@@ -211,6 +211,11 @@ Actions actions() {
             net::stations(path, body);
         }
     };
+    a.tune = [](const std::string& body) {
+        if (may_write()) {
+            net::tune(body);
+        }
+    };
     a.sign_in = [](const std::string& user, const std::string& pin) { net::sign_in(user, pin); };
     a.sign_out = [] { net::sign_out(); };
     a.set_pin = [](const std::string& user, const std::string& password, const std::string& pin, const std::string& code) {
@@ -409,6 +414,7 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.streams = std::move(s.streams);
     m.streams_write = static_cast<WritePhase>(s.streams_write);
     m.streams_code = std::move(s.streams_code);
+    m.tune_write = static_cast<WritePhase>(s.tune_write);
     m.streams_field = std::move(s.streams_field);
     m.commissioned = m.server_set ? s.commissioned : usb.commissioned;
     m.write = static_cast<WritePhase>(s.write);

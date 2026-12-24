@@ -68,6 +68,8 @@ Notices g_notices;
 StreamsView g_streams;
 std::optional<std::pair<std::string, std::string>> g_streams_order;  // path and body, waiting
 int g_streams_write = 0;
+int g_tune_write = 0;
+std::optional<std::string> g_tune_order;  // body, waiting
 Refusal g_streams_refusal;
 struct Write {
     std::string key;
@@ -480,6 +482,23 @@ void run(void*) {
             extra.at = 0;  // the multiplex is read again at once
             continue;
         }
+        std::optional<std::string> tuning;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            tuning.swap(g_tune_order);
+        }
+        if (tuning) {
+            Refusal result;
+            if (!need_person && !actor.empty()) {
+                result = parse_refusal(ask(writer, "/api/analyzer/tuning", &*tuning, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_tune_write = result.done ? 2 : 3;
+            }
+            extra.at = 0;  // the analyzer is read again at once
+            continue;
+        }
         if (login) {
             account(s, *login, generation);
             last_poll = 0;
@@ -663,6 +682,8 @@ void configure(const Settings& settings) {
         g_streams = StreamsView();
         g_streams_order.reset();
         g_streams_write = 0;
+        g_tune_write = 0;
+        g_tune_order.reset();
         g_streams_refusal = Refusal();
         g_order.reset();
         g_order_state = 0;
@@ -698,6 +719,15 @@ void stations(const std::string& path, const std::string& body) {
     g_streams_order = std::make_pair(path, body);
     g_streams_write = 1;
     g_streams_refusal = Refusal();
+}
+
+void tune(const std::string& body) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_tune_write == 1) {
+        return;
+    }
+    g_tune_order = body;
+    g_tune_write = 1;
 }
 
 void select_source(const std::string& program, const std::string& source) {
@@ -846,6 +876,7 @@ Snapshot snapshot(std::uint64_t now) {
     out.list = g_list;
     out.write = g_write_state;
     out.streams_write = g_streams_write;
+    out.tune_write = g_tune_write;
     out.streams_code = g_streams_refusal.code;
     out.streams_field = g_streams_refusal.field;
     out.write_why = g_write_why;

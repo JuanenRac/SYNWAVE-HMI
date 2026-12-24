@@ -8,11 +8,13 @@
 // /programme/preview and /rds). What the server does not report stays empty, and the pages say so: nothing is made up.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -159,7 +161,80 @@ struct Waterfall {
     std::vector<std::uint8_t> cells;  // rows * cols
 };
 
+// Where the receiver of the analyzer listens, as the analyzer says it. Reception only: nothing here reaches the transmitter.
+struct Tuning {
+    bool known = false;    // the analyzer says the three figures
+    bool tunable = false;  // not a recording
+    double frequency_hz = 0;
+    double sample_rate_hz = 0;
+    double gain_db = 0;
+    std::vector<double> spans_hz;  // the widths it offers
+};
+
+constexpr double kLowestTuneHz = 24e6;
+constexpr double kHighestTuneHz = 1766e6;
+constexpr double kHighestGainDb = 50;
+
+// The blocks of DAB band III, in kHz.
+struct DabBlock {
+    const char* name;
+    int khz;
+};
+inline constexpr DabBlock kDabBlocks[] = {
+    {"5A", 174928},  {"5B", 176640},  {"5C", 178352},  {"5D", 180064},  {"6A", 181936},  {"6B", 183648},  {"6C", 185360},
+    {"6D", 187072},  {"7A", 188928},  {"7B", 190640},  {"7C", 192352},  {"7D", 194064},  {"8A", 195936},  {"8B", 197648},
+    {"8C", 199360},  {"8D", 201072},  {"9A", 202928},  {"9B", 204640},  {"9C", 206352},  {"9D", 208064},  {"10A", 209936},
+    {"10B", 211648}, {"10C", 213360}, {"10D", 215072}, {"11A", 216928}, {"11B", 218640}, {"11C", 220352}, {"11D", 222064},
+    {"12A", 223936}, {"12B", 225648}, {"12C", 227360}, {"12D", 229072}, {"13A", 230784}, {"13B", 232496}, {"13C", 234208},
+    {"13D", 235776}, {"13E", 237488}, {"13F", 239200}};
+
+// A step of the frequency, to the kHz and inside what a receiver takes.
+inline double tune_step(double hz, double delta_hz) {
+    return std::min(kHighestTuneHz, std::max(kLowestTuneHz, std::round((hz + delta_hz) / 1000.0) * 1000.0));
+}
+
+// The block above (up) or below this frequency; at an end of the band, the block of that end.
+inline const DabBlock& dab_block_beside(double hz, bool up) {
+    constexpr std::size_t count = sizeof kDabBlocks / sizeof kDabBlocks[0];
+    if (up) {
+        for (const DabBlock& block : kDabBlocks) {
+            if (block.khz * 1000.0 > hz + 500) {
+                return block;
+            }
+        }
+        return kDabBlocks[count - 1];
+    }
+    for (std::size_t i = count; i > 0; --i) {
+        if (kDabBlocks[i - 1].khz * 1000.0 < hz - 500) {
+            return kDabBlocks[i - 1];
+        }
+    }
+    return kDabBlocks[0];
+}
+
+// The order: only what was changed, in whole Hz. Empty when nothing was.
+inline std::string tuning_body(std::optional<double> frequency_hz, std::optional<double> sample_rate_hz,
+                               std::optional<double> gain_db) {
+    std::string out;
+    const auto add = [&out](const char* key, const char* format, double value) {
+        char text[64];
+        std::snprintf(text, sizeof text, format, value);
+        out += (out.empty() ? "{\"" : ",\"") + std::string(key) + "\":" + text;
+    };
+    if (frequency_hz) {
+        add("frequency_hz", "%.0f", *frequency_hz);
+    }
+    if (sample_rate_hz) {
+        add("sample_rate_hz", "%.0f", *sample_rate_hz);
+    }
+    if (gain_db) {
+        add("gain_db", "%.1f", *gain_db);
+    }
+    return out.empty() ? out : out + "}";
+}
+
 struct AnalyzerView {
+    Tuning tuning;
     bool loaded = false;  // the server answered
     bool dab = false;
     bool enabled = false;
@@ -216,6 +291,26 @@ inline AnalyzerView parse_analyzer(std::string_view summary, std::string_view sp
     out.loaded = true;
     out.enabled = detail::flag_of(data, "enabled") == Flag::Yes;
     out.link = shown_text(data->string_at("link"), 16);
+    if (const json::Value* tuning = detail::member(detail::member(data, "reading", Kind::Object), "tuning", Kind::Object)) {
+        const json::Value* hz = detail::member(tuning, "frequency_hz", Kind::Number);
+        const json::Value* span = detail::member(tuning, "sample_rate_hz", Kind::Number);
+        const json::Value* gain = detail::member(tuning, "gain_db", Kind::Number);
+        if (hz != nullptr && span != nullptr && gain != nullptr && std::isfinite(hz->number) && std::isfinite(span->number) &&
+            std::isfinite(gain->number)) {
+            out.tuning.known = true;
+            out.tuning.tunable = detail::flag_of(tuning, "tunable") == Flag::Yes;
+            out.tuning.frequency_hz = hz->number;
+            out.tuning.sample_rate_hz = span->number;
+            out.tuning.gain_db = gain->number;
+            if (const json::Value* spans = detail::member(tuning, "spans_hz", Kind::Array)) {
+                for (const json::Value& item : spans->items) {
+                    if (item.kind == Kind::Number && std::isfinite(item.number) && item.number > 0 && out.tuning.spans_hz.size() < 6) {
+                        out.tuning.spans_hz.push_back(item.number);
+                    }
+                }
+            }
+        }
+    }
     const auto part_doc = json::parse(figures);
     const json::Value* reading = detail::member(detail::data_of(part_doc), "reading", Kind::Object);
     if (!out.enabled || out.link != "ok" || reading == nullptr) {

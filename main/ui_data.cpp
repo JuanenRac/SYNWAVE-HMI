@@ -742,6 +742,7 @@ void Ui::build_fm() {
     }
     if (fm_tab_ == 3) {
         build_analyzer(false);
+        build_tuner(false);
         return;
     }
     std::vector<int> numbers;
@@ -767,6 +768,7 @@ void Ui::build_dab() {
     }
     if (dab_tab_ == 3) {
         build_analyzer(true);
+        build_tuner(true);
         return;
     }
     std::vector<int> numbers;
@@ -1212,6 +1214,100 @@ void Ui::build_analyzer(bool dab) {
     lv_label_set_long_mode(levels, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(levels, LV_PCT(100));
     waterfall();
+}
+
+// Where the receiver of the analyzer listens. The buttons change what is shown; nothing is sent until "Tune" and its
+// confirmation. Reception only.
+void Ui::build_tuner(bool dab) {
+    const Palette& colors = theme(model_.settings.theme);
+    const AnalyzerView& a = model_.analyzer;
+    const Tuning& t = a.tuning;
+    if (!a.loaded || a.dab != dab || !a.enabled || !t.known) {
+        return;
+    }
+    const bool permitted = model_.may_configure && (!model_.user.empty() || !model_.pin_mode);
+    const bool open = t.tunable && permitted && model_.tune_write != WritePhase::Sending;
+    const double hz = tune_hz_.value_or(t.frequency_hz);
+    const double span = tune_span_.value_or(t.sample_rate_hz);
+    const double gain = tune_gain_.value_or(t.gain_db);
+    const bool changed = tune_hz_ || tune_span_ || tune_gain_;
+    lv_obj_t* box = card(tr(as_int(Text::tn_title)), changed ? colors.accent : colors.border);
+    label(box, tr(as_int(Text::tn_receive_only)), 0, colors.muted);
+    char text[64];
+    std::snprintf(text, sizeof text, "%.3f MHz", hz / 1e6);
+    as_data(label(box, text, 2, changed ? colors.warning : colors.text));
+    const auto key = [this, &colors, open](lv_obj_t* parent, const std::string& words, std::function<void()> run, bool here) {
+        lv_obj_t* item = button(parent, words, [this, run = std::move(run)] {
+            run();
+            rebuild();
+        }, here ? colors.accent : colors.background, here ? colors.on_accent : colors.text);
+        lv_obj_set_style_min_height(item, 52, 0);
+        lv_obj_set_style_min_width(item, 84, 0);
+        if (!open) {
+            lv_obj_add_state(item, LV_STATE_DISABLED);
+        }
+        return item;
+    };
+    lv_obj_t* steps = row(box);
+    for (const double step : {-1e6, -1e5, 1e5, 1e6}) {
+        std::snprintf(text, sizeof text, "%+.1f", step / 1e6);
+        key(steps, text, [this, hz, step] { tune_hz_ = tune_step(hz, step); }, false);
+    }
+    if (dab) {
+        for (const bool up : {false, true}) {
+            const DabBlock& block = dab_block_beside(hz, up);
+            const std::string words = std::string(up ? "" : "< ") + block.name + (up ? " >" : "");
+            key(steps, words, [this, &block] { tune_hz_ = block.khz * 1000.0; }, false);
+        }
+    }
+    if (!t.spans_hz.empty()) {
+        label(box, tr(as_int(Text::tn_width)), 0, colors.muted);
+        lv_obj_t* widths = row(box);
+        for (const double offered : t.spans_hz) {
+            std::snprintf(text, sizeof text, "%.3f", offered / 1e6);
+            key(widths, text, [this, offered] { tune_span_ = offered; }, offered == span);
+        }
+    }
+    label(box, tr(as_int(Text::tn_gain)), 0, colors.muted);
+    lv_obj_t* gains = row(box);
+    key(gains, "-2", [this, gain] { tune_gain_ = std::max(0.5, gain - 2); }, false);
+    std::snprintf(text, sizeof text, "%.1f dB", gain);
+    as_data(label(gains, text, 1, colors.text));
+    key(gains, "+2", [this, gain] { tune_gain_ = std::min(kHighestGainDb, gain + 2); }, false);
+    lv_obj_t* send = row(box);
+    lv_obj_t* apply = button(send, tr(as_int(Text::tn_apply)), [this] {
+        const std::string body = tuning_body(tune_hz_, tune_span_, tune_gain_);
+        if (!body.empty()) {
+            pending_literal_ = body;
+            protect(Question::Tune);
+        }
+    }, colors.accent, colors.on_accent);
+    lv_obj_t* undo = button(send, tr(as_int(Text::tn_undo)), [this] {
+        tune_hz_.reset();
+        tune_span_.reset();
+        tune_gain_.reset();
+        rebuild();
+    }, colors.background, colors.text);
+    for (lv_obj_t* item : {apply, undo}) {
+        lv_obj_set_style_min_height(item, 52, 0);
+        if (!open || !changed) {
+            lv_obj_add_state(item, LV_STATE_DISABLED);
+        }
+    }
+    const auto said = [this, box](Text words, std::uint32_t color) {
+        lv_obj_t* why = label(box, tr(as_int(words)), 0, color);
+        lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(why, LV_PCT(100));
+    };
+    if (!t.tunable) {
+        said(Text::tn_not_tunable, colors.muted);
+    } else if (!permitted) {
+        said(Text::tn_not_allowed, colors.muted);
+    } else if (model_.tune_write == WritePhase::Done) {
+        said(Text::tn_sent, colors.ok);
+    } else if (model_.tune_write == WritePhase::Refused) {
+        said(Text::tn_refused, colors.danger);
+    }
 }
 
 // The latest spectra of the analyzer, one line of the picture each, the newest on top.

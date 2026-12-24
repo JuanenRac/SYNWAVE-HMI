@@ -478,7 +478,22 @@ static void the_waterfall_is_newest_first_and_of_one_tuning() {
     CHECK(big.cells[0] == 0 && big.cells[1] == 255 && big.cells[2] == 0);
 }
 
+void the_tuner_says_and_asks_only_what_the_analyzer_takes() {
+    const char* const summary = R"({"status":"ok","data":{"enabled":true,"link":"ok","reading":{"tuning":{"frequency_hz":101300000,"sample_rate_hz":2048000,"gain_db":28,"tunable":true,"spans_hz":[1024000,2048000]}}}})";
+    const AnalyzerView a = parse_analyzer(summary, "", "", false);
+    CHECK(a.tuning.known && a.tuning.tunable && a.tuning.spans_hz.size() == 2);
+    CHECK(!parse_analyzer(R"({"status":"ok","data":{"enabled":true,"link":"ok"}})", "", "", false).tuning.known);
+    CHECK(tune_step(101300000, 100000) == 101400000);
+    CHECK(tune_step(kLowestTuneHz, -1e6) == kLowestTuneHz && tune_step(kHighestTuneHz, 1e6) == kHighestTuneHz);
+    CHECK(std::string(dab_block_beside(220352000, true).name) == "11D");
+    CHECK(std::string(dab_block_beside(220352000, false).name) == "11B");
+    CHECK(std::string(dab_block_beside(100e6, false).name) == "5A" && std::string(dab_block_beside(300e6, true).name) == "13F");
+    CHECK(tuning_body(std::nullopt, std::nullopt, std::nullopt).empty());
+    CHECK(tuning_body(101400000.0, std::nullopt, 30.0) == R"({"frequency_hz":101400000,"gain_db":30.0})");
+}
+
 int main() {
+    the_tuner_says_and_asks_only_what_the_analyzer_takes();
     without_the_system_answer_nothing_is_valid();
     what_is_missing_stays_missing();
     the_transmitter_and_its_readings();

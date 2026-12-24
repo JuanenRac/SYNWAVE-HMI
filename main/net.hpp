@@ -46,6 +46,7 @@ struct Snapshot {
     StreamsView streams;    // while the streaming tab or the alarms page is open
     int streams_write = 0;  // of the last order that changes the multiplex: as write
     std::string streams_code, streams_field;
+    int tune_write = 0;  // of the last order to tune the analyzer: as write
     RenewNote renew_note = RenewNote::None;  // of the last renewal of the time without a reference
     int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
     std::string write_why;

@@ -32,7 +32,7 @@ enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, 
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, Tune };
 
 struct Network {
     std::string ssid;
@@ -101,6 +101,7 @@ struct Model {
     StreamsView streams;    // while the streaming tab or the alarms page is open
     WritePhase streams_write = WritePhase::Idle;  // of the last order that changes the multiplex
     std::string streams_code, streams_field;      // why it was refused
+    WritePhase tune_write = WritePhase::Idle;     // of the last order to tune the analyzer
     Notices notices;        // while the alarms page is open
     ListState list_state = ListState::Idle;  // of the list the open page shows
     ListPage list;
@@ -141,6 +142,8 @@ struct Actions {
     std::function<void(const std::string& program, const std::string& source)> select_source;
     // An order that changes the multiplex of streaming stations; once confirmed, and as write.
     std::function<void(const std::string& path, const std::string& body)> stations;
+    // Where the receiver of the analyzer listens; once confirmed, and as write. Reception only.
+    std::function<void(const std::string& body)> tune;
     std::function<void(const std::string& user, const std::string& pin)> sign_in;
     std::function<void()> sign_out;
     // `code` is the one-time code of a person with two-step sign in; empty for the others.
@@ -232,6 +235,7 @@ private:
     void build_air();
     void build_history();
     void build_analyzer(bool dab);
+    void build_tuner(bool dab);
     void build_notices();
     int watched() const;
     void order_note();
@@ -293,6 +297,7 @@ private:
     lv_obj_t* state_label_ = nullptr;
     lv_obj_t* stop_bar_ = nullptr;
     lv_obj_t* keyboard_ = nullptr;
+    std::optional<double> tune_hz_, tune_span_, tune_gain_;  // changed on the tuner and not sent yet
     lv_obj_t* dialog_ = nullptr;
     lv_obj_t* code_fields_[3] = {nullptr, nullptr, nullptr};  // current or only, new, repeated
     lv_obj_t* code_note_ = nullptr;
