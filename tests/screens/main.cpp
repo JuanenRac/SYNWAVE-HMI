@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "catalog_data.hpp"
 #include "screen_text.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
@@ -97,9 +98,14 @@ Model sample() {
         R"({"status":"ok","data":{"health":"ONLINE","simulated":true,"config_generation":7,"transmitter":{"state":"TX_ACTIVE",
 "rf_condition":"ACTIVE","transmit":"inhibited","blockers":["REFERENCE_LOCKED"],
 "mute_feedback":{"command_mute":false,"rf_permit":true,"rf_silent":null}}}})",
-        R"({"status":"ok","data":{"readings":[{"metric_id":"sim.exciter.temperature","value":41.5,"unit":"degC","quality":"VALID"},
-{"metric_id":"sim.supply.voltage","value":12,"unit":"V","quality":"VALID"},
-{"metric_id":"sim.fan.speed","value":null,"unit":"rpm","quality":"SENSOR_FAULT"}]}})",
+        R"({"status":"ok","data":{"readings":[{"metric_id":"pa.forward_power","instance":"1","value":248.5,"unit":"W","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"pa.reflected_power","instance":"1","value":3.1,"unit":"W","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"pa.vswr","instance":"1","value":1.25,"unit":"ratio","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"pa.module_temperature","instance":"1","value":41.5,"unit":"degC","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"supply.total_power","value":462,"unit":"W","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"frequency.carrier","instance":"1","value":100500000,"unit":"Hz","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"fans.speed","instance":"2","value":null,"unit":"rpm","quality":"SENSOR_FAULT","origin":"SIMULATED"},
+{"metric_id":"fm.audio_level_left","instance":"1","value":-12.3,"unit":"dBFS","quality":"VALID","origin":"SIMULATED"}]}})",
         R"({"status":"ok","data":{"alarms":[{"code":"SENSOR_FAULT","severity":"WARNING","source":"simulator",
 "started_at":"2030-01-02T10:15:00Z","updated_at":"2030-01-02T10:15:00Z","active":true,"latched":false},
 {"code":"RF_MUTE_UNCONFIRMED","severity":"CRITICAL","source":"server","started_at":"2030-01-01T08:00:00Z",
@@ -140,6 +146,11 @@ void check_glyphs() {
         for (const TextRow& row : kTexts) {
             for (const lv_font_t* font : fonts) {
                 need(font, row.words[static_cast<std::size_t>(language)], row.key);
+            }
+        }
+        for (const QuantityName& quantity : kQuantityNames) {
+            for (const lv_font_t* font : fonts) {
+                need(font, quantity.name[static_cast<std::size_t>(language)], "a quantity name");
             }
         }
         need(&synwave_font_names, kLanguageNames[static_cast<std::size_t>(language)], "a language name");

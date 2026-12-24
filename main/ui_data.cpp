@@ -7,12 +7,14 @@
 // Nothing here sends an order to the server. What the server does not report is said to be missing.
 #include <string_view>
 
+#include "readings_view.hpp"
 #include "screen_text.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
 
 LV_FONT_DECLARE(synwave_font_latin_s);
 LV_FONT_DECLARE(synwave_font_latin_m);
+LV_FONT_DECLARE(synwave_font_latin_l);
 
 namespace synwave::hmi {
 
@@ -67,6 +69,68 @@ void Ui::line(lv_obj_t* parent, const std::string& name, const std::string& valu
     lv_obj_t* right = label(holder, value, 0, color);
     lv_label_set_long_mode(right, LV_LABEL_LONG_WRAP);
     lv_obj_set_flex_grow(right, 1);
+}
+
+// The main readings of the equipment, on the first page.
+void Ui::build_tiles() {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* grid = row(content_);
+    lv_obj_set_style_pad_column(grid, 10, 0);
+    constexpr const char* kTiles[] = {"pa.forward_power",      "pa.reflected_power", "pa.vswr",
+                                      "pa.module_temperature", "supply.total_power", "frequency.carrier"};
+    for (const char* id : kTiles) {
+        lv_obj_t* box = lv_obj_create(grid);
+        lv_obj_set_size(box, 260, 112);
+        lv_obj_set_style_bg_color(box, lv_color_hex(colors.surface), 0);
+        lv_obj_set_style_border_color(box, lv_color_hex(colors.border), 0);
+        lv_obj_set_style_border_width(box, 2, 0);
+        lv_obj_set_style_radius(box, 8, 0);
+        lv_obj_set_style_pad_all(box, 6, 0);
+        lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+        const auto one_line = [](lv_obj_t* object) {
+            lv_label_set_long_mode(object, LV_LABEL_LONG_DOT);
+            lv_obj_set_size(object, LV_PCT(100), lv_font_get_line_height(lv_obj_get_style_text_font(object, LV_PART_MAIN)));
+        };
+        lv_obj_t* name = label(box, quantity_name(id, model_.settings.language), 0, colors.muted);
+        one_line(name);
+        lv_obj_align(name, LV_ALIGN_TOP_LEFT, 0, 0);
+        lv_obj_t* value = label(box, "", 1, colors.text);
+        lv_obj_set_style_text_font(value, &synwave_font_latin_l, 0);
+        live(value, [this, id, value, &colors] {
+            const std::string words = tile_of(model_.detail, id, model_.settings.language).value;
+            // the large letters only for what fits in them
+            lv_obj_set_style_text_font(value, words.size() <= 8 ? &synwave_font_latin_l : &synwave_font_latin_m, 0);
+            return std::make_pair(words, colors.text);
+        });
+        lv_obj_align(value, LV_ALIGN_LEFT_MID, 0, 0);
+        lv_obj_t* note = label(box, "", 0, colors.warning);
+        one_line(note);
+        live(note, [this, id, &colors] {
+            const Tile tile = tile_of(model_.detail, id, model_.settings.language);
+            return std::make_pair(tile.note, tile.warn ? colors.warning : colors.muted);
+        });
+        lv_obj_align(note, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    }
+}
+
+// One reading with its name, its value as it arrives and what has to be said about it.
+void Ui::reading_line(lv_obj_t* parent, const Reading& reading) {
+    const Palette& colors = theme(model_.settings.theme);
+    const std::string id = reading.id;
+    const std::string instance = reading.instance;
+    line(parent, quantity_name(id, model_.settings.language) + (instance.empty() ? "" : "  " + instance), "-", colors.text);
+    lv_obj_t* value = lv_obj_get_child(lv_obj_get_child(parent, -1), 1);
+    live(value, [this, id, instance, &colors] {
+        const int language = model_.settings.language;
+        for (const Reading& r : model_.detail.readings) {
+            if (r.id == id && r.instance == instance) {
+                const std::string note = reading_note(r, language);
+                return std::make_pair(reading_value(r, language) + (note.empty() ? "" : "  (" + note + ")"),
+                                      r.quality == "VALID" ? colors.text : colors.warning);
+            }
+        }
+        return std::make_pair(std::string("-"), colors.warning);
+    });
 }
 
 void Ui::setting_line(lv_obj_t* parent, const std::string& name, const char* key) {
@@ -147,12 +211,7 @@ void Ui::build_transmitter() {
 
     lv_obj_t* values = card(tr(as_int(Text::readings)), colors.border);
     for (const Reading& r : d.readings) {
-        const bool good = r.quality == "VALID";
-        const std::string value = (r.value.empty() ? std::string("-") : r.value) + (good ? "" : "  " + r.quality);
-        line(values, r.id, value, good ? colors.text : colors.warning);
-        lv_obj_t* holder = lv_obj_get_child(values, -1);
-        as_data(lv_obj_get_child(holder, 0));
-        as_data(lv_obj_get_child(holder, 1));
+        reading_line(values, r);
     }
     if (d.readings.empty()) {
         label(values, tr(as_int(Text::not_reported)), 0, colors.muted);
@@ -176,11 +235,11 @@ void Ui::build_audio() {
     lv_obj_t* values = card(tr(as_int(Text::readings)), colors.border);
     bool any = false;
     for (const Reading& r : model_.detail.readings) {
-        if (r.id.rfind("audio.", 0) != 0) {
+        if (r.id.rfind("fm.audio_", 0) != 0) {
             continue;
         }
         any = true;
-        line(values, r.id, r.value.empty() ? r.quality : r.value, r.quality == "VALID" ? colors.text : colors.warning);
+        reading_line(values, r);
     }
     if (!any) {
         label(values, tr(as_int(Text::not_reported)), 0, colors.muted);

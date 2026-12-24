@@ -30,7 +30,7 @@ namespace synwave::hmi::net {
 namespace {
 
 constexpr const char* TAG = "net";
-constexpr std::size_t kMaxAnswer = 48 * 1024;
+constexpr std::size_t kMaxAnswer = 128 * 1024;  // one reading for each quantity and instance
 constexpr std::uint32_t kPollMs = 1000;
 
 std::mutex g_lock;  // guards everything below it

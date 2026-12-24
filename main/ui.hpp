@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "detail.hpp"
@@ -130,6 +131,12 @@ private:
     void keypad(bool define, Question next);
     // False, with the reason on the page, when there is nothing of the server to show.
     bool server_page();
+    // What changes with every reading: its label is written again without rebuilding the page, so that a press is never
+    // lost under a finger.
+    void live(lv_obj_t* object, std::function<std::pair<std::string, std::uint32_t>()> read);
+    void refresh_live();
+    void build_tiles();
+    void reading_line(lv_obj_t* parent, const Reading& reading);
     lv_obj_t* card(const std::string& title, std::uint32_t edge);
     void line(lv_obj_t* parent, const std::string& name, const std::string& value, std::uint32_t color);
     void setting_line(lv_obj_t* parent, const std::string& name, const char* key);
@@ -154,6 +161,7 @@ private:
     Actions actions_;
     Page page_ = Page::Status;
     std::string key_;  // what the page shown was built from
+    std::vector<std::pair<lv_obj_t*, std::function<std::pair<std::string, std::uint32_t>()>>> live_;
     lv_obj_t* content_ = nullptr;
     lv_obj_t* link_label_ = nullptr;
     lv_obj_t* keyboard_ = nullptr;

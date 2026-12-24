@@ -9,6 +9,7 @@
 #include <string>
 
 #include "detail.hpp"
+#include "readings_view.hpp"
 
 using namespace synwave::hmi;
 
@@ -91,6 +92,33 @@ static void a_new_start_or_generation_asks_for_the_configuration_again() {
     CHECK(configuration_of("").empty());
 }
 
+static void readings_are_marked_and_never_zero() {
+    const Details d = parse_details(
+        answer("{}"),
+        answer("{\"readings\":["
+               "{\"metric_id\":\"pa.forward_power\",\"instance\":\"1\",\"value\":250,\"unit\":\"W\",\"quality\":\"VALID\",\"origin\":\"HARDWARE\"},"
+               "{\"metric_id\":\"pa.forward_power\",\"instance\":\"2\",\"value\":null,\"unit\":\"W\",\"quality\":\"SENSOR_FAULT\",\"origin\":\"HARDWARE\"},"
+               "{\"metric_id\":\"pa.vswr\",\"value\":1.25,\"unit\":\"ratio\",\"quality\":\"VALID\",\"origin\":\"SIMULATED\"},"
+               "{\"metric_id\":\"psu.dc_ok\",\"value\":1,\"unit\":\"bool\",\"quality\":\"VALID\"},"
+               "{\"metric_id\":\"frequency.carrier\",\"value\":100500000,\"unit\":\"Hz\",\"quality\":\"VALID\",\"origin\":\"HARDWARE\"},"
+               "{\"metric_id\":\"frequency.reference_source\",\"value\":1,\"unit\":\"enum\",\"quality\":\"VALID\",\"origin\":\"HARDWARE\"}]}"),
+        "", "");
+    CHECK(d.readings.size() == 6);
+    const Tile power = tile_of(d, "pa.forward_power", 0);
+    CHECK(power.value == "250 W / -" && power.note == "Sensor fault" && power.warn);
+    const Tile vswr = tile_of(d, "pa.vswr", 0);
+    CHECK(vswr.value == "1.25" && vswr.note == "Simulated data" && vswr.warn);
+    CHECK(reading_value(d.readings[3], 0) == "Yes");
+    CHECK(reading_note(d.readings[3], 0) == "Simulated data");  // no origin is not a reading of hardware
+    const Tile carrier = tile_of(d, "frequency.carrier", 0);
+    CHECK(carrier.value == "100.50 MHz" && carrier.note.empty() && !carrier.warn);
+    CHECK(reading_value(d.readings[5], 0) == "GNSS");
+    const Tile absent = tile_of(d, "supply.total_power", 0);
+    CHECK(absent.value == "-" && absent.warn);
+    CHECK(quantity_name("pa.forward_power", 1) == "Potencia directa");
+    CHECK(quantity_name("not.known", 1) == "not.known");
+}
+
 static void texts_and_numbers() {
     CHECK(shown_text("a\nb") == "a b");
     // a two byte letter that would be cut is left out whole
@@ -114,6 +142,7 @@ int main() {
     the_transmitter_and_its_readings();
     active_alarms_come_first_and_the_list_has_a_limit();
     settings_are_read_by_name();
+    readings_are_marked_and_never_zero();
     a_new_start_or_generation_asks_for_the_configuration_again();
     texts_and_numbers();
     std::printf("%s\n", failures == 0 ? "PASS" : "FAIL");
