@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The list of parity with Studio says why the screen has neither the RF analyzer panel nor the notice channels of Studio.
 - **Parity with Studio checked in CI.** A new workflow reads the current SYNWAVE-STUDIO and SYNWAVE-CORE and fails when Studio has an area, a route or a reading that the screen neither shows nor leaves out with a written reason (`tools/studio_parity.json`), or when the catalog embedded in the screen is behind SYNWAVE-CORE.
 - The screen now shows what Studio showed and it did not: the time left without a reference and the local only lock (transmitter page), the RDS clock time, the short labels, programme type, language and start of each sub-channel of DAB, and which setting the server refused. Host tests and simulator pictures only.
 - The simulator of the screens fails when a text does not fit in its box in any of the eight languages.
