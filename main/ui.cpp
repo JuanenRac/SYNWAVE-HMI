@@ -651,6 +651,11 @@ void Ui::build_wifi() {
 
 void Ui::build_server() {
     const Palette& colors = theme(model_.settings.theme);
+    // a certificate waiting to be compared has the page to itself, with its two answers in sight
+    if (model_.pairing == PairPhase::Found && is_https(model_.settings.server_url)) {
+        build_pairing();
+        return;
+    }
     label(content_, tr(as_int(Text::data_source)), 1, colors.text);
     lv_obj_t* sources = row(content_);
     for (const Source source : {Source::Usb, Source::Network}) {
