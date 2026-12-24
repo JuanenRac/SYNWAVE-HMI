@@ -18,6 +18,7 @@
 #include "monitor.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
+#include "streams.hpp"
 
 namespace synwave::hmi::net {
 
@@ -42,6 +43,7 @@ struct Snapshot {
     HistoryView history;    // of the chart asked for
     AnalyzerView analyzer;  // while its tab is open
     Notices notices;        // while the alarms page is open
+    StreamsView streams;    // while the streaming tab or the alarms page is open
     RenewNote renew_note = RenewNote::None;  // of the last renewal of the time without a reference
     int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
     std::string write_why;

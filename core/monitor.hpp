@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -143,6 +144,20 @@ inline HistoryView parse_history(std::string_view body, const HistoryAsk& asked)
     return out;
 }
 
+constexpr std::size_t kWaterfallRows = 60;    // the analyzer keeps as many
+constexpr std::size_t kWaterfallCols = 256;   // of each row, the strongest of each stretch
+constexpr float kWaterfallFloor = -110.0f;    // dBFS drawn as the background
+constexpr float kWaterfallCeiling = -10.0f;   // dBFS and above drawn brightest
+
+// The spectra of the latest blocks of the analyzer, newest first, as strengths from 0 to 255.
+struct Waterfall {
+    long long sequence = -1;  // of the newest block
+    std::size_t rows = 0;
+    std::size_t cols = 0;
+    bool simulated = false;  // any row of it
+    std::vector<std::uint8_t> cells;  // rows * cols
+};
+
 struct AnalyzerView {
     bool loaded = false;  // the server answered
     bool dab = false;
@@ -155,6 +170,8 @@ struct AnalyzerView {
     std::vector<WaveCard> cards;
     std::vector<float> spectrum;  // dBFS, relative and not calibrated
     std::string span;             // "-200 ... 200 kHz"
+    long long sequence = -1;      // of the block measured, to ask for the waterfall only when it is new
+    Waterfall waterfall;
 };
 
 namespace detail {
@@ -205,6 +222,10 @@ inline AnalyzerView parse_analyzer(std::string_view summary, std::string_view sp
     }
     out.has_reading = true;
     out.stale = detail::flag_of(reading, "stale") == Flag::Yes;
+    if (const json::Value* sequence = detail::member(reading, "sequence", Kind::Number);
+        sequence != nullptr && sequence->number >= 0 && sequence->number < 1e15) {
+        out.sequence = static_cast<long long>(sequence->number);
+    }
     out.simulated = detail::flag_of(reading, "simulated") != Flag::No;
     const json::Value* part = detail::member(reading, dab ? "dab" : "fm", Kind::Object);
     out.status = part == nullptr ? std::string() : shown_text(part->string_at("status"), 32);
@@ -258,6 +279,109 @@ inline AnalyzerView parse_analyzer(std::string_view summary, std::string_view sp
                           (first->number + bin->number * static_cast<double>(count - 1)) / 1000);
             out.span = text;
         }
+    }
+    return out;
+}
+
+namespace detail {
+
+// The answer with every array "levels" emptied and its numbers in `rows`: a waterfall holds tens of thousands of them,
+// too many to keep each as a value of the reader. False when one of the arrays cannot be read.
+inline bool take_levels(std::string_view body, std::string& rest, std::vector<std::vector<float>>& rows) {
+    constexpr std::size_t kMostRows = 512;
+    constexpr std::size_t kMostLevels = 16384;
+    constexpr std::string_view kKey = "\"levels\"";
+    bool quoted = false;
+    std::size_t at = 0;
+    const auto skip = [&body](std::size_t from) {
+        while (from < body.size() && (body[from] == ' ' || body[from] == '\n' || body[from] == '\r' || body[from] == '\t')) {
+            ++from;
+        }
+        return from;
+    };
+    while (at < body.size()) {
+        const char c = body[at];
+        if (!quoted && c == '"' && body.substr(at, kKey.size()) == kKey) {
+            std::size_t next = skip(at + kKey.size());
+            if (next < body.size() && body[next] == ':') {
+                next = skip(next + 1);
+                const std::size_t end = next < body.size() && body[next] == '[' ? body.find(']', next) : std::string_view::npos;
+                if (end == std::string_view::npos || rows.size() >= kMostRows) {
+                    return false;
+                }
+                std::vector<float> levels;
+                for (std::size_t from = skip(next + 1); from < end;) {
+                    std::size_t to = body.find(',', from);
+                    to = to == std::string_view::npos || to > end ? end : to;
+                    char text[32];
+                    if (to - from >= sizeof text || levels.size() >= kMostLevels) {
+                        return false;
+                    }
+                    body.copy(text, to - from, from);
+                    text[to - from] = '\0';
+                    char* stop = nullptr;
+                    const float value = std::strtof(text, &stop);
+                    // null: a bin without a level, drawn as the floor
+                    levels.push_back(stop != text && std::isfinite(value) ? value : -200.0f);
+                    from = skip(to + 1);
+                }
+                rows.push_back(std::move(levels));
+                rest += "\"levels\":[]";
+                at = end + 1;
+                continue;
+            }
+        }
+        if (c == '"') {
+            quoted = !quoted;
+        } else if (quoted && c == '\\' && at + 1 < body.size()) {
+            rest += c;
+            ++at;
+        }
+        rest += body[at++];
+    }
+    return true;
+}
+
+}  // namespace detail
+
+// The answer of /api/v1/analyzer/waterfall. Rows of another tuning or size than the newest one are left out.
+inline Waterfall parse_waterfall(std::string_view body) {
+    using Kind = json::Value::Kind;
+    Waterfall out;
+    std::string rest;
+    std::vector<std::vector<float>> levels;
+    if (!detail::take_levels(body, rest, levels)) {
+        return out;
+    }
+    const auto doc = json::parse(rest);
+    const json::Value* reading = detail::member(detail::data_of(doc), "reading", Kind::Object);
+    const json::Value* list = detail::member(reading, "rows", Kind::Array);
+    if (list == nullptr || list->items.empty() || list->items.size() != levels.size() || levels.back().empty()) {
+        return out;
+    }
+    const std::size_t width = levels.back().size();
+    const json::Value* center = detail::member(&list->items.back(), "center_hz", Kind::Number);
+    out.cols = std::min(width, kWaterfallCols);
+    for (std::size_t i = list->items.size(); i-- > 0 && out.rows < kWaterfallRows;) {
+        const json::Value* own = detail::member(&list->items[i], "center_hz", Kind::Number);
+        if (levels[i].size() != width || (own == nullptr) != (center == nullptr) || (own != nullptr && own->number != center->number)) {
+            break;  // older than the last change of tuning
+        }
+        out.simulated = out.simulated || detail::flag_of(&list->items[i], "simulated") != Flag::No;
+        for (std::size_t col = 0; col < out.cols; ++col) {
+            float strongest = -200.0f;
+            for (std::size_t at = col * width / out.cols; at < (col + 1) * width / out.cols; ++at) {
+                strongest = std::max(strongest, levels[i][at]);
+            }
+            const float part = (std::clamp(strongest, kWaterfallFloor, kWaterfallCeiling) - kWaterfallFloor) /
+                               (kWaterfallCeiling - kWaterfallFloor);
+            out.cells.push_back(static_cast<std::uint8_t>(part * 255.0f + 0.5f));
+        }
+        ++out.rows;
+    }
+    const json::Value* sequence = detail::member(&list->items.back(), "sequence", Kind::Number);
+    if (sequence != nullptr && sequence->number >= 0 && sequence->number < 1e15) {
+        out.sequence = static_cast<long long>(sequence->number);
     }
     return out;
 }

@@ -16,6 +16,7 @@
 #include "catalog_data.hpp"
 #include "readings_view.hpp"
 #include "screen_text.hpp"
+#include "streams.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
 
@@ -198,6 +199,31 @@ ListPage sample_list(ListKind kind) {
 {"id":"spare","name":"Spare","kind":"aes67","address":"239.10.0.2","state":"lost"}]}})"
                : R"({"status":"ok","data":{"alarms":[{"alarm_id":"1","code":"SENSOR_FAULT","severity":"WARNING","updated_at":"2030-01-02T10:15:00Z","active":true}]}})");
     return *page_from_server(kind, body, 0, kScreenRows);
+}
+
+// Made-up streaming stations in the shape of the server, one in each state.
+StreamsView sample_streams() {
+    return parse_streams(R"json({"status":"ok","data":{"enabled":true,"report":{"on_air_rf":false,"channel":"5A","encoder":"odr","ensemble":{"id":"4FFF","label":"Simulated"},
+"capacity":{"used":288,"total":864},"chain":{"state":"running","frames":1000},"alarms":[],"stations":[
+{"id":0,"name":"Station One","on_air":"main","title":"Simulated artist - Simulated song","enabled":true,"levels":{"peak_l":-7.5,"peak_r":-8.1,"rms_l":-18.2,"rms_r":-19.0},"alarms":[]},
+{"id":1,"name":"Station Two","on_air":"backup","title":"","enabled":true,"levels":{"peak_l":-0.4,"peak_r":-3.0,"rms_l":-9.0,"rms_r":-12.0},"alarms":[{"code":"BACKUP","severity":"warning"},{"code":"MUX_INPUT","severity":"warning"}]},
+{"id":2,"name":"Station Three","on_air":"silence","title":"","enabled":true,"levels":{"peak_l":null,"peak_r":null,"rms_l":null,"rms_r":null},"alarms":[{"code":"SILENCE","severity":"critical"},{"code":"DEAD_AIR","severity":"warning"},{"code":"ENCODER","severity":"critical"}]},
+{"id":3,"name":"Station Four","on_air":"off","title":"","enabled":false,"levels":null,"alarms":[]}]}}})json");
+}
+
+// A made-up waterfall: a signal in the middle that comes and goes over noise.
+Waterfall sample_waterfall() {
+    std::string body = R"({"status":"ok","data":{"reading":{"rows":[)";
+    for (int row = 0; row < 40; ++row) {
+        body += std::string(row == 0 ? "" : ",") + R"({"sequence":)" + std::to_string(row + 1) + R"(,"levels":[)";
+        for (int bin = 0; bin < 512; ++bin) {
+            const int away = bin > 256 ? bin - 256 : 256 - bin;
+            const int level = away < 60 + row ? -25 - away / 4 - (row % 7) * 3 : (bin % 97 == 0 ? -55 : -95 - (bin * 7 + row * 13) % 11);
+            body += std::string(bin == 0 ? "" : ",") + std::to_string(level);
+        }
+        body += R"(],"center_hz":100500000,"simulated":true})";
+    }
+    return parse_waterfall(body + "]}}}");
 }
 
 // Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.
@@ -479,9 +505,12 @@ int main(int argc, char** argv) {
         measured.analyzer = parse_analyzer(summary, trace,
             R"({"status":"ok","data":{"reading":{"simulated":true,"fm":{"status":"ok","carrier_offset_hz":12,"peak_deviation_hz":68000,"over_deviation":false,"pilot_deviation_hz":6750,"mpx_power_dbr":-1.5,"rds":{"pi":"2C01","ps":"SYNWAVE"}}}}})",
             false);
+        measured.analyzer.waterfall = sample_waterfall();
         ui.show_fm(3);
         ui.update(measured);
         save(out, head + "fm-analyzer");
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+        save(out, head + "fm-analyzer-waterfall");
         measured.analyzer = parse_analyzer(summary, trace,
             R"({"status":"ok","data":{"reading":{"simulated":true,"dab":{"status":"ok","mer_db":31.5,"sync":{"frequency_offset_hz":4},"occupancy":{"occupied_bandwidth_hz":1536000}}}}})",
             true);
@@ -493,7 +522,19 @@ int main(int argc, char** argv) {
         save(out, head + "dab-analyzer-none");
         ui.show_fm(0);
         ui.show_dab(0);
+        Model streaming = m;
+        streaming.streams = sample_streams();
+        ui.show_streams();
+        ui.update(streaming);
+        save(out, head + "streams");
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+        save(out, head + "streams-end");
+        Model unset = m;
+        unset.streams = parse_streams(R"({"status":"ok","data":{"enabled":false,"report":null}})");
+        ui.update(unset);
+        save(out, head + "streams-not-set");
         Model noticed = m;
+        noticed.streams = sample_streams();
         noticed.notices = parse_notices(
             R"({"status":"ok","data":{"override":{"actor":"maria","until":"2030-01-02T11:00:00Z"},"next":{"local":"2030-01-02 12:00"}}})",
             R"({"status":"ok","data":{"skipped":[{"name":"Night","at_utc":"2030-03-31T01:00:00Z"}]}})",

@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **DAB+ streaming stations on the screen, only shown.** A third tab of the Stations page lists them with the source each one uses, the title of the stream, level meters and their alarms, with the multiplex they belong to; the alarms page notes what is wrong with them. They are added, changed and listened to in SYNWAVE-STUDIO.
+- **Live waterfall on the analyzer tabs**, under the spectrum, newest on top, marked when the data is simulated. Fonts generated again. Host tests and simulator pictures only; nothing has run on a display or against a server.
 - The parity list with Studio says that the DAB+ streaming stations of Studio are not on the screen yet.
 - **A tidier screen, in step with SYNWAVE-STUDIO.** The menu groups the pages by area, each with its icon; the bar on top shows the state of the equipment and the link on every page, with stop and RF mute apart (stop only where the screen may ask for it, both after the same question as before, and also in reach while the code keypad is open); the status page shows the power amplifier, the supply, FM and DAB with ETI and EDI as cards of readings, with a dash for what is missing and simulated data marked. No order or permission changed. Host tests and simulator pictures only.
 - A person signed in with a PIN still changes the settings of the equipment now that the server gives a screen session no `configure` permission (`equipment_settings` of `GET /api/v1/me`).

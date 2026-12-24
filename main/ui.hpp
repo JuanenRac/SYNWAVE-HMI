@@ -22,6 +22,7 @@
 #include "screen_text.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
+#include "streams.hpp"
 #include "tech_code.hpp"
 
 namespace synwave::hmi {
@@ -97,6 +98,7 @@ struct Model {
     int commissioned = -1;  // -1 not said, 0 never set up, 1 set up
     HistoryView history;    // of the chart asked for
     AnalyzerView analyzer;  // while its tab is open
+    StreamsView streams;    // while the streaming tab or the alarms page is open
     Notices notices;        // while the alarms page is open
     ListState list_state = ListState::Idle;  // of the list the open page shows
     ListPage list;
@@ -163,6 +165,8 @@ public:
     void show_dab(std::size_t tab);
     // The stations (false) or the audio inputs (true) on the page of the stations.
     void show_stations(bool inputs);
+    // The DAB+ streaming stations, the third tab of that page: only shown.
+    void show_streams();
     // The window that signs a person in, or sets their PIN.
     void account_window(bool set);
     // The chart of one of the main quantities (kMainQuantities) over one of the spans (kHistorySpans).
@@ -198,6 +202,10 @@ private:
     void spectrum(std::size_t at);
     void build_alarms();
     void build_stations();
+    void build_streams();
+    void meter(lv_obj_t* parent, std::size_t at, bool right);
+    void waterfall();
+    std::string station_alarm_words(const StationAlarm& alarm) const;
     void build_setup();
     void build_account();
     void build_air();
@@ -277,6 +285,9 @@ private:
     std::size_t config_group_ = 0;
     int config_channel_ = 1;
     bool inputs_tab_ = false;
+    bool streams_tab_ = false;
+    std::vector<std::uint16_t> waterfall_pixels_;  // of the canvas of the analyzer
+    long long waterfall_drawn_ = -1;
     std::size_t list_offset_ = 0;
     lv_obj_t* mute_bar_ = nullptr;
     lv_obj_t* account_fields_[4] = {nullptr, nullptr, nullptr, nullptr};  // user, password, PIN, one-time code

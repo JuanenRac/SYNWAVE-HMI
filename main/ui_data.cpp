@@ -921,7 +921,12 @@ void Ui::build_notices() {
     const Notices& n = model_.notices;
     const bool programme = n.programme && (!n.override_by.empty() || !n.next_change.empty() || !n.skipped.empty());
     const bool rds = n.rds && (!n.traffic.empty() || !n.altered.empty() || !n.encoder_connected);
-    if (!programme && !rds) {
+    // the streaming stations of which something is to be noticed
+    bool streams = !model_.streams.alarms.empty();
+    for (const StreamStation& station : model_.streams.stations) {
+        streams = streams || !station.alarms.empty();
+    }
+    if (!programme && !rds && !streams) {
         return;
     }
     lv_obj_t* box = card(tr(as_int(Text::nt_title)), colors.border);
@@ -943,6 +948,16 @@ void Ui::build_notices() {
     }
     for (const std::string& altered : n.altered) {
         said(Text::nt_altered, altered, colors.warning);
+    }
+    for (const StationAlarm& alarm : model_.streams.alarms) {
+        said(Text::tab_streaming, station_alarm_words(alarm), alarm.critical ? colors.danger : colors.warning);
+        lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+    }
+    for (const StreamStation& station : model_.streams.stations) {
+        for (const StationAlarm& alarm : station.alarms) {
+            line(box, station.name, station_alarm_words(alarm), alarm.critical ? colors.danger : colors.warning);
+            as_data(lv_obj_get_child(lv_obj_get_child(box, -1), 0));
+        }
     }
     if (n.rds && !n.encoder_connected) {
         lv_obj_t* none = label(box, tr(as_int(Text::nt_no_encoder)), 0, colors.muted);
@@ -993,9 +1008,13 @@ void Ui::build_analyzer(bool dab) {
         }
     }
     if (a.spectrum.empty()) {
+        waterfall();
         return;
     }
     lv_obj_t* box = card(tr(as_int(Text::w_spectrum)), colors.border);
+    if (a.simulated) {
+        label(box, tr(as_int(Text::tile_simulated)), 0, colors.warning);
+    }
     lv_obj_t* chart = lv_chart_create(box);
     lv_obj_set_size(chart, LV_PCT(100), 180);
     lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
@@ -1020,6 +1039,63 @@ void Ui::build_analyzer(bool dab) {
     lv_obj_t* levels = label(box, tr(as_int(Text::an_levels)), 0, colors.muted);
     lv_label_set_long_mode(levels, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(levels, LV_PCT(100));
+    waterfall();
+}
+
+// The latest spectra of the analyzer, one line of the picture each, the newest on top.
+void Ui::waterfall() {
+    constexpr int kLine = 3;  // pixels of one spectrum
+    constexpr int kHigh = static_cast<int>(kWaterfallRows) * kLine;
+    const Palette& colors = theme(model_.settings.theme);
+    const AnalyzerView& a = model_.analyzer;
+    if (a.waterfall.rows == 0) {
+        return;
+    }
+    lv_obj_t* box = card(tr(as_int(Text::an_waterfall)), colors.border);
+    if (a.simulated || a.waterfall.simulated) {
+        label(box, tr(as_int(Text::tile_simulated)), 0, colors.warning);
+    }
+    lv_obj_update_layout(box);
+    const int wide = std::max<int>(lv_obj_get_content_width(box), static_cast<int>(kWaterfallCols));
+    waterfall_pixels_.assign(static_cast<std::size_t>(wide) * kHigh, 0);
+    waterfall_drawn_ = -2;
+    lv_obj_t* canvas = lv_canvas_create(box);
+    lv_canvas_set_buffer(canvas, waterfall_pixels_.data(), wide, kHigh, LV_COLOR_FORMAT_RGB565);
+    live_.push_back([this, canvas, wide, &colors] {
+        const Waterfall& w = model_.analyzer.waterfall;
+        if (w.rows == 0 || w.cols == 0 || w.cells.size() < w.rows * w.cols || w.sequence == waterfall_drawn_) {
+            return;
+        }
+        waterfall_drawn_ = w.sequence;
+        // weak is the background of the screen, stronger its accent, the strongest the colour of the text
+        const auto mix = [](std::uint32_t from, std::uint32_t to, int part) {
+            std::uint32_t out = 0;
+            for (const int shift : {16, 8, 0}) {
+                const int low = static_cast<int>((from >> shift) & 0xFF);
+                const int high = static_cast<int>((to >> shift) & 0xFF);
+                out |= static_cast<std::uint32_t>(low + (high - low) * part / 127) << shift;
+            }
+            return out;
+        };
+        std::uint16_t shades[256];
+        for (int i = 0; i < 256; ++i) {
+            const std::uint32_t rgb = i < 128 ? mix(colors.background, colors.accent, i) : mix(colors.accent, colors.text, i - 128);
+            shades[i] = static_cast<std::uint16_t>(((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F));
+        }
+        std::fill(waterfall_pixels_.begin(), waterfall_pixels_.end(), shades[0]);
+        for (std::size_t y = 0; y < w.rows * kLine && y < static_cast<std::size_t>(kHigh); ++y) {
+            std::uint16_t* out = waterfall_pixels_.data() + y * static_cast<std::size_t>(wide);
+            const std::uint8_t* cells = w.cells.data() + (y / kLine) * w.cols;
+            for (int x = 0; x < wide; ++x) {
+                out[x] = shades[cells[static_cast<std::size_t>(x) * w.cols / static_cast<std::size_t>(wide)]];
+            }
+        }
+        lv_obj_invalidate(canvas);
+    });
+    live_.back()();
+    lv_obj_t* newest = label(box, tr(as_int(Text::an_newest)), 0, colors.muted);
+    lv_label_set_long_mode(newest, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(newest, LV_PCT(100));
 }
 
 // The chart of one of the main quantities, from what the server recorded.
