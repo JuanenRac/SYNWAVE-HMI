@@ -10,6 +10,7 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 - **FM**: by channel, the signal (frequency, on air, deviations, MPX power and the multiplex spectrum), the audio input (source, levels, silence) and the RDS on air.
 - **DAB**: by channel, the multiplex (block, ensemble, capacity and errors), its services with their sub-channels, levels and programme text, and the ETI, EDI and TIST outputs.
 - **Alarms**: the active alarms first, then the past ones, newest first (20 at most). Acknowledging and clearing are done in SYNWAVE-STUDIO.
+- **Equipment**: the settings of the equipment by group and channel (FM, RDS, audio input, DAB, outputs, reference, system) and the alarm limits of every quantity: the same ones SYNWAVE-STUDIO writes, from the catalog of SYNWAVE-CORE. A change needs the technician code and a confirmation; what only goes with the RF off is not offered otherwise, nor what the token may not write. The last change can be undone. The server checks and audits everything.
 - **Network**: Wi-Fi search, join and forget and the cable address (IP101, DHCP); in its second part the data source (USB link, the default, or the server over the network), the server address, the access token and the pairing with the server. Every password and code field has a button that shows what is typed.
 - **System**: version, board, running time and memory of the screen; health, version and configuration generation of the server; restart and reset of the settings.
 - **Update**: see below.
@@ -19,13 +20,13 @@ The pages of the transmitter, PA / Power, FM, DAB and alarms need the network se
 
 ## Protected actions
 
-Installing an update, restarting the screen, resetting its settings and switching plain HTTP on need the technician code and then a confirmation. The request to mute needs only the confirmation, so that whoever is at the screen can silence the equipment. A reset returns the settings (language, theme, networks, server, token, updates) to their defaults and keeps the code.
+Changing a setting of the equipment, installing an update, restarting the screen, resetting its settings and switching plain HTTP on need the technician code and then a confirmation. The request to mute needs only the confirmation, so that whoever is at the screen can silence the equipment. A reset returns the settings (language, theme, networks, server, token, updates) to their defaults and keeps the code.
 
 ## Server over the network
 
-The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second (`/telemetry/fm` or `/telemetry/dab` too while their page is open, `GET /api/info` only when the server has restarted or its configuration generation changed) and sends `POST /api/v1/rf/inhibit`. The RF is shown as silenced only when the server says `CONFIRMED`.
+The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second (`/telemetry/fm` or `/telemetry/dab` too while their page is open, `GET /api/info` only when the server has restarted or its configuration generation changed) and sends `POST /api/v1/rf/inhibit`; the Equipment page also reads `/api/v1/settings` and writes `POST /api/v1/settings` and `/settings/rollback`. The RF is shown as silenced only when the server says `CONFIRMED`.
 
-- Give it the token of a user that may read and mute (`operator`), never an administrator.
+- Give it the token of a user that may read and mute (`operator`; `engineer` to change the technical settings), never an administrator.
 - `https` is the default: an address typed without a scheme gets it. The screen connects only to the certificate it was paired with, and a different certificate is refused. SYNWAVE-SERVER speaks plain HTTP on its own computer, so HTTPS needs a TLS proxy in front of it.
 - Plain `http` is refused unless it is switched on in the Server part of the Network page, and even then only to an address of the local network (private, loopback or link-local IPv4, `localhost` or a `.local` name), because the token travels in clear. The server itself listens outside its own computer only with `SYNWAVE_ALLOW_PLAINTEXT_REMOTE=1`; use that on a bench network only.
 - Changing the server address forgets the saved token and the certificate.

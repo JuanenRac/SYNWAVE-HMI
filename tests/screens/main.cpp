@@ -129,6 +129,11 @@ Model sample() {
         m.detail.fm[0].step_hz = 500;
     }
     m.detail.server_version = "0.0.0";
+    m.detail.equipment = parse_settings(
+        R"json({"status":"ok","data":{"generation":7,"rf_off":false,"can_rollback":true,"values":{"fm.1.enabled":true,
+"fm.1.frequency_hz":100500000,"fm.1.rds_ps":"SYNWAVE","dab.1.block":"5A"}}})json");
+    m.may_configure = true;
+    m.may_programme = true;
     return m;
 }
 
@@ -171,6 +176,14 @@ void check_glyphs() {
                 need(font, group.name[static_cast<std::size_t>(language)], "a group name");
             }
         }
+        for (const auto* names : {kSettingNames.data(), kSettingGroups.data()}) {
+            const std::size_t count = names == kSettingNames.data() ? kSettingNames.size() : kSettingGroups.size();
+            for (std::size_t i = 0; i < count; ++i) {
+                for (const lv_font_t* font : fonts) {
+                    need(font, names[i].name[static_cast<std::size_t>(language)], "a setting name");
+                }
+            }
+        }
         need(&synwave_font_names, kLanguageNames[static_cast<std::size_t>(language)], "a language name");
     }
 }
@@ -196,9 +209,9 @@ int main(int argc, char** argv) {
     Ui ui(sample(), actions);
     ui.start();
 
-    const char* const pages[] = {"status", "transmitter", "power", "fm", "dab", "alarms",
+    const char* const pages[] = {"status", "transmitter", "power", "fm", "dab", "alarms", "equipment",
                                  "network", "system", "update", "settings"};
-    constexpr int kPages = 10;
+    constexpr int kPages = 11;
     for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
         Model m = sample();
         m.settings.language = language;
@@ -228,6 +241,27 @@ int main(int argc, char** argv) {
         ui.update(m);
         save(out, head + "dab-outputs");
         ui.show_dab(0);
+        Model keyed = m;
+        keyed.code_set = true;
+        const std::pair<std::size_t, const char*> groups[] = {{1, "rds"}, {3, "dab"}, {kSettingGroups.size(), "limits"}};
+        for (const auto& group : groups) {
+            ui.show_config(group.first);
+            ui.update(keyed);
+            save(out, head + "equipment-" + group.second);
+        }
+        ui.show_config(0);
+        ui.update(keyed);
+        ui.edit_setting(1);
+        save(out, head + "equipment-number");
+        ui.show_config(3);
+        ui.edit_setting(1);
+        save(out, head + "equipment-enum");
+        ui.show_config(1);
+        ui.edit_setting(3);
+        save(out, head + "equipment-text");
+        ui.ask(Question::Write);
+        save(out, head + "equipment-question");
+        ui.show_config(0);
         ui.show_server(true);
         ui.update(m);
         save(out, head + "server");

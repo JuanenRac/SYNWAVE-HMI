@@ -43,6 +43,15 @@ NetMute g_mute = NetMute::None;
 Identity g_identity;
 std::atomic<bool> g_mute_asked{false};
 std::atomic<int> g_watch{0};
+struct Write {
+    std::string key;
+    std::string literal;
+    long long generation = -1;
+    bool confirm = false;
+};
+std::optional<Write> g_write;  // waiting to be sent
+int g_write_state = 0;
+std::string g_write_why;
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time() / 1000); }
 
@@ -77,7 +86,7 @@ void use_pin(esp_http_client_config_t& config) {
     config.skip_cert_common_name_check = true;  // an address of the local network is no name to check
 }
 
-// The body of the answer when its status is the wanted one, otherwise empty. A redirect is never followed: the token
+// The body of the answer when its status is the wanted one (0: whatever it is), otherwise empty. A redirect is never followed: the token
 // goes only to the address that was set, and over HTTPS only to the certificate that was paired.
 std::string ask(const Settings& s, const char* path, const std::string* body, int wanted) {
     const std::string url = server_base(s) + path;
@@ -104,7 +113,7 @@ std::string ask(const Settings& s, const char* path, const std::string* body, in
     const int length = body == nullptr ? 0 : static_cast<int>(body->size());
     if (esp_http_client_open(client, length) == ESP_OK &&
         (length == 0 || esp_http_client_write(client, body->data(), length) == length) &&
-        esp_http_client_fetch_headers(client) >= 0 && esp_http_client_get_status_code(client) == wanted) {
+        esp_http_client_fetch_headers(client) >= 0 && (esp_http_client_get_status_code(client) == wanted || wanted == 0)) {
         char chunk[1024];
         int got = 0;
         while ((got = esp_http_client_read(client, chunk, sizeof chunk)) > 0 && answer.size() < kMaxAnswer) {
@@ -156,6 +165,27 @@ void run(void*) {
             last_poll = 0;
             continue;
         }
+        std::optional<Write> order;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            order.swap(g_write);
+        }
+        if (order) {
+            WriteResult result;
+            if (!who.actor.empty()) {
+                const std::string body = settings_command(new_command_id(), who.actor, server_time, order->generation,
+                                                          order->key, order->literal, order->confirm);
+                const char* path = order->key.empty() ? "/api/v1/settings/rollback" : "/api/v1/settings";
+                result = parse_write(ask(s, path, &body, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_write_state = result.done ? 2 : 3;
+                g_write_why = result.why;
+            }
+            last_poll = 0;
+            continue;
+        }
         const std::uint64_t asked = now_ms();
         const int watched = g_watch;
         if (generation == seen && watched == watched_last && asked - last_poll < kPollMs) {
@@ -194,6 +224,9 @@ void run(void*) {
         const std::string fm = watched == 1 && !alarms.empty() ? ask(s, "/api/v1/telemetry/fm", nullptr, 200) : std::string();
         const std::string dab = watched == 2 && !alarms.empty() ? ask(s, "/api/v1/telemetry/dab", nullptr, 200) : std::string();
         Details detail = parse_details(system, telemetry, alarms, fm, dab);
+        if (watched == 3 && !alarms.empty()) {
+            detail.equipment = parse_settings(ask(s, "/api/v1/settings", nullptr, 200));
+        }
         detail.server_version = version;
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation != g_generation) {
@@ -233,6 +266,9 @@ void configure(const Settings& settings) {
         g_report.reset();
         g_detail = Details();
         g_mute = NetMute::None;
+        g_write.reset();
+        g_write_state = 0;
+        g_write_why.clear();
     }
 }
 
@@ -243,7 +279,25 @@ void start(const Settings& settings) {
 
 void mute() { g_mute_asked = true; }
 
-void watch(int what) { g_watch = what; }
+void watch(int what) {
+    if (g_watch.exchange(what) != what) {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (g_write_state != 1) {
+            g_write_state = 0;  // what was said about a change is not kept for the next visit
+            g_write_why.clear();
+        }
+    }
+}
+
+void write(const std::string& key, const std::string& literal, long long generation, bool confirm) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (generation < 0 || g_write_state == 1) {
+        return;
+    }
+    g_write = Write{key, literal, generation, confirm};
+    g_write_state = 1;
+    g_write_why.clear();
+}
 
 std::string read_fingerprint(const std::string& server_url) {
     if (!valid_server_url(server_url) || !is_https(server_url)) {
@@ -276,6 +330,10 @@ Snapshot snapshot(std::uint64_t now) {
     out.mute = g_mute;
     out.may_mute = server_usable(g_settings) && g_identity.may_mute;
     out.audit_only = server_usable(g_settings) && g_identity.audit_only();
+    out.may_configure = server_usable(g_settings) && g_identity.may_configure;
+    out.may_programme = server_usable(g_settings) && g_identity.may_programme;
+    out.write = g_write_state;
+    out.write_why = g_write_why;
     if (out.linked) {
         out.detail = g_detail;
     }

@@ -4,9 +4,10 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The pages that show what the network server reports (transmitter, audio, DAB, RDS, alarms) and the system page.
-// Nothing here sends an order to the server. What the server does not report is said to be missing.
+// Only the equipment settings write to the server, after the technician code and a confirmation. What the server does not report is said to be missing.
 #include <string_view>
 
+#include "config_form.hpp"
 #include "readings_view.hpp"
 #include "screen_text.hpp"
 #include "themes.hpp"
@@ -385,6 +386,240 @@ void Ui::build_dab() {
     const std::size_t at = channel_tabs(numbers);
     wave_head(false, at);
     wave_cards(false, at, dab_tab_);
+}
+
+void Ui::show_config(std::size_t group) {
+    config_group_ = group;
+    show(Page::Config);
+}
+
+std::vector<Field> Ui::config_fields() const {
+    const int language = model_.settings.language;
+    if (config_group_ >= kSettingGroups.size()) {
+        return limit_fields(config_quantity_, language);
+    }
+    return fields_of(kSettingGroups[config_group_].id, config_channel_, language);
+}
+
+// The settings of the equipment: those of SYNWAVE-STUDIO, by group and channel, and the limits of the alarms.
+void Ui::build_config() {
+    const Palette& colors = theme(model_.settings.theme);
+    const int language = model_.settings.language;
+    const bool limits = config_group_ >= kSettingGroups.size();
+    lv_obj_t* tabs = row(content_);
+    for (std::size_t i = 0; i <= kSettingGroups.size(); ++i) {
+        const bool here = config_group_ == i;
+        const std::string title = i < kSettingGroups.size() ? std::string(kSettingGroups[i].name[language_index(language)])
+                                                            : std::string(tr(as_int(Text::lim_title)));
+        lv_obj_t* tab = button(tabs, title, [this, i] { show_config(i); }, here ? colors.accent : colors.surface,
+                               here ? colors.on_accent : colors.text);
+        lv_obj_set_style_text_font(lv_obj_get_child(tab, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+    }
+    if (!server_page()) {
+        return;
+    }
+    const SettingsView& equipment = model_.detail.equipment;
+    if (!equipment.valid) {
+        note(tr(as_int(Text::not_reported)), colors.muted);
+        return;
+    }
+    if (model_.write != WritePhase::Idle) {
+        std::string said = tr(as_int(model_.write == WritePhase::Sending ? Text::cfg_sending
+                                     : model_.write == WritePhase::Done  ? Text::cfg_applied
+                                                                         : Text::cfg_refused));
+        if (model_.write == WritePhase::Refused) {
+            said += ": " + (model_.write_why.empty() ? std::string(tr(as_int(Text::no_answer))) : model_.write_why);
+        }
+        note(said, model_.write == WritePhase::Done      ? colors.ok
+                   : model_.write == WritePhase::Refused ? colors.danger
+                                                         : colors.text);
+    }
+    if (!model_.code_set) {
+        note(tr(as_int(Text::code_needed)), colors.warning);
+        code_line(content_);
+    }
+    if (limits) {
+        std::string options;
+        for (const LimitSpec& spec : kLimits) {
+            options += (options.empty() ? "" : "\n") + quantity_name(spec.id, language);
+        }
+        lv_obj_t* pick = lv_dropdown_create(content_);
+        lv_dropdown_set_options(pick, options.c_str());
+        lv_dropdown_set_selected(pick, static_cast<std::uint32_t>(config_quantity_));
+        lv_dropdown_set_symbol(pick, nullptr);
+        lv_obj_set_width(pick, LV_PCT(100));
+        const lv_font_t* font = lv_obj_get_style_text_font(link_label_, LV_PART_MAIN);
+        lv_obj_set_style_text_font(pick, font, 0);
+        lv_obj_set_style_text_font(lv_dropdown_get_list(pick), font, 0);
+        bind(pick, LV_EVENT_VALUE_CHANGED, [this](lv_obj_t* object) {
+            config_quantity_ = lv_dropdown_get_selected(object);
+            build_page();
+        });
+    } else if (channelled(kSettingGroups[config_group_].id)) {
+        lv_obj_t* channels = row(content_);
+        label(channels, tr(as_int(Text::w_channel)), 0, colors.muted);
+        for (int channel = 1; channel <= 8; ++channel) {
+            const bool here = config_channel_ == channel;
+            button(channels, std::to_string(channel),
+                   [this, channel] {
+                       config_channel_ = channel;
+                       build_page();
+                   },
+                   here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
+        }
+    }
+
+    lv_obj_t* box = card("", colors.border);
+    const std::vector<Field> fields = config_fields();
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const Field& field = fields[i];
+        const bool permitted = field.programme ? model_.may_programme : model_.may_configure;
+        const bool blocked = field.apply == Apply::RfOff && !equipment.rf_off;
+        lv_obj_t* holder = row(box);
+        lv_obj_set_flex_flow(holder, LV_FLEX_FLOW_ROW);
+        lv_obj_t* name = label(holder, field.name, 0, colors.muted);
+        lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(name, LV_PCT(40));
+        lv_obj_t* value = label(holder, "-", 0, colors.text);
+        lv_label_set_long_mode(value, LV_LABEL_LONG_WRAP);
+        lv_obj_set_flex_grow(value, 1);
+        live(value, [this, field, &colors] {
+            return std::make_pair(shown_setting(field, model_.detail.equipment, model_.settings.language), colors.text);
+        });
+        lv_obj_t* change = button(holder, tr(as_int(Text::cfg_edit)), [this, i] { edit_setting(i); }, colors.accent,
+                                  colors.on_accent);
+        lv_obj_set_style_pad_ver(change, 8, 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(change, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        if (!permitted || blocked || !model_.code_set || model_.write == WritePhase::Sending) {
+            lv_obj_add_state(change, LV_STATE_DISABLED);
+        }
+        if (!permitted || blocked) {
+            lv_obj_t* why = label(box, tr(as_int(!permitted ? Text::cfg_no_permission : Text::cfg_rf_off_only)), 0, colors.warning);
+            lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
+            lv_obj_set_width(why, LV_PCT(100));
+        }
+    }
+
+    if (equipment.can_rollback) {
+        lv_obj_t* back = button(content_, tr(as_int(Text::cfg_rollback)),
+                                [this] {
+                                    pending_key_.clear();
+                                    pending_literal_.clear();
+                                    pending_apply_ = Apply::Live;
+                                    ask_code(Question::Write);
+                                },
+                                colors.surface, colors.text);
+        if (!(model_.may_programme || model_.may_configure) || !model_.code_set) {
+            lv_obj_add_state(back, LV_STATE_DISABLED);
+        }
+    }
+}
+
+void Ui::submit_setting(const Field& field, const std::string& typed) {
+    const std::optional<std::string> literal = literal_of(field, typed);
+    if (!literal) {
+        if (edit_note_ != nullptr) {
+            lv_label_set_text(edit_note_, tr(as_int(Text::bad_value)));
+        }
+        return;
+    }
+    pending_key_ = field.key;
+    pending_literal_ = *literal;
+    pending_apply_ = field.apply;
+    ask_code(Question::Write);
+}
+
+// The window of one setting: what is allowed, and the way to type or choose it. Nothing is sent from here: the technician
+// code and a confirmation come first.
+void Ui::edit_setting(std::size_t index) {
+    const std::vector<Field> fields = config_fields();
+    if (index >= fields.size()) {
+        return;
+    }
+    const Field field = fields[index];
+    const Palette& colors = theme(model_.settings.theme);
+    close_dialog();
+    dialog_ = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(dialog_, 1024, 600);
+    lv_obj_set_pos(dialog_, 0, 0);
+    lv_obj_set_style_bg_color(dialog_, lv_color_hex(colors.surface), 0);
+    lv_obj_set_style_border_color(dialog_, lv_color_hex(colors.accent), 0);
+    lv_obj_set_style_border_width(dialog_, 3, 0);
+    lv_obj_set_style_pad_all(dialog_, 16, 0);
+    lv_obj_remove_flag(dialog_, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* title = label(dialog_, field.name, 1, colors.text);
+    lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(title, 720);
+    lv_obj_set_pos(title, 20, 10);
+    const std::string range = range_of(field);
+    if (!range.empty()) {
+        lv_obj_set_pos(label(dialog_, range, 0, colors.muted), 20, 80);
+    }
+    edit_note_ = label(dialog_, "", 0, colors.danger);
+    lv_obj_set_pos(edit_note_, 20, 180);
+    lv_obj_t* cancel = button(dialog_, tr(as_int(Text::cancel)), [this] { close_dialog(); }, colors.border, 0xFFFFFF);
+    lv_obj_set_pos(cancel, 780, 10);
+    edit_field_ = nullptr;
+
+    if (field.type == SettingType::Boolean) {
+        lv_obj_t* yes = button(dialog_, tr(as_int(Text::yes)), [this, field] { submit_setting(field, "true"); },
+                               colors.accent, colors.on_accent);
+        lv_obj_set_pos(yes, 20, 240);
+        lv_obj_set_size(yes, 300, 90);
+        lv_obj_t* no = button(dialog_, tr(as_int(Text::word_no)), [this, field] { submit_setting(field, "false"); },
+                              colors.accent, colors.on_accent);
+        lv_obj_set_pos(no, 360, 240);
+        lv_obj_set_size(no, 300, 90);
+        return;
+    }
+    if (field.type == SettingType::Enum) {
+        std::string options;
+        std::uint32_t selected = 0;
+        const std::string current = editable(field, model_.detail.equipment);
+        const std::vector<std::string> values = options_of(field);
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            options += (i == 0 ? "" : "\n") + values[i];
+            if (values[i] == current) {
+                selected = static_cast<std::uint32_t>(i);
+            }
+        }
+        lv_obj_t* roller = lv_roller_create(dialog_);
+        lv_roller_set_options(roller, options.c_str(), LV_ROLLER_MODE_NORMAL);
+        lv_obj_set_style_text_font(roller, &synwave_font_latin_m, 0);
+        lv_roller_set_visible_row_count(roller, 5);
+        lv_roller_set_selected(roller, selected, LV_ANIM_OFF);
+        lv_obj_set_width(roller, 360);
+        lv_obj_set_pos(roller, 20, 220);
+        lv_obj_t* save = button(dialog_, tr(as_int(Text::save)),
+                                [this, field, values, roller] {
+                                    const std::size_t at = lv_roller_get_selected(roller);
+                                    if (at < values.size()) {
+                                        submit_setting(field, values[at]);
+                                    }
+                                },
+                                colors.accent, colors.on_accent);
+        lv_obj_set_pos(save, 420, 300);
+        return;
+    }
+    edit_field_ = lv_textarea_create(dialog_);
+    lv_textarea_set_one_line(edit_field_, true);
+    lv_textarea_set_text(edit_field_, editable(field, model_.detail.equipment).c_str());
+    lv_obj_set_style_text_font(edit_field_, &synwave_font_latin_m, 0);
+    lv_obj_set_size(edit_field_, 720, 56);
+    lv_obj_set_pos(edit_field_, 20, 115);
+    lv_obj_t* save = button(dialog_, tr(as_int(Text::save)),
+                            [this, field] { submit_setting(field, lv_textarea_get_text(edit_field_)); }, colors.accent,
+                            colors.on_accent);
+    lv_obj_set_pos(save, 780, 115);
+    lv_obj_t* keys = lv_keyboard_create(dialog_);
+    lv_obj_set_style_text_font(keys, &lv_font_montserrat_24, 0);
+    lv_keyboard_set_mode(keys, field.type == SettingType::Text ? LV_KEYBOARD_MODE_TEXT_LOWER : LV_KEYBOARD_MODE_NUMBER);
+    lv_obj_set_size(keys, 980, 300);
+    lv_obj_align(keys, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(keys, edit_field_);
+    bind(keys, LV_EVENT_READY, [this, field](lv_obj_t*) { submit_setting(field, lv_textarea_get_text(edit_field_)); });
+    bind(keys, LV_EVENT_CANCEL, [this](lv_obj_t*) { close_dialog(); });
 }
 
 void Ui::build_alarms() {

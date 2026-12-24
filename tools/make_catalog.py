@@ -5,7 +5,8 @@
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 """Writes core/catalog_data.hpp from the catalogs of SYNWAVE-CORE (schemas/catalog): the names of the quantities in
-the eight languages of the screen.
+the eight languages of the screen, the settings with their type, range and permission, and the factory limits of
+the alarms.
 
     python3 tools/make_catalog.py PATH_TO_SYNWAVE_CORE
 
@@ -27,6 +28,7 @@ HEAD = """// ===================================================================
 
 #include <array>
 #include <cstddef>
+#include <cmath>
 #include <string_view>
 
 namespace synwave::hmi {
@@ -35,6 +37,35 @@ namespace synwave::hmi {
 struct QuantityName {
     std::string_view id;
     std::array<const char*, 8> name;
+};
+
+enum class SettingType { Boolean, Integer, Number, Text, Enum };
+
+// Whether a change is taken while emitting, with a short gap, or only with RF off.
+enum class Apply { Live, LiveGap, RfOff };
+
+// A setting of the catalog; `{channel}` in the id stands for a channel from 1 to 8. NAN: no bound.
+struct SettingSpec {
+    std::string_view id;
+    std::string_view group;
+    SettingType type;
+    std::string_view unit;
+    double min;
+    double max;
+    double step;
+    std::string_view values;  // of an enumeration, separated by commas
+    int max_length;
+    std::string_view factory;  // as JSON writes it
+    bool programme;            // needs the permission programme, otherwise configure
+    Apply apply;
+};
+
+// The factory limits of the alarm of a quantity, in the order low_alarm, low_warning, high_warning, high_alarm,
+// hysteresis, raise_delay_ms, clear_delay_ms; empty: none.
+struct LimitSpec {
+    std::string_view id;
+    std::string_view unit;
+    std::array<std::string_view, 7> factory;
 };
 """
 
@@ -48,6 +79,36 @@ def rows(entries: list) -> str:
                    for key, names in entries)
 
 
+def literal(value) -> str:
+    """The value as JSON writes it, a whole number without a decimal point."""
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return json.dumps(value, ensure_ascii=False)
+
+
+def bound(value) -> str:
+    return "NAN" if value is None else repr(float(value))
+
+
+def setting_row(item: dict) -> str:
+    kind = {"boolean": "Boolean", "integer": "Integer", "number": "Number", "string": "Text", "enum": "Enum"}[item["type"]]
+    values = ",".join(str(v) for v in item["values"] or [])
+    apply_ = {"live": "Live", "live_gap": "LiveGap", "rf_off": "RfOff"}[item["apply"]]
+    return "  {%s, %s, SettingType::%s, %s, %s, %s, %s, %s, %d, %s, %s, Apply::%s},\n" % (
+        quoted(item["id"]), quoted(item["group"]), kind, quoted(item["unit"] or ""), bound(item["min"]), bound(item["max"]),
+        bound(item["step"]), quoted(values), item["max_length"] or 0, quoted(literal(item["default"])),
+        "true" if item["permission"] == "programme" else "false", apply_)
+
+
+def limit_row(item: dict) -> str:
+    limits = item["limits"]
+    factory = [limits[k] for k in ("low_alarm", "low_warning", "high_warning", "high_alarm")]
+    factory += [item["hysteresis"], item["raise_delay_ms"], item["clear_delay_ms"]]
+    return "  {%s, %s, {%s}},\n" % (quoted(item["id"]), quoted(item["unit"]), ", ".join(quoted(literal(v)) for v in factory))
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -59,6 +120,18 @@ def main() -> int:
     body += "\ninline constexpr std::array<QuantityName, %d> kQuantityNames{{\n%s}};\n" % (len(entries), rows(entries))
     groups = list(catalog["groups"].items())
     body += "\ninline constexpr std::array<QuantityName, %d> kGroupNames{{\n%s}};\n" % (len(groups), rows(groups))
+    with open(os.path.join(sys.argv[1], "schemas", "catalog", "settings.json"), encoding="utf-8") as handle:
+        settings_catalog = json.load(handle)
+    settings = settings_catalog["settings"]
+    body += "\ninline constexpr std::array<SettingSpec, %d> kSettingSpecs{{\n%s}};\n" % (
+        len(settings), "".join(setting_row(item) for item in settings))
+    names = [(item["id"], item["names"]) for item in settings]
+    body += "\ninline constexpr std::array<QuantityName, %d> kSettingNames{{\n%s}};\n" % (len(names), rows(names))
+    groups = list(settings_catalog["groups"].items())
+    body += "\ninline constexpr std::array<QuantityName, %d> kSettingGroups{{\n%s}};\n" % (len(groups), rows(groups))
+    limited = [item for item in quantities if item["type"] == "number"]
+    body += "\ninline constexpr std::array<LimitSpec, %d> kLimits{{\n%s}};\n" % (
+        len(limited), "".join(limit_row(item) for item in limited))
     body += "\n}  // namespace synwave::hmi\n"
     with open(os.path.join(ROOT, "core", "catalog_data.hpp"), "w", encoding="utf-8", newline="\n") as handle:
         handle.write(body)
