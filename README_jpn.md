@@ -103,9 +103,33 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-audio.png" alt="音声入力" width="70%">
+  <img src="docs/screenshots/screen-power.png" alt="パワーアンプ：個体ごとの全測定値" width="70%">
   <br>
-  <sub>音声入力</sub>
+  <sub>パワーアンプ：個体ごとの全測定値</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-power-psu.png" alt="電源と消費電力" width="70%">
+  <br>
+  <sub>電源と消費電力</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm.png" alt="FM：信号" width="70%">
+  <br>
+  <sub>FM：信号</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-audio.png" alt="FM：音声入力" width="70%">
+  <br>
+  <sub>FM：音声入力</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-rds.png" alt="FM：送出中の RDS" width="70%">
+  <br>
+  <sub>FM：送出中の RDS</sub>
 </p>
 
 <p align="center">
@@ -115,15 +139,33 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <img src="docs/screenshots/screen-dab-services.png" alt="DAB：サービス" width="70%">
   <br>
-  <sub>RDS</sub>
+  <sub>DAB：サービス</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab-outputs.png" alt="DAB：ETI、EDI、TIST 出力" width="70%">
+  <br>
+  <sub>DAB：ETI、EDI、TIST 出力</sub>
 </p>
 
 <p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="警報と履歴" width="70%">
   <br>
   <sub>警報と履歴</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-rds.png" alt="装置設定（RDS グループ）" width="70%">
+  <br>
+  <sub>装置設定（RDS グループ）</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-question.png" alt="直前の変更を戻す前の確認" width="70%">
+  <br>
+  <sub>直前の変更を戻す前の確認</sub>
 </p>
 
 <p align="center">
