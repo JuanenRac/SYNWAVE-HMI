@@ -25,6 +25,7 @@
     "help": "Studio has its help; the screen says what is missing on each page"
   },
   "routes_left_out": {
+    "/api/power/limit": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "/api/rds/sources": "Data sources carry addresses and passwords and are set up in Studio",
     "/api/rds/sources/test": "A data source is tried in Studio, where it is set up",
     "/api/v1/preferences": "Language and theme are settings of the screen itself, kept on the panel",
@@ -218,6 +219,14 @@
     },
     "FmSnapshot": { "in": ["core/wave.hpp"], "left_out": { "timestamp": "The screen shows only an answer of the last three seconds" } },
     "DabSnapshot": { "in": ["core/wave.hpp"], "left_out": { "timestamp": "The screen shows only an answer of the last three seconds" } },
+    "PowerView": {
+      "in": ["core/monitor.hpp"],
+      "left_out": {
+        "revision": "Only needed to change the timetable, done in Studio",
+        "on_air": "Whether the unit is on air is at the top of every page",
+        "clock.now": "The screen shows the local time of the server"
+      }
+    },
     "SettingsView": {
       "in": ["core/config_form.hpp"],
       "left_out": { "settings_version": "The catalog the screen carries is checked against SYNWAVE-CORE when it is built" }
@@ -245,6 +254,8 @@
     }
   },
   "types_left_out": {
+    "PowerSlot": "A slot of the output level timetable, edited in Studio",
+    "PowerTimetable": "The output level timetable is edited in Studio; the screen shows the level in force, why and whether the timetable is on",
     "RdsExtra": "Name modes, radio text rotation, timetable and presets are edited in the RDS editor of Studio; the screen shows what is on air",
     "RdsFrame": "A frame of the station name, edited in the RDS editor of Studio",
     "RdsMessage": "A rotating radio text, edited in the RDS editor of Studio",

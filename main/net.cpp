@@ -65,6 +65,7 @@ HistoryAsk g_history_ask;
 HistoryView g_history;
 AnalyzerView g_analyzer;
 Notices g_notices;
+PowerView g_power;
 StreamsView g_streams;
 std::optional<std::pair<std::string, std::string>> g_streams_order;  // path and body, waiting
 int g_streams_write = 0;
@@ -280,7 +281,7 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::lock_guard<std::mutex> lock(g_lock);
         ask_for = g_history_ask;
     }
-    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 ? kNoticesMs : (watched == 8 ? kStreamsMs : kAnalyzerMs));
+    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 || watched == 9 ? kNoticesMs : (watched == 8 ? kStreamsMs : kAnalyzerMs));
     const std::uint64_t now = now_ms();
     if (watched < 4 || (watched == last.watched && generation == last.generation && (watched != 4 || ask_for == last.asked) &&
                         now - last.at < every)) {
@@ -297,6 +298,12 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation == g_generation) {
             g_history = std::move(view);
+        }
+    } else if (watched == 9) {
+        PowerView power = parse_power(ask(s, "/api/power/timetable", nullptr, 200));
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            g_power = std::move(power);
         }
     } else if (watched == 7) {
         const std::string programme = ask(s, "/api/v1/programme", nullptr, 200);
@@ -679,6 +686,7 @@ void configure(const Settings& settings) {
         g_history = HistoryView();
         g_analyzer = AnalyzerView();
         g_notices = Notices();
+        g_power = PowerView();
         g_streams = StreamsView();
         g_streams_order.reset();
         g_streams_write = 0;
@@ -885,6 +893,7 @@ Snapshot snapshot(std::uint64_t now) {
         out.history = g_history;
         out.analyzer = g_analyzer;
         out.notices = g_notices;
+        out.power = g_power;
         out.streams = g_streams;
     }
     return out;

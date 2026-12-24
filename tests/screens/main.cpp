@@ -414,6 +414,12 @@ int main(int argc, char** argv) {
         save(out, head + "alarms-signed-in");
         ui.ask(Question::ClearFault);
         save(out, head + "alarms-clear-question");
+        Model levelled = m;
+        levelled.power = parse_power(
+            R"({"status":"ok","data":{"level_db":-3,"configured_level_db":0,"target_level_db":-6,"max_level_db":-1,"reason":"week","ramping":true,"simulated":true,"timetable":{"enabled":true},"clock":{"local":"10:15","time_zone":"UTC","synchronised":true}}})");
+        ui.show_power(0);
+        ui.update(levelled);
+        save(out, head + "power-level");
         ui.show_power(0);
         ui.show_fm(1);
         ui.update(m);

@@ -43,6 +43,7 @@ struct Snapshot {
     HistoryView history;    // of the chart asked for
     AnalyzerView analyzer;  // while its tab is open
     Notices notices;        // while the alarms page is open
+    PowerView power;        // while the amplifier page is open
     StreamsView streams;    // while the streaming tab or the alarms page is open
     int streams_write = 0;  // of the last order that changes the multiplex: as write
     std::string streams_code, streams_field;

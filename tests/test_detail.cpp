@@ -124,6 +124,14 @@ static void history_analyzer_and_notices() {
     CHECK(editor.preset == "Night" && editor.preset_reason == Text::nt_by_week && !editor.clock.empty());
     CHECK(editor.scheduled.size() == 1 && editor.sourced.size() == 1 && editor.unsupported.size() == 1);
     CHECK(parse_notices("", "", answer("{\"clock\":{\"synchronised\":true}}")).clock.empty());
+
+    CHECK(!parse_power("").valid && !parse_power(answer("{\"reason\":\"week\"}")).valid);
+    const PowerView power = parse_power(answer(
+        "{\"level_db\":-3,\"configured_level_db\":0,\"target_level_db\":-6,\"max_level_db\":null,\"reason\":\"clock\","
+        "\"ramping\":true,\"simulated\":true,\"timetable\":{\"enabled\":true},"
+        "\"clock\":{\"local\":\"10:15\",\"time_zone\":\"UTC\",\"synchronised\":false}}"));
+    CHECK(power.valid && power.level == "-3.0 dB" && power.target == "-6.0 dB" && power.ceiling.empty());
+    CHECK(power.reason == Text::pw_held_clock && power.ramping && power.timetable_on && power.simulated && !power.clock.empty());
 }
 
 static void an_arming_is_shown_only_whole() {

@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Output level and its timetable
+
+- **The PA page says the output level the server holds**: the level in force and the one set, the ceiling, where a gradual change is going, why (timetable, date, by hand, default or held because the clock is not trusted) and whether the level timetable is on, in the eight languages. Read only: the timetable and the ceiling stay in SYNWAVE-STUDIO. Needs a SYNWAVE-SERVER with `/api/power/timetable`; an older one shows nothing. Fonts generated again. Host tests and simulator pictures only.
+
 ### What the RDS editor of the server has on air
 
 - **The alarms page says, with the programme and RDS notices**, the RDS preset on air and why, the texts taken from the timetable or from a data source, what of the RDS settings the server does not do and a server clock that is not synchronised, in the eight languages. Read only: the editor and the data sources stay in SYNWAVE-STUDIO, and the parity list says so. Fonts generated again. Host tests and simulator pictures only.

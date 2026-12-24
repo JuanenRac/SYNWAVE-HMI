@@ -540,6 +540,44 @@ void Ui::build_power() {
     if (!any) {
         label(values, tr(as_int(Text::not_reported)), 0, colors.muted);
     }
+    if (power_part_ == 0) {
+        build_output_level();
+    }
+}
+
+// The output level of the server and its timetable: read only, both are set in Studio.
+void Ui::build_output_level() {
+    const Palette& colors = theme(model_.settings.theme);
+    const PowerView& p = model_.power;
+    if (!p.valid) {
+        return;
+    }
+    lv_obj_t* box = card(tr(as_int(Text::pw_title)), colors.border);
+    const auto said = [this, box](Text name, const std::string& value, std::uint32_t color) {
+        line(box, tr(as_int(name)), value, color);
+        // words of the screen need the letters of its language, figures look the same in it
+        lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+    };
+    if (p.simulated && !model_.detail.simulated) {
+        label(box, tr(as_int(Text::simulated)), 0, colors.warning);
+    }
+    said(Text::pw_level, p.level, colors.text);
+    if (!p.configured.empty()) {
+        said(Text::pw_configured, p.configured, colors.text);
+    }
+    if (p.ramping && !p.target.empty()) {
+        said(Text::pw_target, p.target, colors.warning);
+    }
+    if (!p.ceiling.empty()) {
+        said(Text::pw_ceiling, p.ceiling, colors.text);
+    }
+    if (p.reason != Text::count) {
+        said(Text::pw_why, tr(as_int(p.reason)), p.reason == Text::pw_held_clock ? colors.warning : colors.text);
+    }
+    said(Text::pw_timetable, tr(as_int(p.timetable_on ? Text::yes : Text::word_no)), colors.text);
+    if (!p.clock.empty()) {
+        said(Text::nt_clock, p.clock, colors.warning);
+    }
 }
 
 // The parts of a page and, when there is more than one, the channels.
