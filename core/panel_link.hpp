@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 
+#include "lists.hpp"
 #include "protocol.hpp"
 #include "state_report.hpp"
 
@@ -20,6 +21,8 @@ namespace synwave::hmi {
 constexpr std::uint64_t kHeartbeatMs = 1000;
 constexpr std::uint64_t kLinkLostMs = 3000;
 constexpr std::uint64_t kCommandTimeoutMs = 3000;
+constexpr std::uint64_t kPageTimeoutMs = 2000;
+constexpr std::uint64_t kPageRefreshMs = 5000;
 
 // The answer to the last mute. Unconfirmed: no answer arrived, so nothing is assumed and nothing is sent again.
 enum class MuteStatus { None, Pending, Accepted, InProgress, Completed, Rejected, Failed, Unconfirmed };
@@ -35,6 +38,12 @@ public:
                 case MessageType::HelloAck:
                     greeted_ = true;
                     peer_version_ = frame.version;
+                    if (wanted_ != ListKind::None) {
+                        ask_page(now_ms, true);  // the other end has forgotten what was open
+                    }
+                    break;
+                case MessageType::Page:
+                    page(frame.payload);
                     break;
                 case MessageType::Ping:
                     queue(MessageType::Pong);
@@ -60,6 +69,13 @@ public:
             now_ms - mute_at_ms_ > kCommandTimeoutMs) {
             mute_ = MuteStatus::Unconfirmed;
         }
+        if (list_state_ == ListState::Waiting && now_ms - asked_at_ms_ > kPageTimeoutMs) {
+            list_state_ = ListState::Unavailable;
+        }
+        // an open list is read again, so that what it shows does not grow old
+        if (wanted_ != ListKind::None && greeted_ && now_ms - asked_at_ms_ >= kPageRefreshMs) {
+            ask_page(now_ms, false);
+        }
         if (!sent_heartbeat_ || now_ms - heartbeat_at_ms_ >= kHeartbeatMs) {
             sent_heartbeat_ = true;
             heartbeat_at_ms_ = now_ms;
@@ -84,6 +100,30 @@ public:
         return true;
     }
 
+    // Says which list the open page shows, and from which row. ListKind::None closes it.
+    void open_list(ListKind kind, std::size_t offset, std::uint64_t now_ms) {
+        const bool view_changed = kind != wanted_;
+        wanted_ = kind;
+        offset_ = offset;
+        rows_ = ListPage();
+        if (kind == ListKind::None) {
+            list_state_ = ListState::Idle;
+            if (view_changed && linked(now_ms)) {
+                send(MessageType::View, view_json(kind));
+            }
+            return;
+        }
+        if (!linked(now_ms)) {
+            list_state_ = ListState::Unavailable;
+            asked_at_ms_ = now_ms;
+            return;
+        }
+        list_state_ = ListState::Waiting;
+        ask_page(now_ms, view_changed);
+    }
+    ListState list_state() const { return list_state_; }
+    const ListPage& list() const { return rows_; }
+
     bool linked(std::uint64_t now_ms) const { return heard_ && now_ms - last_heard_ms_ <= kLinkLostMs; }
 
     EquipmentState led_state(std::uint64_t now_ms) const {
@@ -103,6 +143,33 @@ private:
         return frame;
     }
     void queue(MessageType type) { out_ += encode_frame(make(type)); }
+    void send(MessageType type, std::string payload) {
+        Frame frame = make(type);
+        frame.payload = std::move(payload);
+        out_ += encode_frame(frame);
+    }
+    void ask_page(std::uint64_t now_ms, bool with_view) {
+        asked_at_ms_ = now_ms;
+        if (with_view) {
+            send(MessageType::View, view_json(wanted_));
+        }
+        send(MessageType::PageRequest, page_request_json(wanted_, offset_, kScreenRows));
+    }
+    void page(const std::string& payload) {
+        std::optional<ListPage> got = page_from_json(payload);
+        const std::optional<json::Value> doc = json::parse(payload);
+        // only the list and the row asked for: a late answer of another page is dropped
+        if (!doc || list_of(doc->string_at("list")) != wanted_ || (got && got->offset != offset_)) {
+            return;
+        }
+        if (!got) {
+            list_state_ = ListState::Unavailable;
+            rows_ = ListPage();
+            return;
+        }
+        rows_ = std::move(*got);
+        list_state_ = ListState::Ready;
+    }
 
     void drop_if_silent(std::uint64_t now_ms) {
         if (!heard_ || linked(now_ms)) {
@@ -111,6 +178,10 @@ private:
         heard_ = false;
         greeted_ = false;
         report_.reset();
+        rows_ = ListPage();  // old rows are not left looking good
+        if (wanted_ != ListKind::None) {
+            list_state_ = ListState::Unavailable;
+        }
         out_.clear();  // nothing queued before the loss is sent after it
         if (mute_ == MuteStatus::Pending || mute_ == MuteStatus::Accepted || mute_ == MuteStatus::InProgress) {
             mute_ = MuteStatus::Unconfirmed;
@@ -155,6 +226,11 @@ private:
     std::uint16_t sequence_ = 0;
     std::uint8_t peer_version_ = 0;
     MuteStatus mute_ = MuteStatus::None;
+    ListPage rows_;
+    ListState list_state_ = ListState::Idle;
+    ListKind wanted_ = ListKind::None;
+    std::size_t offset_ = 0;
+    std::uint64_t asked_at_ms_ = 0;
     bool heard_ = false;
     bool greeted_ = false;
     bool sent_heartbeat_ = false;

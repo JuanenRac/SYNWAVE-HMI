@@ -473,7 +473,7 @@ void Ui::build_config() {
                    : model_.write == WritePhase::Refused ? colors.danger
                                                          : colors.text);
     }
-    if (!model_.code_set) {
+    if (!model_.code_set && model_.user.empty()) {
         code_line(content_);  // says that a code is needed and offers to set it
     }
     if (limits) {
@@ -533,7 +533,8 @@ void Ui::build_config() {
                                   colors.on_accent);
         lv_obj_set_style_pad_ver(change, 8, 0);
         lv_obj_set_style_text_font(lv_obj_get_child(change, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
-        if (!permitted || blocked || !model_.code_set || model_.write == WritePhase::Sending) {
+        const bool may_order = model_.code_set || !model_.user.empty();
+        if (!permitted || blocked || !may_order || model_.write == WritePhase::Sending) {
             lv_obj_add_state(change, LV_STATE_DISABLED);
         }
         if (!permitted || blocked) {
@@ -549,10 +550,10 @@ void Ui::build_config() {
                                     pending_key_.clear();
                                     pending_literal_.clear();
                                     pending_apply_ = Apply::Live;
-                                    ask_code(Question::Write);
+                                    protect(Question::Write);
                                 },
                                 colors.surface, colors.text);
-        if (!(model_.may_programme || model_.may_configure) || !model_.code_set) {
+        if (!(model_.may_programme || model_.may_configure) || (!model_.code_set && model_.user.empty())) {
             lv_obj_add_state(back, LV_STATE_DISABLED);
         }
     }
@@ -569,7 +570,7 @@ void Ui::submit_setting(const Field& field, const std::string& typed) {
     pending_key_ = field.key;
     pending_literal_ = *literal;
     pending_apply_ = field.apply;
-    ask_code(Question::Write);
+    protect(Question::Write);
 }
 
 // The window of one setting: what is allowed, and the way to type or choose it. Nothing is sent from here: the technician
@@ -667,6 +668,11 @@ void Ui::edit_setting(std::size_t index) {
 
 void Ui::build_alarms() {
     const Palette& colors = theme(model_.settings.theme);
+    // without a server, the alarms the compute module sends over the USB link
+    if (!model_.server_set && model_.list_usb && model_.linked) {
+        list_rows(ListKind::Alarms);
+        return;
+    }
     if (!server_page()) {
         return;
     }
@@ -718,6 +724,7 @@ void Ui::build_system() {
     }
 
     // the screen and the server side by side, so that the protected actions below fit without scrolling
+    build_account();
     lv_obj_t* pair = row(content_);
     lv_obj_set_flex_flow(pair, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(pair, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
@@ -739,6 +746,7 @@ void Ui::build_system() {
         lv_obj_add_state(reset, LV_STATE_DISABLED);
     }
     code_line(guarded);
+    button(content_, tr(as_int(Text::setup_title)), [this] { show(Page::Setup); }, colors.surface, colors.text);
 
     note("Copyright (C) JuanenRac (Electro Hobby 3D)  -  GPL-3.0-or-later", colors.muted);
     note(tr(as_int(Text::no_transmit)), colors.text);

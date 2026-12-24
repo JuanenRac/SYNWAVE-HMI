@@ -29,8 +29,6 @@
     "/api/v1/transmitter/arm-request": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
     "/api/v1/transmitter/activate-request": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
     "/api/auth/account": "The screen signs in with a token, not with a user",
-    "/api/auth/login": "The screen signs in with a token, not with a user",
-    "/api/auth/logout": "The screen signs in with a token, not with a user",
     "/api/auth/password": "The screen signs in with a token, not with a user",
     "/api/auth/two-factor/confirm": "The screen signs in with a token, not with a user",
     "/api/auth/two-factor/off": "The screen signs in with a token, not with a user",
@@ -88,7 +86,12 @@
     "/api/v1/config-transactions/{}/{}": "The screen writes the settings of the catalog, not free configuration"
   },
   "screen_routes_alone": {
-    "/api/health": "Check of the server after an update of the screen"
+    "/api/health": "Check of the server after an update of the screen",
+    "/api/auth/pin-login": "Signing in with a PIN belongs to the screen of the equipment",
+    "/api/auth/pin": "A person sets their PIN for the screen on the screen; Studio has no field for it yet",
+    "/api/v1/programs": "Stations page: choosing the source in front of the equipment; Studio has no page for it yet",
+    "/api/v1/programs/": "Stations page: choosing the source in front of the equipment; Studio has no page for it yet",
+    "/api/v1/streams": "Audio inputs of the stations page, only shown; Studio has no page for them yet"
   },
   "types": {
     "Reading": {
@@ -146,6 +149,7 @@
     }
   },
   "types_left_out": {
+    "SupervisorService": "The figures of the supervisor service are not shown on the screen yet",
     "DabChain": "The statistics of the DAB chain service are not shown on the screen yet",
     "Capabilities": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
     "ArmView": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",

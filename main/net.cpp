@@ -55,6 +55,22 @@ struct Write {
 std::optional<Write> g_write;  // waiting to be sent
 int g_write_state = 0;
 std::string g_write_why;
+struct Account {
+    int what = 0;  // 1 sign in, 2 set the PIN, 3 sign out
+    std::string user;
+    std::string password;
+    std::string pin;
+};
+std::optional<Account> g_account;  // waiting to be sent; wiped once it was
+AccountNote g_account_note = AccountNote::None;
+Session g_session;        // of the person signed in; never saved
+Identity g_session_who;   // what the server lets that person do
+ListKind g_list_kind = ListKind::None;
+std::size_t g_list_offset = 0;
+ListState g_list_state = ListState::Idle;
+ListPage g_list;
+unsigned g_list_turn = 0;  // a new list is read at once
+std::optional<std::pair<std::string, std::string>> g_source;  // program and source, waiting
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time() / 1000); }
 
@@ -137,8 +153,90 @@ std::string new_command_id() {
     return text;
 }
 
+void wipe(std::string& secret) {
+    for (char& c : secret) {
+        c = 0;
+    }
+    secret.clear();
+}
+
+// The server with the token of the person signed in in place of that of the screen.
+Settings as_person(Settings s, const Session& session) {
+    if (!session.token.empty()) {
+        s.token = session.token;
+    }
+    return s;
+}
+
+void drop_session_locked() {
+    wipe(g_session.token);
+    g_session = Session();
+    g_session_who = Identity();
+}
+
+// Signing in, out, and setting a PIN. A password or a PIN stays in memory only until it is sent.
+void account(const Settings& s, Account& order, unsigned generation) {
+    AccountNote note = AccountNote::Failed;
+    Session session;
+    Identity who;
+    if (order.what == 3) {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        session = g_session;
+    }
+    if (order.what == 3) {
+        const std::string none = "{}";
+        if (!session.token.empty()) {
+            ask(as_person(s, session), "/api/auth/logout", &none, 0);
+        }
+        session = Session();
+        note = AccountNote::None;
+    } else if (order.what == 1) {
+        std::string body = pin_login_body(order.user, order.pin);
+        const std::string answer = ask(s, "/api/auth/pin-login", &body, 0);
+        wipe(body);
+        session = parse_session(answer);
+        if (!session.token.empty()) {
+            who = parse_identity(ask(as_person(s, session), "/api/v1/me", nullptr, 200));
+            note = AccountNote::None;
+        } else {
+            note = account_note(answer);
+        }
+    } else {
+        std::string body = password_login_body(order.user, order.password);
+        const std::string answer = ask(s, "/api/auth/login", &body, 0);
+        wipe(body);
+        const Session once = parse_session(answer);
+        if (!once.token.empty()) {
+            std::string change = set_pin_body(order.password, order.pin);
+            const std::string set = ask(as_person(s, once), "/api/auth/pin", &change, 0);
+            wipe(change);
+            const auto doc = json::parse(set);
+            note = doc && doc->string_at("status") == "ok" ? AccountNote::Saved : account_note(set);
+            const std::string none = "{}";
+            ask(as_person(s, once), "/api/auth/logout", &none, 0);
+        } else {
+            note = account_note(answer);
+        }
+    }
+    wipe(order.password);
+    wipe(order.pin);
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (generation != g_generation) {
+        return;
+    }
+    g_account_note = note;
+    if (order.what != 2) {
+        drop_session_locked();
+        if (!session.token.empty() && !who.actor.empty()) {
+            g_session = session;
+            g_session_who = who;
+        }
+    }
+}
+
 void run(void*) {
     unsigned seen = 0;
+    unsigned listed = 0;
     std::string server_time;
     // the version of the server: asked again only when it can have changed
     std::string version;
@@ -192,6 +290,40 @@ void run(void*) {
             last_poll = 0;
             continue;
         }
+        std::optional<Account> login;
+        std::optional<std::pair<std::string, std::string>> source;
+        Session session;
+        Identity person;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            login.swap(g_account);
+            source.swap(g_source);
+            session = g_session;
+            person = g_session_who;
+        }
+        // what a person changes is sent as that person, so that the server decides what they may
+        const Settings writer = as_person(s, session);
+        const std::string& actor = session.token.empty() ? who.actor : person.actor;
+        if (login) {
+            account(s, *login, generation);
+            last_poll = 0;
+            continue;
+        }
+        if (source) {
+            WriteResult result;
+            if (!actor.empty() && path_word(source->first) && path_word(source->second)) {
+                const std::string body = source_command(new_command_id(), actor, server_time, source->first, source->second);
+                const std::string path = "/api/v1/programs/" + source->first + "/source";
+                result = parse_write(ask(writer, path.c_str(), &body, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_write_state = result.done ? 2 : 3;
+                g_write_why = result.why;
+                ++g_list_turn;
+            }
+            continue;
+        }
         std::optional<Write> order;
         {
             const std::lock_guard<std::mutex> lock(g_lock);
@@ -199,11 +331,11 @@ void run(void*) {
         }
         if (order) {
             WriteResult result;
-            if (!who.actor.empty()) {
-                const std::string body = settings_command(new_command_id(), who.actor, server_time, order->generation,
+            if (!actor.empty()) {
+                const std::string body = settings_command(new_command_id(), actor, server_time, order->generation,
                                                           order->key, order->literal, order->confirm);
                 const char* path = order->key.empty() ? "/api/v1/settings/rollback" : "/api/v1/settings";
-                result = parse_write(ask(s, path, &body, 0));
+                result = parse_write(ask(writer, path, &body, 0));
             }
             const std::lock_guard<std::mutex> lock(g_lock);
             if (generation == g_generation) {
@@ -215,8 +347,38 @@ void run(void*) {
         }
         const std::uint64_t asked = now_ms();
         const int watched = g_watch;
-        if (generation == seen && watched == watched_last && asked - last_poll < kPollMs) {
+        ListKind kind = ListKind::None;
+        std::size_t offset = 0;
+        unsigned turn = 0;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            kind = g_list_kind;
+            offset = g_list_offset;
+            turn = g_list_turn;
+        }
+        if (generation == seen && watched == watched_last && turn == listed && asked - last_poll < kPollMs) {
             continue;
+        }
+        listed = turn;
+        // a session that has ended (time, password changed) is forgotten
+        if (!session.token.empty()) {
+            const Identity still = parse_identity(ask(writer, "/api/v1/me", nullptr, 200));
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (g_session.token == session.token) {
+                if (still.actor.empty()) {
+                    drop_session_locked();
+                } else {
+                    g_session_who = still;
+                }
+            }
+        }
+        if (kind != ListKind::None) {
+            std::optional<ListPage> page = page_from_server(kind, ask(s, path_of(kind), nullptr, 200), offset, kScreenRows);
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation && turn == g_list_turn) {
+                g_list_state = page ? ListState::Ready : ListState::Unavailable;
+                g_list = page ? std::move(*page) : ListPage();
+            }
         }
         seen = generation;
         watched_last = watched;
@@ -297,8 +459,57 @@ void configure(const Settings& settings) {
         g_write.reset();
         g_write_state = 0;
         g_write_why.clear();
+        // another server or another source: nobody stays signed in
+        drop_session_locked();
+        g_account.reset();
+        g_account_note = AccountNote::None;
+        g_source.reset();
+        g_list = ListPage();
+        g_list_state = g_list_kind == ListKind::None ? ListState::Idle : ListState::Waiting;
+        ++g_list_turn;
     }
 }
+
+void open_list(ListKind kind, std::size_t offset) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    g_list_kind = kind;
+    g_list_offset = offset;
+    g_list = ListPage();
+    g_list_state = kind == ListKind::None ? ListState::Idle : ListState::Waiting;
+    ++g_list_turn;
+}
+
+void select_source(const std::string& program, const std::string& source) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_write_state == 1) {
+        return;
+    }
+    g_source = std::make_pair(program, source);
+    g_write_state = 1;
+    g_write_why.clear();
+}
+
+namespace {
+
+// A PIN and a password only travel over HTTPS to the paired certificate.
+void queue_account(Account order) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (!server_usable(g_settings) || !is_https(g_settings.server_url)) {
+        return;
+    }
+    g_account_note = order.what == 3 ? AccountNote::None : AccountNote::Busy;
+    g_account = std::move(order);
+}
+
+}  // namespace
+
+void sign_in(const std::string& user, const std::string& pin) { queue_account({1, user, {}, pin}); }
+
+void set_pin(const std::string& user, const std::string& password, const std::string& pin) {
+    queue_account({2, user, password, pin});
+}
+
+void sign_out() { queue_account({3, {}, {}, {}}); }
 
 void start(const Settings& settings) {
     configure(settings);
@@ -371,6 +582,14 @@ Snapshot snapshot(std::uint64_t now) {
     out.may_programme = server_usable(g_settings) && g_identity.may_programme;
     out.may_arm = server_usable(g_settings) && g_identity.may_arm;
     out.renew_note = g_renew_note;
+    if (!g_session.token.empty()) {
+        out.user = g_session_who.actor;
+        out.may_configure = g_session_who.may_configure;
+        out.may_programme = g_session_who.may_programme;
+    }
+    out.account = g_account_note;
+    out.list_state = g_list_state;
+    out.list = g_list;
     out.write = g_write_state;
     out.write_why = g_write_why;
     if (out.linked) {

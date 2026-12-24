@@ -4,31 +4,39 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 
 ## Pages
 
-- **Status**: the state of the equipment (unknown without fresh data) and the main readings (forward and reflected power, VSWR, amplifier temperature, total consumption and carrier frequency) as the server reports them, each marked when it is simulated or not valid and shown as a dash, never as 0, without a value; and the request to mute, after a question. Besides the settings, the only orders the screen sends to the equipment are this one and the stop of the transmitter page: nothing on it arms or transmits.
+The request to mute is on the bar of every page.
+
+- **Status**: the state of the equipment (unknown without fresh data) and the main readings (forward and reflected power, VSWR, amplifier temperature, total consumption and carrier frequency) as the server reports them, each marked when it is simulated or not valid and shown as a dash, never as 0, without a value; and the request to mute, after a question. Besides the settings and the source of a station, the only orders the screen sends to the equipment are this one, the stop and the renewal of the time without a reference of the transmitter page: nothing on it arms or transmits.
 - **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them), the state of the equipment as the server says it, the last order to arm or activate (given elsewhere), a button to stop and disarm after a question, the local only lock, the time left without a reference once it is lost and the three mute readings.
 - **PA / Power**: every reading of the amplifier, the power supplies and consumption, the temperatures and fans, and the frequency and reference, by instance.
 - **FM**: by channel, the signal (frequency, on air, deviations, MPX power and the multiplex spectrum), the audio input (source, levels, silence) and the RDS on air.
 - **DAB**: by channel, the multiplex (block, ensemble, capacity and errors), its services with their sub-channels, levels and programme text, and the ETI, EDI and TIST outputs.
-- **Alarms**: the active alarms first, then the past ones, newest first (20 at most). Acknowledging and clearing are done in SYNWAVE-STUDIO.
+- **Stations**: the stations (the source each one uses, and automatic, primary, backup or emergency to choose, after a question) and the audio inputs with their state, eight rows a page. The choice needs the server to allow it; over the USB link the list is only shown.
+- **Alarms**: the active alarms first, then the past ones, newest first (20 at most). Without a server, the list the compute module sends over the USB link, eight rows a page. Acknowledging and clearing are done in SYNWAVE-STUDIO.
 - **Equipment**: the settings of the equipment by group and channel (FM, RDS, audio input, DAB, outputs, reference, system) and the alarm limits of every quantity: the same ones SYNWAVE-STUDIO writes, from the catalog of SYNWAVE-CORE. A change needs the technician code and a confirmation; what only goes with the RF off is not offered otherwise, nor what the token may not write. The last change can be undone. The server checks and audits everything.
 - **Network**: Wi-Fi search, join and forget and the cable address (IP101, DHCP); in its second part the data source (USB link, the default, or the server over the network), the server address, the access token and the pairing with the server. Every password and code field has a button that shows what is typed.
-- **System**: version, board, running time and memory of the screen; health, version and configuration generation of the server; restart and reset of the settings.
+- **System**: the person signed in (below); version, board, running time and memory of the screen; health, version and configuration generation of the server; restart and reset of the settings; the setup assistant.
+- **Setup assistant**: language, network, server and pairing, technician code, a look at what blocks transmission, done. It writes nothing to the equipment, arms nothing and is taken up where it was left. It opens only from the System page.
 - **Update**: see below.
 - **Settings**: eight languages, five themes (the main one is white, silver, red and black) and the brightness.
 
-The pages of the transmitter, PA / Power, FM, DAB and alarms need the network server, whatever the data source of the state: the USB link carries only the state and the mute. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. What the server says is simulated is marked as simulated.
+The pages of the transmitter, PA / Power, FM, DAB and alarms need the network server, whatever the data source of the state: the USB link carries the state, the mute and the lists of stations, audio inputs and alarms. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. What the server says is simulated is marked as simulated.
 
 ## Parity with Studio
 
 `tools/check_studio_parity.py PATH_TO_SYNWAVE_STUDIO PATH_TO_SYNWAVE_CORE` compares the screen with the sources of Studio and the catalogs of SYNWAVE-CORE (workflow `Studio parity`). Every area, route and field of an answer that Studio has must be on the screen or be listed with its reason in `tools/studio_parity.json`, and `core/catalog_data.hpp` must be the one `tools/make_catalog.py` writes today.
 
+## Signing in with a PIN
+
+Off unless the server has `SYNWAVE_PANEL_PIN=1` (SYNWAVE-SERVER), and only over HTTPS to the paired certificate. A person types their user name and PIN (6 to 12 digits) on the System page; the **server** checks it and decides what the session may do: it lasts a few minutes and never arms, transmits or administers. The screen keeps the session only in memory, forgets the PIN as soon as it is sent and signs out after five minutes without a touch, or when the server or the data source changes. "Set my PIN" takes the password of the user once. While somebody is signed in, settings and the source of a station are written as that person and need only the confirmation; without anybody they are written with the token of the screen and need the technician code, as before. Reading, muting and stopping always use the token of the screen.
+
 ## Protected actions
 
-Changing a setting of the equipment, installing an update, restarting the screen, resetting its settings and switching plain HTTP on need the technician code and then a confirmation. The request to mute needs only the confirmation, so that whoever is at the screen can silence the equipment. A reset returns the settings (language, theme, networks, server, token, updates) to their defaults and keeps the code.
+Changing a setting of the equipment or the source of a station (without a person signed in), installing an update, restarting the screen, resetting its settings and switching plain HTTP on need the technician code and then a confirmation. The request to mute needs only the confirmation, so that whoever is at the screen can silence the equipment. A reset returns the settings (language, theme, networks, server, token, updates) to their defaults and keeps the code.
 
 ## Server over the network
 
-The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second (`/telemetry/fm` or `/telemetry/dab` too while their page is open, `GET /api/info` only when the server has restarted or its configuration generation changed) and sends `POST /api/v1/rf/inhibit`; the Equipment page also reads `/api/v1/settings` and writes `POST /api/v1/settings` and `/settings/rollback`. The RF is shown as silenced only when the server says `CONFIRMED`.
+The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second (`/telemetry/fm` or `/telemetry/dab` too while their page is open, `GET /api/info` only when the server has restarted or its configuration generation changed) and sends `POST /api/v1/rf/inhibit`; the Equipment page also reads `/api/v1/settings` and writes `POST /api/v1/settings` and `/settings/rollback`. The Stations page reads `/api/v1/programs` or `/streams` and writes `POST /api/v1/programs/{id}/source`; signing in uses `POST /api/auth/pin-login`, `/logout`, and `/login` with `/pin` to set one. The RF is shown as silenced only when the server says `CONFIRMED`.
 
 - Give it the token of a user that may read and mute (`operator`; `engineer` to change the technical settings), never an administrator.
 - `https` is the default: an address typed without a scheme gets it. The screen connects only to the certificate it was paired with, and a different certificate is refused. SYNWAVE-SERVER speaks plain HTTP on its own computer, so HTTPS needs a TLS proxy in front of it.

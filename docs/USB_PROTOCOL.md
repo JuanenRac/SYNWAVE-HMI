@@ -29,8 +29,13 @@ Little-endian, COBS encoded, frames separated by a `00` byte. Anything that does
 | `STATE` | 5 | module to display | `state`, `rf`, `alarm`, `mute_requested`, `age_ms`; on change and every second |
 | `COMMAND` | 6 | display to module | `{"action":"mute"}` |
 | `COMMAND_RESULT` | 7 | module to display | `status` (`accepted`, `in_progress`, `completed`, `rejected`, `failed`) and `reason` |
+| `VIEW` | 8 | display to module | `{"view":"alarms","item":null}`: the list the open page shows; `none` when it shows none |
+| `PAGE_REQ` | 9 | display to module | `{"list":"alarms","offset":0,"limit":8}`; at most 20 rows |
+| `PAGE` | 10 | module to display | `list`, `offset`, `total` and `rows`, or `list` and `"error":"unavailable"` |
 
-Other messages (measures, alarm detail, spectrum, login, firmware update, logs) are not defined yet.
+The lists are `stations`, `inputs` and `alarms`, read from the server with the read-only token of the service; there is no list of users or of the audit. A row holds `id`, `title`, `text`, `state`, `chosen` and `level` (0, 1 warning, 2 bad). A `PAGE_REQ` without an answer in 2 s is shown as not available, never as an empty list; the display reads an open list again every 5 s. Both ends drop a message type they do not know.
+
+Other messages (measures, spectrum, login, firmware update, logs) are not defined yet: nothing is written to the equipment over this link but the request to mute.
 
 ## Rules
 

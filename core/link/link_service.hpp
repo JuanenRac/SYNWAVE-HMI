@@ -9,10 +9,12 @@
 
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "lists.hpp"
 #include "panel_link.hpp"
 #include "protocol.hpp"
 #include "state_report.hpp"
@@ -25,6 +27,19 @@ public:
     // The last state known, with age_ms counted up to now. Must not block.
     virtual StateReport latest(std::uint64_t now_ms) = 0;
 };
+
+// The lists of the server. Neither call blocks.
+class ListSource {
+public:
+    virtual ~ListSource() = default;
+    // Which list the screen shows now; ListKind::None: none, nothing more is read.
+    virtual void want(ListKind kind) = 0;
+    // The answer of the server for that list, when it is a fresh one.
+    virtual std::optional<std::string> body(ListKind kind, std::uint64_t now_ms) = 0;
+};
+
+// How long a PAGE_REQ waits for the answer of the server before it is told there is none.
+constexpr std::uint64_t kPageWaitMs = 1500;
 
 struct MuteOutcome {
     std::string status;  // accepted, in_progress, completed, rejected or failed; empty: nothing is known
@@ -47,7 +62,8 @@ constexpr std::size_t kCommandsKept = 64;
 
 class LinkService {
 public:
-    LinkService(StateSource& source, Supervisor& supervisor) : source_(source), supervisor_(supervisor) {}
+    LinkService(StateSource& source, Supervisor& supervisor, ListSource* lists = nullptr)
+        : source_(source), supervisor_(supervisor), lists_(lists) {}
 
     // Returns the bytes to write to the port in answer.
     std::string receive(std::string_view bytes, std::uint64_t now_ms) {
@@ -60,11 +76,26 @@ public:
                     // A new session: results of the previous one are not given again.
                     results_.clear();
                     mute_requested_ = false;
+                    close_view();
                     out += encode(MessageType::HelloAck, 0, "{\"protocol\":1}");
                     out += state_frame(now_ms);
                     break;
                 case MessageType::Ping:
                     out += encode(MessageType::Pong, 0, {});
+                    break;
+                case MessageType::View: {
+                    const auto doc = json::parse(frame.payload);
+                    want(doc ? list_of(doc->string_at("view")) : ListKind::None);
+                    break;
+                }
+                case MessageType::PageRequest:
+                    // answered from tick(); a later request takes the place of one still waiting
+                    if (const std::optional<PageRequest> request = parse_page_request(frame.payload)) {
+                        pending_ = *request;
+                        pending_at_ms_ = now_ms;
+                        want(request->kind);
+                        out += answer_page(now_ms);
+                    }
                     break;
                 case MessageType::Command: {
                     // No result when nothing is known: the display then keeps the order as unconfirmed.
@@ -83,7 +114,7 @@ public:
 
     // Call often: the state goes out on change and every second, with a heartbeat.
     std::string tick(std::uint64_t now_ms) {
-        std::string out;
+        std::string out = answer_page(now_ms);
         const StateReport report = current(now_ms);
         const std::string key = report.state + '|' + report.rf + '|' + report.alarm + (report.mute_requested ? "|m" : "|");
         if (!sent_ || key != last_key_ || now_ms - state_at_ms_ >= kHeartbeatMs) {
@@ -105,6 +136,7 @@ public:
         sent_ = false;
         sent_ping_ = false;
         mute_requested_ = false;
+        close_view();
         last_heard_ms_ = now_ms;
     }
 
@@ -138,6 +170,40 @@ private:
         state_at_ms_ = now_ms;
         sent_ = true;
         return encode(MessageType::State, 0, to_json(report));
+    }
+
+    void want(ListKind kind) {
+        if (lists_ != nullptr) {
+            lists_->want(kind);
+        }
+    }
+
+    void close_view() {
+        pending_.reset();
+        want(ListKind::None);
+    }
+
+    std::string answer_page(std::uint64_t now_ms) {
+        if (!pending_) {
+            return {};
+        }
+        std::optional<ListPage> page;
+        if (lists_ != nullptr) {
+            if (const std::optional<std::string> body = lists_->body(pending_->kind, now_ms)) {
+                page = page_from_server(pending_->kind, *body, pending_->offset, pending_->limit);
+            }
+            if (!page && now_ms - pending_at_ms_ < kPageWaitMs) {
+                return {};
+            }
+        }
+        std::string payload = page ? to_json(*page) : page_error_json(pending_->kind);
+        // a page that would not fit in a frame is sent shorter; the total stays
+        while (page && payload.size() > kMaxPayload && !page->rows.empty()) {
+            page->rows.pop_back();
+            payload = to_json(*page);
+        }
+        pending_.reset();
+        return encode(MessageType::Page, 0, std::move(payload));
     }
 
     static std::string answer(std::string_view status, std::string_view reason) {
@@ -174,6 +240,9 @@ private:
 
     StateSource& source_;
     Supervisor& supervisor_;
+    ListSource* lists_;
+    std::optional<PageRequest> pending_;
+    std::uint64_t pending_at_ms_ = 0;
     FrameReader reader_;
     std::deque<std::pair<std::uint32_t, std::string>> results_;
     std::string last_key_;
