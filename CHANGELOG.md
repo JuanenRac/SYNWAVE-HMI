@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.4] - Live readings, settings and stop from the screen
+
 - **Stop from the screen.** The transmitter page shows where the equipment is and the last order to arm or activate, and has a button that asks the server to stop and disarm after a question. The screen still does not arm or activate. Host tests and simulator pictures only.
 - The list of parity with Studio says why the screen does not arm or activate the transmitter.
 - **Front LEDs limited to 400 mA.** `led.max_current_ma` is now 400 from the factory and 400 is also the most it takes; a larger value is refused and the factory value stays.
