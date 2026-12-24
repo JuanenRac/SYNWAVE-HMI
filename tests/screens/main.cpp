@@ -154,6 +154,14 @@ Model sample() {
 {"metric_id":"thermal.fpga_temperature","value":55.2,"unit":"degC","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"frequency.reference_source","value":1,"unit":"enum","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"frequency.reference_locked","value":1,"unit":"bool","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"supply.input_voltage","value":231,"unit":"V","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"supply.input_current","value":2.1,"unit":"A","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"pa.drain_voltage","instance":"1","value":47.95,"unit":"V","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"frequency.reference_error","value":-0.2,"unit":"ppb","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"fm.deviation_peak","instance":"1","value":68210,"unit":"Hz","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"fm.pilot_deviation","instance":"1","value":6750,"unit":"Hz","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"dab.capacity_used","instance":"1","value":168,"unit":"CU","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"dab.lost_frames","instance":"1","value":0,"unit":"count","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"fm.audio_level_left","instance":"1","value":-12.3,"unit":"dBFS","quality":"VALID","origin":"SIMULATED"}]}})",
         R"({"status":"ok","data":{"alarms":[{"alarm_id":"a1","code":"SENSOR_FAULT","severity":"WARNING","source":"simulator",
 "started_at":"2030-01-02T10:15:00Z","updated_at":"2030-01-02T10:15:00Z","active":true,"latched":false},
@@ -429,6 +437,11 @@ int main(int argc, char** argv) {
         save(out, head + "system-code-set");
         ui.ask_code(Question::Restart);
         save(out, head + "protected-code");
+        Model watching = ready;
+        watching.can_stop = false;
+        ui.show(Page::Status);
+        ui.update(watching);
+        save(out, head + "status-read-only");
         ui.show(Page::System);
         ui.ask(Question::Reset);
         save(out, head + "reset-question");
@@ -506,7 +519,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < static_cast<int>(kThemes.size()); ++i) {
         Model m = sample();
         m.settings.theme = i;
-        for (const Page page : {Page::Status, Page::Settings, Page::Alarms}) {
+        for (const Page page : {Page::Status, Page::Settings, Page::Alarms, Page::Transmitter}) {
             ui.show(page);
             ui.update(m);
             save(out, "theme" + std::to_string(i) + "_" + pages[static_cast<int>(page)]);

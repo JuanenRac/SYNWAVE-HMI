@@ -51,14 +51,19 @@ lv_obj_t* Ui::card(const std::string& title, std::uint32_t edge) {
     lv_obj_set_size(box, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_style_bg_color(box, lv_color_hex(colors.surface), 0);
     lv_obj_set_style_border_color(box, lv_color_hex(edge), 0);
-    lv_obj_set_style_border_width(box, 2, 0);
-    lv_obj_set_style_radius(box, 8, 0);
+    lv_obj_set_style_border_width(box, 1, 0);
+    lv_obj_set_style_radius(box, 10, 0);
     lv_obj_set_style_pad_all(box, 14, 0);
     lv_obj_set_style_pad_row(box, 8, 0);
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
     if (!title.empty()) {
         label(box, title, 1, colors.text);
+        lv_obj_t* mark = lv_obj_create(box);
+        lv_obj_set_size(mark, 40, 3);
+        lv_obj_set_style_border_width(mark, 0, 0);
+        lv_obj_set_style_radius(mark, 1, 0);
+        lv_obj_set_style_bg_color(mark, lv_color_hex(colors.accent), 0);
     }
     return box;
 }
@@ -76,46 +81,90 @@ void Ui::line(lv_obj_t* parent, const std::string& name, const std::string& valu
     lv_obj_set_flex_grow(right, 1);
 }
 
-// The main readings of the equipment, on the first page.
+// One reading of the first page: its name, its value and what has to be said about it. A missing one is a dash.
+void Ui::reading_tile(lv_obj_t* parent, const char* id) {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* box = lv_obj_create(parent);
+    for (std::size_t at = 0; at < kMainCount; ++at) {
+        if (std::string_view(kMainQuantities[at]) == id) {
+            // a touch on a main reading opens its chart
+            bind(box, LV_EVENT_CLICKED, [this, at](lv_obj_t*) { show_history(at, history_span_); });
+        }
+    }
+    lv_obj_set_size(box, 189, 106);
+    lv_obj_set_style_bg_color(box, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_border_color(box, lv_color_hex(colors.border), 0);
+    lv_obj_set_style_border_width(box, 1, 0);
+    lv_obj_set_style_radius(box, 8, 0);
+    lv_obj_set_style_pad_all(box, 6, 0);
+    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    const auto lines = [](lv_obj_t* object, int count) {
+        lv_label_set_long_mode(object, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(object, LV_PCT(100), count * lv_font_get_line_height(lv_obj_get_style_text_font(object, LV_PART_MAIN)));
+    };
+    lv_obj_t* name = label(box, quantity_name(id, model_.settings.language), 0, colors.muted);
+    lines(name, 2);
+    lv_obj_align(name, LV_ALIGN_TOP_LEFT, 0, -2);
+    lv_obj_t* value = label(box, "", 1, colors.text);
+    live(value, [this, id, value, &colors] {
+        const std::string words = tile_of(model_.detail, id, model_.settings.language).value;
+        // the large figures only for what fits in them
+        lv_point_t size;
+        lv_text_get_size(&size, words.c_str(), &lv_font_montserrat_32, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_obj_set_style_text_font(value, size.x <= 172 ? &lv_font_montserrat_32 : &synwave_font_latin_s, 0);
+        return std::make_pair(words, colors.text);
+    });
+    lv_obj_align(value, LV_ALIGN_LEFT_MID, 0, 10);
+    lv_obj_t* said = label(box, "", 0, colors.warning);
+    lines(said, 1);
+    live(said, [this, id, &colors] {
+        // the dash already says that there is no reading
+        if (readings_of(model_.detail, id).empty()) {
+            return std::make_pair(std::string(), colors.muted);
+        }
+        const Tile tile = tile_of(model_.detail, id, model_.settings.language);
+        return std::make_pair(tile.note, tile.warn ? colors.warning : colors.muted);
+    });
+    lv_obj_align(said, LV_ALIGN_BOTTOM_LEFT, 0, 2);
+}
+
+// The main readings of the equipment, on the first page, by area as in Studio.
 void Ui::build_tiles() {
     const Palette& colors = theme(model_.settings.theme);
+    const int language = model_.settings.language;
+    struct Area {
+        std::string title;
+        std::array<const char*, 4> ids;
+    };
+    const Area areas[] = {
+        {group_name("pa", language), {"pa.forward_power", "pa.reflected_power", "pa.vswr", "pa.module_temperature"}},
+        {group_name("psu", language), {"supply.input_voltage", "supply.input_current", "supply.total_power", "pa.drain_voltage"}},
+        {"FM", {"frequency.carrier", "frequency.reference_error", "fm.deviation_peak", "fm.pilot_deviation"}},
+        {"DAB \xC2\xB7 ETI \xC2\xB7 EDI", {"dab.capacity_used", "dab.lost_frames", "dab.edi_lost_packets", "dab.mer"}},
+    };
     lv_obj_t* grid = row(content_);
-    lv_obj_set_style_pad_column(grid, 10, 0);
-    for (std::size_t tile_at = 0; tile_at < kMainCount; ++tile_at) {
-        const char* id = kMainQuantities[tile_at];
+    lv_obj_set_style_pad_column(grid, 8, 0);
+    lv_obj_set_style_pad_row(grid, 8, 0);
+    for (const Area& area : areas) {
         lv_obj_t* box = lv_obj_create(grid);
-        // a touch on a reading opens its chart
-        bind(box, LV_EVENT_CLICKED, [this, tile_at](lv_obj_t*) { show_history(tile_at, history_span_); });
-        lv_obj_set_size(box, 260, 112);
+        lv_obj_set_size(box, 410, LV_SIZE_CONTENT);
         lv_obj_set_style_bg_color(box, lv_color_hex(colors.surface), 0);
-        lv_obj_set_style_border_color(box, lv_color_hex(colors.border), 0);
-        lv_obj_set_style_border_width(box, 2, 0);
-        lv_obj_set_style_radius(box, 8, 0);
-        lv_obj_set_style_pad_all(box, 6, 0);
+        lv_obj_set_style_border_color(box, lv_color_hex(colors.accent), 0);
+        lv_obj_set_style_border_width(box, 3, 0);
+        lv_obj_set_style_border_side(box, LV_BORDER_SIDE_TOP, 0);
+        lv_obj_set_style_radius(box, 10, 0);
+        lv_obj_set_style_pad_all(box, 8, 0);
+        lv_obj_set_style_pad_top(box, 4, 0);
+        lv_obj_set_style_pad_row(box, 6, 0);
+        lv_obj_set_style_pad_column(box, 6, 0);
+        lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW_WRAP);
         lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-        const auto one_line = [](lv_obj_t* object) {
-            lv_label_set_long_mode(object, LV_LABEL_LONG_DOT);
-            lv_obj_set_size(object, LV_PCT(100), lv_font_get_line_height(lv_obj_get_style_text_font(object, LV_PART_MAIN)));
-        };
-        lv_obj_t* name = label(box, quantity_name(id, model_.settings.language), 0, colors.muted);
-        one_line(name);
-        lv_obj_align(name, LV_ALIGN_TOP_LEFT, 0, 0);
-        lv_obj_t* value = label(box, "", 1, colors.text);
-        lv_obj_set_style_text_font(value, &synwave_font_latin_l, 0);
-        live(value, [this, id, value, &colors] {
-            const std::string words = tile_of(model_.detail, id, model_.settings.language).value;
-            // the large letters only for what fits in them
-            lv_obj_set_style_text_font(value, words.size() <= 8 ? &synwave_font_latin_l : &synwave_font_latin_m, 0);
-            return std::make_pair(words, colors.text);
-        });
-        lv_obj_align(value, LV_ALIGN_LEFT_MID, 0, 0);
-        lv_obj_t* note = label(box, "", 0, colors.warning);
-        one_line(note);
-        live(note, [this, id, &colors] {
-            const Tile tile = tile_of(model_.detail, id, model_.settings.language);
-            return std::make_pair(tile.note, tile.warn ? colors.warning : colors.muted);
-        });
-        lv_obj_align(note, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+        lv_obj_t* title = label(box, area.title, 0, colors.text);
+        lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(title, LV_PCT(100), lv_font_get_line_height(lv_obj_get_style_text_font(title, LV_PART_MAIN)));
+        for (const char* id : area.ids) {
+            reading_tile(box, id);
+        }
     }
 }
 

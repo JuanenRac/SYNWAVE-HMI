@@ -336,6 +336,10 @@ enum class Text : std::size_t {
     nt_traffic,
     nt_altered,
     nt_no_encoder,
+    area_signal,
+    area_rf,
+    area_maintenance,
+    stop_short,
     count
 };
 
@@ -669,6 +673,10 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"nt_traffic", {"Traffic announcement on", "Aviso de tráfico activo", "Verkehrsdurchsage aktiv", "Annonce routière en cours", "Annuncio sul traffico attivo", "交通情報を放送中", "交通公告进行中", "Aviso de trânsito ativo"}},
     {"nt_altered", {"RDS differs from what is set", "El RDS difiere de lo ajustado", "RDS weicht von der Einstellung ab", "Le RDS diffère du réglage", "L'RDS differisce dall'impostato", "RDSが設定と異なります", "RDS与设置不一致", "O RDS difere do definido"}},
     {"nt_no_encoder", {"No encoder takes these RDS settings yet.", "Ningún codificador recibe aún estos ajustes RDS.", "Noch kein Encoder übernimmt diese RDS-Werte.", "Aucun encodeur ne reçoit encore ces réglages RDS.", "Nessun codificatore riceve ancora queste impostazioni RDS.", "このRDS設定を受けるエンコーダーはまだありません。", "尚无编码器接收这些RDS设置。", "Nenhum codificador recebe ainda estes ajustes RDS."}},
+    {"area_signal", {"Signal", "Señal", "Signal", "Signal", "Segnale", "信号", "信号", "Sinal"}},
+    {"area_rf", {"RF and power", "RF y potencia", "HF und Leistung", "RF et puissance", "RF e potenza", "RF・電力", "射频与功率", "RF e potência"}},
+    {"area_maintenance", {"Maintenance", "Mantenimiento", "Wartung", "Maintenance", "Manutenzione", "保守", "维护", "Manutenção"}},
+    {"stop_short", {"STOP", "PARAR", "STOPP", "ARRÊT", "STOP", "停止", "停止", "PARAR"}},
 }};
 
 // An unknown language reads as English.

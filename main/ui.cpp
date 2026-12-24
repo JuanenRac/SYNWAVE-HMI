@@ -27,7 +27,7 @@ namespace synwave::hmi {
 namespace {
 
 constexpr int kBar = 56;
-constexpr int kMenu = 180;
+constexpr int kMenu = 184;
 constexpr int BOARD_W = 1024;
 constexpr int BOARD_H = 600;
 
@@ -49,6 +49,18 @@ void plain(lv_obj_t* object) {
     lv_obj_set_style_border_width(object, 0, 0);
     lv_obj_set_style_pad_all(object, 0, 0);
     lv_obj_set_style_radius(object, 0, 0);
+}
+
+// The word of the state of the equipment and the colour that goes with it.
+std::pair<Text, std::uint32_t> state_of(EquipmentState state, const Palette& colors) {
+    switch (state) {
+        case EquipmentState::Standby: return {Text::st_standby, colors.text};
+        case EquipmentState::Transmitting: return {Text::st_tx, colors.ok};
+        case EquipmentState::RfMuted: return {Text::st_muted, colors.warning};
+        case EquipmentState::Alarm: return {Text::st_alarm, colors.danger};
+        case EquipmentState::Unknown: break;
+    }
+    return {Text::st_unknown, colors.muted};
 }
 
 void free_handlers(std::vector<std::function<void(lv_obj_t*)>*>& handlers) {
@@ -92,7 +104,12 @@ lv_obj_t* Ui::button(lv_obj_t* parent, const std::string& value, std::function<v
     lv_obj_t* object = lv_button_create(parent);
     lv_obj_set_style_bg_color(object, lv_color_hex(fill), 0);
     lv_obj_set_style_shadow_width(object, 0, 0);
-    lv_obj_set_style_radius(object, 6, 0);
+    lv_obj_set_style_radius(object, 8, 0);
+    // a button on the colour of the cards keeps an edge, or it would be lost on them
+    if (fill == theme(model_.settings.theme).surface) {
+        lv_obj_set_style_border_width(object, 1, 0);
+        lv_obj_set_style_border_color(object, lv_color_hex(theme(model_.settings.theme).border), 0);
+    }
     lv_obj_set_style_pad_hor(object, 18, 0);
     lv_obj_set_style_pad_ver(object, 12, 0);
     lv_obj_center(label(object, value, 1, ink));
@@ -222,8 +239,9 @@ void Ui::keypad(bool define, Question next) {
     close_dialog();
     const Palette& colors = theme(model_.settings.theme);
     dialog_ = lv_obj_create(lv_screen_active());
-    lv_obj_set_size(dialog_, BOARD_W, BOARD_H);
-    lv_obj_set_pos(dialog_, 0, 0);
+    // the bar on top stays uncovered: stop and mute are never out of reach
+    lv_obj_set_size(dialog_, BOARD_W, BOARD_H - kBar);
+    lv_obj_set_pos(dialog_, 0, kBar);
     lv_obj_set_style_bg_color(dialog_, lv_color_hex(colors.surface), 0);
     lv_obj_set_style_border_color(dialog_, lv_color_hex(colors.accent), 0);
     lv_obj_set_style_border_width(dialog_, 3, 0);
@@ -490,42 +508,66 @@ void Ui::rebuild() {
     lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_set_style_border_color(bar, lv_color_hex(colors.accent), 0);
     lv_obj_remove_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t* brand = label(bar, "SYNWAVE", 1, colors.text);
-    lv_obj_set_style_text_font(brand, &synwave_font_latin_m, 0);
-    lv_obj_set_style_text_letter_space(brand, 6, 0);
-    lv_obj_align(brand, LV_ALIGN_LEFT_MID, 20, 0);
+    lv_obj_remove_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+    // the name in the two colours of the banner
+    const auto brand = [this, bar](const char* words, std::uint32_t color, int x) {
+        lv_obj_t* part = label(bar, words, 1, color);
+        lv_obj_set_style_text_font(part, &synwave_font_latin_m, 0);
+        lv_obj_set_style_text_letter_space(part, 2, 0);
+        lv_obj_align(part, LV_ALIGN_LEFT_MID, x, 0);
+        lv_obj_update_layout(part);
+        return x + lv_obj_get_width(part) + 2;
+    };
+    const int after = brand("WAVE", colors.accent, brand("SYN", colors.text, 16));
+    state_chip_ = lv_obj_create(bar);
+    lv_obj_set_size(state_chip_, LV_SIZE_CONTENT, 38);
+    lv_obj_set_style_bg_color(state_chip_, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_border_width(state_chip_, 1, 0);
+    lv_obj_set_style_radius(state_chip_, 19, 0);
+    lv_obj_set_style_pad_all(state_chip_, 0, 0);
+    lv_obj_set_style_pad_hor(state_chip_, 14, 0);
+    lv_obj_set_style_pad_column(state_chip_, 8, 0);
+    lv_obj_set_flex_flow(state_chip_, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(state_chip_, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_remove_flag(state_chip_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_align(state_chip_, LV_ALIGN_LEFT_MID, after + 14, 0);
+    state_dot_ = lv_obj_create(state_chip_);
+    plain(state_dot_);
+    lv_obj_set_size(state_dot_, 12, 12);
+    lv_obj_set_style_radius(state_dot_, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(state_dot_, LV_OPA_COVER, 0);
+    state_label_ = label(state_chip_, "", 0, colors.text);
     link_label_ = label(bar, "", 0, colors.muted);
-    // the request to mute is on every page; the first one has it large
-    mute_bar_ = button(bar, tr(as_int(Text::mute_btn)), [this] { ask(Question::Mute); }, colors.accent, colors.on_accent);
-    lv_obj_set_style_pad_ver(mute_bar_, 6, 0);
-    lv_obj_set_style_text_font(lv_obj_get_child(mute_bar_, 0), font_of(model_.settings.language, 0), 0);
-    lv_obj_set_height(mute_bar_, 46);
+    lv_obj_set_style_text_align(link_label_, LV_TEXT_ALIGN_RIGHT, 0);
+    // stop and mute are on every page, apart from the rest; neither starts anything, and both ask first
+    const auto order = [this, bar](Text words, Question question, std::uint32_t fill, std::uint32_t ink) {
+        lv_obj_t* item = button(bar, tr(as_int(words)), [this, question] { ask(question); }, fill, ink);
+        lv_obj_set_style_pad_ver(item, 6, 0);
+        lv_obj_set_style_pad_hor(item, 14, 0);
+        lv_obj_t* inside = lv_obj_get_child(item, 0);
+        lv_obj_set_style_text_font(inside, font_of(model_.settings.language, 0), 0);
+        lv_obj_set_height(item, 44);
+        return item;
+    };
+    mute_bar_ = order(Text::mute_btn, Question::Mute, colors.surface, colors.text);
+    lv_obj_set_style_border_width(mute_bar_, 2, 0);
+    lv_obj_set_style_border_color(mute_bar_, lv_color_hex(colors.accent), 0);
     lv_obj_align(mute_bar_, LV_ALIGN_RIGHT_MID, -12, 0);
+    stop_bar_ = order(Text::stop_short, Question::Stop, colors.accent, colors.on_accent);
+    // the symbol of stop comes from the built-in font
+    lv_obj_t* stop_words = lv_obj_get_child(stop_bar_, 0);
+    lv_label_set_text(stop_words, tr(as_int(Text::stop_short)));
+    lv_obj_t* square = lv_obj_create(stop_bar_);
+    plain(square);
+    lv_obj_set_size(square, 12, 12);
+    lv_obj_set_style_bg_opa(square, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(square, lv_color_hex(colors.on_accent), 0);
+    lv_obj_remove_flag(square, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_align(square, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_align(stop_words, LV_ALIGN_CENTER, 10, 0);
+    lv_obj_set_width(stop_bar_, 120);
 
-    lv_obj_t* menu = lv_obj_create(screen);
-    plain(menu);
-    lv_obj_set_pos(menu, 0, kBar);
-    lv_obj_set_size(menu, kMenu, BOARD_H - kBar);
-    lv_obj_set_style_pad_all(menu, 6, 0);
-    lv_obj_set_style_pad_row(menu, 3, 0);
-    lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
-    lv_obj_remove_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
-    const std::pair<Page, Text> pages[] = {
-        {Page::Status, Text::nav_home},     {Page::Transmitter, Text::nav_tx}, {Page::Power, Text::nav_pa},
-        {Page::Fm, Text::nav_fm},
-        {Page::Dab, Text::nav_dab},         {Page::Stations, Text::nav_stations}, {Page::Alarms, Text::nav_alarms},
-        {Page::Config, Text::nav_config},   {Page::Network, Text::nav_network}, {Page::System, Text::nav_system},
-        {Page::Update, Text::nav_update},
-        {Page::Settings, Text::nav_settings}};
-    for (const auto& entry : pages) {
-        const bool here = entry.first == page_;
-        lv_obj_t* item = button(menu, tr(as_int(entry.second)), [this, page = entry.first] { show(page); },
-                                here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
-        lv_obj_set_style_text_font(lv_obj_get_child(item, 0), font_of(model_.settings.language, 0), 0);
-        lv_obj_set_style_pad_all(item, 4, 0);
-        lv_obj_set_size(item, LV_PCT(100), 41);
-    }
-
+    build_menu(screen);
     content_ = lv_obj_create(screen);
     plain(content_);
     lv_obj_set_pos(content_, kMenu, kBar);
@@ -535,12 +577,89 @@ void Ui::rebuild() {
     build_page();
 }
 
+void Ui::menu_item(lv_obj_t* menu, Page page, Text name, const char* symbol) {
+    const Palette& colors = theme(model_.settings.theme);
+    const bool here = page == page_;
+    lv_obj_t* item = lv_button_create(menu);
+    lv_obj_set_size(item, LV_PCT(100), 37);
+    lv_obj_set_style_shadow_width(item, 0, 0);
+    lv_obj_set_style_radius(item, 8, 0);
+    lv_obj_set_style_pad_all(item, 0, 0);
+    lv_obj_set_style_bg_color(item, lv_color_hex(colors.surface), 0);
+    lv_obj_set_style_bg_opa(item, here ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    lv_obj_remove_flag(item, LV_OBJ_FLAG_SCROLLABLE);
+    if (here) {
+        lv_obj_set_style_border_width(item, 4, 0);
+        lv_obj_set_style_border_side(item, LV_BORDER_SIDE_LEFT, 0);
+        lv_obj_set_style_border_color(item, lv_color_hex(colors.accent), 0);
+    }
+    lv_obj_t* icon = lv_label_create(item);
+    lv_label_set_text(icon, symbol);
+    lv_obj_set_style_text_font(icon, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(icon, lv_color_hex(here ? colors.accent : colors.muted), 0);
+    lv_obj_align(icon, LV_ALIGN_LEFT_MID, here ? 8 : 12, 0);
+    lv_obj_t* words = label(item, tr(as_int(name)), 0, colors.text);
+    lv_obj_align(words, LV_ALIGN_LEFT_MID, here ? 34 : 38, 0);
+    bind(item, LV_EVENT_CLICKED, [this, page](lv_obj_t*) { show(page); });
+}
+
+// The pages by area, each with its icon.
+void Ui::build_menu(lv_obj_t* screen) {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* menu = lv_obj_create(screen);
+    plain(menu);
+    lv_obj_set_pos(menu, 0, kBar);
+    lv_obj_set_size(menu, kMenu, BOARD_H - kBar);
+    lv_obj_set_style_bg_opa(menu, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(menu, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_border_width(menu, 1, 0);
+    lv_obj_set_style_border_side(menu, LV_BORDER_SIDE_RIGHT, 0);
+    lv_obj_set_style_border_color(menu, lv_color_hex(colors.border), 0);
+    lv_obj_set_style_pad_hor(menu, 6, 0);
+    lv_obj_set_style_pad_ver(menu, 3, 0);
+    lv_obj_set_style_pad_row(menu, 1, 0);
+    lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
+    lv_obj_remove_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
+    const auto area = [this, menu, &colors](Text name) {
+        lv_obj_t* words = label(menu, tr(as_int(name)), 0, colors.muted);
+        lv_obj_set_style_pad_left(words, 6, 0);
+    };
+    menu_item(menu, Page::Status, Text::nav_home, LV_SYMBOL_HOME);
+    menu_item(menu, Page::Alarms, Text::nav_alarms, LV_SYMBOL_BELL);
+    area(Text::area_signal);
+    menu_item(menu, Page::Fm, Text::nav_fm, LV_SYMBOL_AUDIO);
+    menu_item(menu, Page::Dab, Text::nav_dab, LV_SYMBOL_LIST);
+    menu_item(menu, Page::Stations, Text::nav_stations, LV_SYMBOL_VOLUME_MAX);
+    area(Text::area_rf);
+    menu_item(menu, Page::Transmitter, Text::nav_tx, LV_SYMBOL_GPS);
+    menu_item(menu, Page::Power, Text::nav_pa, LV_SYMBOL_CHARGE);
+    area(Text::area_maintenance);
+    menu_item(menu, Page::Config, Text::nav_config, LV_SYMBOL_EDIT);
+    menu_item(menu, Page::Network, Text::nav_network, LV_SYMBOL_WIFI);
+    menu_item(menu, Page::System, Text::nav_system, LV_SYMBOL_DRIVE);
+    menu_item(menu, Page::Update, Text::nav_update, LV_SYMBOL_DOWNLOAD);
+    menu_item(menu, Page::Settings, Text::nav_settings, LV_SYMBOL_SETTINGS);
+}
+
 void Ui::show_link() {
+    const Palette& colors = theme(model_.settings.theme);
     const std::string source = tr(as_int(model_.settings.source == Source::Usb ? Text::src_usb : Text::src_net));
-    lv_label_set_text(link_label_,
-                      (source + ": " + tr(as_int(model_.linked ? Text::link_ok : Text::link_none))).c_str());
+    lv_label_set_text(link_label_, (source + "\n" + tr(as_int(model_.linked ? Text::link_ok : Text::link_none))).c_str());
+    lv_obj_set_style_text_color(link_label_, lv_color_hex(model_.linked ? colors.muted : colors.warning), 0);
+    const auto state = state_of(model_.state, colors);
+    lv_label_set_text(state_label_, tr(as_int(state.first)));
+    lv_obj_set_style_bg_color(state_dot_, lv_color_hex(state.second), 0);
+    lv_obj_set_style_border_color(state_chip_, lv_color_hex(state.second), 0);
+    // without permission to stop there is no button for it here; the transmitter page says so
+    if (model_.can_stop) {
+        lv_obj_remove_flag(stop_bar_, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(stop_bar_, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_update_layout(mute_bar_);
-    lv_obj_align(link_label_, LV_ALIGN_RIGHT_MID, -(lv_obj_get_width(mute_bar_) + 32), 0);
+    lv_obj_align_to(stop_bar_, mute_bar_, LV_ALIGN_OUT_LEFT_MID, -14, 0);
+    const int taken = 12 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
+    lv_obj_align(link_label_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
     if (model_.can_mute) {
         lv_obj_remove_state(mute_bar_, LV_STATE_DISABLED);
     } else {
@@ -557,6 +676,7 @@ std::string Ui::page_key() const {
             add(std::to_string(static_cast<int>(m.state)) + std::to_string(static_cast<int>(m.mute)));
             add(std::to_string(m.linked) + std::to_string(m.can_mute) + std::to_string(static_cast<int>(m.settings.source)));
             add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(m.detail.valid));
+            add(std::to_string(m.stop_failed) + std::to_string(m.detail.simulated));
             break;
         case Page::Network:
             add(m.wifi_address);
@@ -794,54 +914,54 @@ void Ui::refresh_live() {
 
 void Ui::build_status() {
     const Palette& colors = theme(model_.settings.theme);
-    Text word = Text::st_unknown;
-    std::uint32_t fill = colors.surface;
-    std::uint32_t ink = colors.muted;
-    switch (model_.state) {
-        case EquipmentState::Standby: word = Text::st_standby; ink = colors.text; break;
-        case EquipmentState::Transmitting: word = Text::st_tx; fill = colors.ok; ink = 0x000000; break;
-        case EquipmentState::RfMuted: word = Text::st_muted; fill = colors.warning; ink = 0x000000; break;
-        case EquipmentState::Alarm: word = Text::st_alarm; fill = colors.danger; ink = 0xFFFFFF; break;
-        case EquipmentState::Unknown: break;
-    }
-    lv_obj_t* banner = lv_obj_create(content_);
     const bool readings = model_.server_set && !model_.audit_only && model_.detail.valid;
-    lv_obj_set_size(banner, LV_PCT(100), readings ? 90 : 200);
-    lv_obj_set_style_bg_color(banner, lv_color_hex(fill), 0);
-    lv_obj_set_style_border_color(banner, lv_color_hex(colors.border), 0);
-    lv_obj_set_style_border_width(banner, 2, 0);
-    lv_obj_remove_flag(banner, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_center(label(banner, tr(as_int(word)), 2, ink));
+    if (readings) {
+        // the state is in the bar; the page is for the readings
+        lv_obj_set_style_pad_all(content_, 6, 0);
+        lv_obj_set_style_pad_row(content_, 8, 0);
+    } else {
+        const auto state = state_of(model_.state, colors);
+        lv_obj_t* banner = lv_obj_create(content_);
+        lv_obj_set_size(banner, LV_PCT(100), 200);
+        lv_obj_set_style_bg_color(banner, lv_color_hex(colors.surface), 0);
+        lv_obj_set_style_border_color(banner, lv_color_hex(state.second), 0);
+        lv_obj_set_style_border_width(banner, 3, 0);
+        lv_obj_set_style_radius(banner, 10, 0);
+        lv_obj_remove_flag(banner, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_center(label(banner, tr(as_int(state.first)), 2, state.second));
+    }
 
     if (model_.mute != NetMute::None) {
-        Text note = Text::mute_pending;
+        Text said = Text::mute_pending;
         std::uint32_t color = colors.warning;
         if (model_.mute == NetMute::Confirmed) {
-            note = Text::mute_confirmed;
+            said = Text::mute_confirmed;
             color = colors.ok;
         } else if (model_.mute == NetMute::Unconfirmed) {
-            note = Text::mute_unconfirmed;
+            said = Text::mute_unconfirmed;
             color = colors.danger;
         } else if (model_.mute == NetMute::Failed) {
-            note = Text::mute_failed;
+            said = Text::mute_failed;
             color = colors.danger;
         }
-        label(content_, tr(as_int(note)), 1, color);
+        note(tr(as_int(said)), color);
+    }
+    if (model_.stop_failed && model_.mute != NetMute::Failed) {
+        note(tr(as_int(Text::mute_failed)), colors.warning);
     }
     if (readings) {
         build_tiles();
     } else {
         server_page();  // says why there are no readings
+        // it silences, it never starts anything; with readings on the page the one of the bar is enough
+        lv_obj_t* mute = button(content_, tr(as_int(Text::mute_btn)), [this] { ask(Question::Mute); }, colors.accent,
+                                colors.on_accent);
+        lv_obj_set_size(mute, LV_PCT(100), 70);
+        if (!model_.can_mute) {
+            lv_obj_add_state(mute, LV_STATE_DISABLED);
+        }
     }
-    // the only order of this panel: it silences, it never starts anything
-    lv_obj_t* mute = button(content_, tr(as_int(Text::mute_btn)), [this] { ask(Question::Mute); }, colors.accent, colors.on_accent);
-    lv_obj_set_size(mute, LV_PCT(100), 70);
-    if (!model_.can_mute) {
-        lv_obj_add_state(mute, LV_STATE_DISABLED);
-    }
-    lv_obj_t* only = label(content_, tr(as_int(Text::no_transmit)), 0, colors.muted);
-    lv_label_set_long_mode(only, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(only, LV_PCT(100));
+    note(tr(as_int(Text::no_transmit)), colors.muted);
 }
 
 void Ui::build_network() {
