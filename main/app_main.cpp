@@ -179,6 +179,11 @@ Actions actions() {
         }
     };
     a.watch = [](int what) { net::watch(what); };
+    a.write = [](const std::string& key, const std::string& literal, long long generation, bool confirm) {
+        if (code_allows()) {
+            net::write(key, literal, generation, confirm);
+        }
+    };
     a.set_language = [](int v) { change([v](Settings& s) { s.language = v; }); };
     a.set_theme = [](int v) { change([v](Settings& s) { s.theme = v; }); };
     a.set_brightness = [](int v) { change([v](Settings& s) { s.brightness = clamp_brightness(v); }); };
@@ -342,6 +347,10 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     }
     m.detail = std::move(s.detail);
     m.audit_only = s.audit_only;
+    m.may_configure = s.may_configure;
+    m.may_programme = s.may_programme;
+    m.write = static_cast<WritePhase>(s.write);
+    m.write_why = std::move(s.write_why);
     if (m.settings.source == Source::Usb) {
         m.linked = usb.linked;
         m.state = usb.state;

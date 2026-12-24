@@ -22,10 +22,10 @@
 
 namespace synwave::hmi {
 
-enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Network, System, Update, Settings };
+enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings };
 
 // What is asked before it is done. All but the mute also need the technician code first.
-enum class Question { Mute, Install, Restart, Reset, PlainHttp };
+enum class Question { Mute, Install, Restart, Reset, PlainHttp, Write };
 
 struct Network {
     std::string ssid;
@@ -37,6 +37,9 @@ enum class UpdatePhase { Idle, Checking, UpToDate, Available, Downloading, Ready
 
 // Pairing: reading the certificate of the server, then a person compares its fingerprint.
 enum class PairPhase { Idle, Reading, Found, Failed };
+
+// A change of the settings of the equipment sent to the server.
+enum class WritePhase { Idle, Sending, Done, Refused };
 
 struct Model {
     Settings settings;  // the password and the token are not read by the screen
@@ -66,10 +69,17 @@ struct Model {
     std::uint64_t uptime_s = 0;
     unsigned free_kb = 0;
     bool can_restart = false;  // not while a new version is still on trial
+    bool may_configure = false;  // what the token may write
+    bool may_programme = false;
+    WritePhase write = WritePhase::Idle;
+    std::string write_why;  // why the server refused; empty: it did not answer
 };
 
 struct Actions {
     std::function<void()> mute;
+    // A setting of the equipment (`literal` is its value as JSON writes it), or with an empty key the values before the last
+    // change. Allowed once by check_code, like install_update.
+    std::function<void(const std::string& key, const std::string& literal, long long generation, bool confirm)> write;
     std::function<void(int)> watch;  // what the open page needs read: 0 nothing more, 1 FM, 2 DAB
     std::function<void(int)> set_language;
     std::function<void(int)> set_theme;
@@ -109,6 +119,10 @@ public:
     // A part of the FM page (signal, audio, RDS) and of the DAB page (multiplex, services, outputs).
     void show_fm(std::size_t tab);
     void show_dab(std::size_t tab);
+    // A group of the settings of the equipment, by its place in the tabs (the last one is the alarm limits).
+    void show_config(std::size_t group);
+    // The window that changes one setting of the group shown, by its place in the list.
+    void edit_setting(std::size_t field);
     // The question shown before an order.
     void ask(Question question);
     // The keypad that authorises a protected order.
@@ -126,6 +140,9 @@ private:
     void build_power();
     void build_fm();
     void build_dab();
+    void build_config();
+    std::vector<Field> config_fields() const;
+    void submit_setting(const Field& field, const std::string& typed);
     void wave_tabs(const std::vector<Text>& names, std::size_t shown, std::function<void(std::size_t)> open);
     std::size_t channel_tabs(const std::vector<int>& numbers);
     void wave_head(bool fm, std::size_t at);
@@ -186,6 +203,15 @@ private:
     std::size_t fm_tab_ = 0;
     std::size_t dab_tab_ = 0;
     std::size_t channel_ = 0;  // of the FM and DAB pages
+    std::size_t config_group_ = 0;
+    int config_channel_ = 1;
+    std::size_t config_quantity_ = 0;  // whose alarm limits are shown
+    // What waits for the technician code and the confirmation.
+    std::string pending_key_;
+    std::string pending_literal_;
+    Apply pending_apply_ = Apply::Live;
+    lv_obj_t* edit_field_ = nullptr;
+    lv_obj_t* edit_note_ = nullptr;
     std::vector<std::function<void(lv_obj_t*)>*> handlers_;
     std::vector<std::function<void(lv_obj_t*)>*> fixed_handlers_;
     bool building_fixed_ = false;

@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // What the screen asks SYNWAVE-SERVER over the network and how it reads the answers (docs/API.md of the server).
-// The only order it can write is the request to mute: there is none that arms or transmits.
+// Besides the request to mute it writes the settings (core/config_form.hpp): nothing of it arms or transmits.
 #pragma once
 
 #include <cstdint>
@@ -23,6 +23,8 @@ struct Identity {
     bool may_read = false;
     bool may_mute = false;
     bool may_audit = false;
+    bool may_configure = false;
+    bool may_programme = false;
 
     // A role that reads the audit and nothing else: the state is closed to it, so it is not asked for.
     bool audit_only() const { return may_audit && !may_read; }
@@ -47,6 +49,8 @@ inline Identity parse_identity(std::string_view body) {
         who.may_read = who.may_read || item.text == "read";
         who.may_mute = who.may_mute || item.text == "inhibit";
         who.may_audit = who.may_audit || item.text == "audit";
+        who.may_configure = who.may_configure || item.text == "configure";
+        who.may_programme = who.may_programme || item.text == "programme";
     }
     return who;
 }

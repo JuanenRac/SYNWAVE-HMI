@@ -24,14 +24,21 @@ struct Snapshot {
     NetMute mute = NetMute::None;
     bool may_mute = false;
     bool audit_only = false;  // the token reads the audit and nothing else
+    bool may_configure = false;
+    bool may_programme = false;
+    int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
+    std::string write_why;
     Details detail;  // not valid without an answer of the last 3 s
 };
 
 void start(const Settings& settings);
 void configure(const Settings& settings);
 void mute();
-// What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones.
+// What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones, 3 the settings.
 void watch(int what);
+// Writes one setting (`literal` is its value as JSON writes it) or, with an empty key, goes back to the values before the
+// last change. The server checks and audits it.
+void write(const std::string& key, const std::string& literal, long long generation, bool confirm);
 // Pairing: the SHA-256 fingerprint of the certificate the server at this HTTPS address presents, empty when there is
 // none to read. No token is sent. It blocks, and nothing is trusted until a person confirms it.
 std::string read_fingerprint(const std::string& server_url);

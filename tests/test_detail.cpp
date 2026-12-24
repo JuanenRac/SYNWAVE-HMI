@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <string>
 
+#include "config_form.hpp"
 #include "detail.hpp"
 #include "readings_view.hpp"
 
@@ -153,6 +154,61 @@ static void readings_are_marked_and_never_zero() {
     CHECK(in_part(d.readings[3], kPowerParts[1]) && in_part(d.readings[4], kPowerParts[3]));
 }
 
+static void settings_in_force_and_what_may_be_typed() {
+    const SettingsView view = parse_settings(answer(
+        "{\"generation\":7,\"rf_off\":null,\"can_rollback\":true,\"values\":{\"fm.2.frequency_hz\":100500000,"
+        "\"fm.2.rds_ps\":\"A\\\"B\",\"fm.2.enabled\":false,\"odd\":[]}}"));
+    CHECK(view.valid && view.generation == 7 && !view.rf_off && view.can_rollback && view.values.size() == 3);
+    CHECK(!parse_settings("").valid && !parse_settings(answer("{}")).valid);
+    CHECK(channelled("fm") && !channelled("system"));
+    const std::vector<Field> fm = fields_of("fm", 2, 1);
+    const Field& frequency = fm[1];
+    CHECK(frequency.key == "fm.2.frequency_hz" && in_mhz(frequency) && frequency.apply == Apply::RfOff && !frequency.programme);
+    CHECK(shown_setting(fm[0], view, 0) == "No");
+    CHECK(shown_setting(frequency, view, 0) == "100.50 MHz" && editable(frequency, view) == "100.5");
+    CHECK(literal_of(frequency, "100.5") == std::optional<std::string>("100500000"));
+    CHECK(!literal_of(frequency, "87.4") && !literal_of(frequency, "108.1") && !literal_of(frequency, "100.505"));
+    CHECK(!literal_of(frequency, "") && !literal_of(frequency, "nan") && !literal_of(frequency, "100.5x"));
+    const std::vector<Field> rds = fields_of("rds", 2, 0);
+    for (const Field& field : rds) {
+        if (field.key == "fm.2.rds_ps") {
+            CHECK(field.programme && shown_setting(field, view, 0) == "A\"B");
+            CHECK(literal_of(field, "A\"B") == std::optional<std::string>("\"A\\\"B\""));
+            CHECK(!literal_of(field, "NINE CHAR"));
+        }
+        if (field.key == "fm.2.rds_pi") {
+            CHECK(literal_of(field, "2C01") && !literal_of(field, "2C0") && !literal_of(field, "ZZZZ"));
+        }
+        if (field.key == "fm.2.rds_af_mhz") {
+            CHECK(literal_of(field, "") && literal_of(field, "88.1, 100.5") && !literal_of(field, "88.1,") &&
+                  !literal_of(field, "50"));
+        }
+    }
+    for (const Field& field : fields_of("dab", 1, 0)) {
+        if (field.key == "dab.1.block") {
+            CHECK(options_of(field).size() == 38 && literal_of(field, "12C") == std::optional<std::string>("\"12C\""));
+            CHECK(!literal_of(field, "14A"));
+        }
+    }
+    const std::vector<Field> limits = limit_fields(0, 0);
+    CHECK(limits.size() == 7 && limits[0].key == "alarm.pa.forward_power.low_alarm" && limits[5].unit == "ms");
+    CHECK(shown_setting(limits[0], view, 0) == "-");
+}
+
+static void a_change_is_a_command_and_the_answer_is_read() {
+    CHECK(settings_command("c", "ana", "2030-01-01T00:00:00Z", 7, "fm.1.frequency_hz", "100500000", true) ==
+          "{\"command_id\":\"c\",\"actor\":\"ana\",\"target\":\"settings\",\"action\":\"settings.write\","
+          "\"timestamp_utc\":\"2030-01-01T00:00:00Z\",\"parameters\":{\"base_generation\":7,"
+          "\"changes\":{\"fm.1.frequency_hz\":100500000},\"confirm\":true}}");
+    CHECK(settings_command("c", "ana", "", 7, "", "", true).find("settings.rollback") != std::string::npos);
+    CHECK(settings_command("c", "ana", "", 7, "", "", true).find("changes") == std::string::npos);
+    CHECK(parse_write("{\"status\":\"ok\"}").done);
+    CHECK(!parse_write("").done && parse_write("").why.empty());
+    const WriteResult refused = parse_write(
+        "{\"status\":\"error\",\"error\":{\"code\":\"INVALID_STATE\",\"details\":{\"errors\":[{\"reason\":\"only with RF off\"}]}}}");
+    CHECK(!refused.done && refused.why == "INVALID_STATE: only with RF off");
+}
+
 static void texts_and_numbers() {
     CHECK(shown_text("a\nb") == "a b");
     // a two byte letter that would be cut is left out whole
@@ -176,6 +232,8 @@ int main() {
     fm_says_what_it_has_and_no_more();
     dab_services_carry_their_sub_channels();
     readings_are_marked_and_never_zero();
+    settings_in_force_and_what_may_be_typed();
+    a_change_is_a_command_and_the_answer_is_read();
     a_new_start_or_generation_asks_for_the_configuration_again();
     texts_and_numbers();
     std::printf("%s\n", failures == 0 ? "PASS" : "FAIL");

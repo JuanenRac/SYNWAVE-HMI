@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "config_form.hpp"
 #include "json.hpp"
 #include "wave.hpp"
 
@@ -69,6 +70,7 @@ struct Details {
     int total_alarms = 0;
     std::vector<FmChannel> fm;    // read only while the FM page is open
     std::vector<DabChannel> dab;  // read only while the DAB page is open
+    SettingsView equipment;        // read only while the equipment settings are open
 };
 
 // At most `limit` bytes, never cutting a UTF-8 letter; control characters become spaces.

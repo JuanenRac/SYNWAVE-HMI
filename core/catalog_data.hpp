@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cmath>
 #include <string_view>
 
 namespace synwave::hmi {
@@ -16,6 +17,35 @@ namespace synwave::hmi {
 struct QuantityName {
     std::string_view id;
     std::array<const char*, 8> name;
+};
+
+enum class SettingType { Boolean, Integer, Number, Text, Enum };
+
+// Whether a change is taken while emitting, with a short gap, or only with RF off.
+enum class Apply { Live, LiveGap, RfOff };
+
+// A setting of the catalog; `{channel}` in the id stands for a channel from 1 to 8. NAN: no bound.
+struct SettingSpec {
+    std::string_view id;
+    std::string_view group;
+    SettingType type;
+    std::string_view unit;
+    double min;
+    double max;
+    double step;
+    std::string_view values;  // of an enumeration, separated by commas
+    int max_length;
+    std::string_view factory;  // as JSON writes it
+    bool programme;            // needs the permission programme, otherwise configure
+    Apply apply;
+};
+
+// The factory limits of the alarm of a quantity, in the order low_alarm, low_warning, high_warning, high_alarm,
+// hysteresis, raise_delay_ms, clear_delay_ms; empty: none.
+struct LimitSpec {
+    std::string_view id;
+    std::string_view unit;
+    std::array<std::string_view, 7> factory;
 };
 
 inline constexpr std::array<QuantityName, 55> kQuantityNames{{
@@ -86,6 +116,169 @@ inline constexpr std::array<QuantityName, 9> kGroupNames{{
     {"fm", {"FM", "FM", "UKW (FM)", "FM", "FM", "FM", "FM（调频）", "FM"}},
     {"dab", {"DAB", "DAB", "DAB", "DAB", "DAB", "DAB", "DAB", "DAB"}},
     {"system", {"System", "Sistema", "System", "Système", "Sistema", "システム", "系统", "Sistema"}},
+}};
+
+inline constexpr std::array<SettingSpec, 46> kSettingSpecs{{
+  {"fm.{channel}.enabled", "fm", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::RfOff},
+  {"fm.{channel}.frequency_hz", "fm", SettingType::Integer, "Hz", 87500000.0, 108000000.0, 10000.0, "", 0, "87500000", false, Apply::RfOff},
+  {"fm.{channel}.level_db", "fm", SettingType::Number, "dB", -60.0, 0.0, 0.1, "", 0, "-60", false, Apply::RfOff},
+  {"fm.{channel}.max_deviation_hz", "fm", SettingType::Integer, "Hz", 10000.0, 75000.0, 100.0, "", 0, "75000", false, Apply::RfOff},
+  {"fm.{channel}.preemphasis_us", "fm", SettingType::Enum, "us", NAN, NAN, NAN, "0,50,75", 0, "50", false, Apply::LiveGap},
+  {"fm.{channel}.stereo", "fm", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "true", false, Apply::LiveGap},
+  {"fm.{channel}.pilot_deviation_hz", "fm", SettingType::Integer, "Hz", 6000.0, 7500.0, 10.0, "", 0, "6750", false, Apply::LiveGap},
+  {"fm.{channel}.limiter", "fm", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::Live},
+  {"fm.{channel}.mpx_power_control", "fm", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::Live},
+  {"fm.{channel}.mpx_power_limit_dbr", "fm", SettingType::Number, "dBr", -6.0, 12.0, 0.1, "", 0, "0", false, Apply::Live},
+  {"fm.{channel}.source", "audio", SettingType::Text, "", NAN, NAN, NAN, "", 200, "\"\"", false, Apply::Live},
+  {"fm.{channel}.backup_source", "audio", SettingType::Text, "", NAN, NAN, NAN, "", 200, "\"\"", false, Apply::Live},
+  {"fm.{channel}.input_gain_db", "audio", SettingType::Number, "dB", -24.0, 24.0, 0.1, "", 0, "0", false, Apply::Live},
+  {"fm.{channel}.silence_threshold_dbfs", "audio", SettingType::Number, "dBFS", -90.0, -20.0, 1.0, "", 0, "-60", false, Apply::Live},
+  {"fm.{channel}.silence_time_s", "audio", SettingType::Integer, "s", 1.0, 600.0, 1.0, "", 0, "10", false, Apply::Live},
+  {"fm.{channel}.rds_enabled", "rds", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::LiveGap},
+  {"fm.{channel}.rds_deviation_hz", "rds", SettingType::Integer, "Hz", 1000.0, 7500.0, 10.0, "", 0, "2000", false, Apply::LiveGap},
+  {"fm.{channel}.rds_pi", "rds", SettingType::Text, "", NAN, NAN, NAN, "", 4, "\"0000\"", false, Apply::LiveGap},
+  {"fm.{channel}.rds_ps", "rds", SettingType::Text, "", NAN, NAN, NAN, "", 8, "\"\"", true, Apply::Live},
+  {"fm.{channel}.rds_rt", "rds", SettingType::Text, "", NAN, NAN, NAN, "", 64, "\"\"", true, Apply::Live},
+  {"fm.{channel}.rds_pty", "rds", SettingType::Integer, "", 0.0, 31.0, 1.0, "", 0, "0", true, Apply::Live},
+  {"fm.{channel}.rds_tp", "rds", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", true, Apply::Live},
+  {"fm.{channel}.rds_ta", "rds", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", true, Apply::Live},
+  {"fm.{channel}.rds_ms", "rds", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "true", true, Apply::Live},
+  {"fm.{channel}.rds_af_mhz", "rds", SettingType::Text, "", NAN, NAN, NAN, "", 200, "\"\"", false, Apply::Live},
+  {"dab.{channel}.enabled", "dab", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::RfOff},
+  {"dab.{channel}.block", "dab", SettingType::Enum, "", NAN, NAN, NAN, "5A,5B,5C,5D,6A,6B,6C,6D,7A,7B,7C,7D,8A,8B,8C,8D,9A,9B,9C,9D,10A,10B,10C,10D,11A,11B,11C,11D,12A,12B,12C,12D,13A,13B,13C,13D,13E,13F", 0, "\"5A\"", false, Apply::RfOff},
+  {"dab.{channel}.level_db", "dab", SettingType::Number, "dB", -60.0, 0.0, 0.1, "", 0, "-60", false, Apply::RfOff},
+  {"dab.{channel}.input_buffer_frames", "dab", SettingType::Integer, "frames", 8.0, 400.0, 1.0, "", 0, "20", false, Apply::RfOff},
+  {"dab.{channel}.sfn_enabled", "dab", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::RfOff},
+  {"dab.{channel}.sfn_delay_ms", "dab", SettingType::Integer, "ms", 0.0, 10000.0, 1.0, "", 0, "0", false, Apply::RfOff},
+  {"dab.{channel}.eti_output", "outputs", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::Live},
+  {"dab.{channel}.edi_enabled", "outputs", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::Live},
+  {"dab.{channel}.edi_transport", "outputs", SettingType::Enum, "", NAN, NAN, NAN, "UDP,TCP", 0, "\"UDP\"", false, Apply::Live},
+  {"dab.{channel}.edi_destination", "outputs", SettingType::Text, "", NAN, NAN, NAN, "", 253, "\"127.0.0.1\"", false, Apply::Live},
+  {"dab.{channel}.edi_port", "outputs", SettingType::Integer, "", 1.0, 65535.0, 1.0, "", 0, "12000", false, Apply::Live},
+  {"dab.{channel}.edi_pft", "outputs", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::Live},
+  {"dab.{channel}.edi_fec", "outputs", SettingType::Integer, "", 0.0, 5.0, 1.0, "", 0, "0", false, Apply::Live},
+  {"dab.{channel}.tist_enabled", "outputs", SettingType::Boolean, "", NAN, NAN, NAN, "", 0, "false", false, Apply::Live},
+  {"dab.{channel}.tist_offset_ms", "outputs", SettingType::Integer, "ms", 0.0, 10000.0, 1.0, "", 0, "0", false, Apply::Live},
+  {"reference.source", "reference", SettingType::Enum, "", NAN, NAN, NAN, "GNSS,EXTERNAL_10MHZ,EXTERNAL_1PPS,NONE", 0, "\"GNSS\"", false, Apply::RfOff},
+  {"system.name", "system", SettingType::Text, "", NAN, NAN, NAN, "", 40, "\"SYNWAVE\"", false, Apply::Live},
+  {"system.language", "system", SettingType::Enum, "", NAN, NAN, NAN, "en,es,de,fr,it,ja,zh,pt", 0, "\"en\"", false, Apply::Live},
+  {"system.telemetry_rate_hz", "system", SettingType::Integer, "Hz", 1.0, 10.0, 1.0, "", 0, "1", false, Apply::Live},
+  {"system.history_days", "system", SettingType::Integer, "d", 1.0, 365.0, 1.0, "", 0, "30", false, Apply::Live},
+  {"system.display_timeout_s", "system", SettingType::Integer, "s", 60.0, 1800.0, 10.0, "", 0, "300", false, Apply::Live},
+}};
+
+inline constexpr std::array<QuantityName, 46> kSettingNames{{
+    {"fm.{channel}.enabled", {"Channel in use", "Canal en uso", "Kanal in Benutzung", "Canal utilisé", "Canale in uso", "チャンネル使用", "启用频道", "Canal em uso"}},
+    {"fm.{channel}.frequency_hz", {"Frequency", "Frecuencia", "Frequenz", "Fréquence", "Frequenza", "周波数", "频率", "Frequência"}},
+    {"fm.{channel}.level_db", {"Output level", "Nivel de salida", "Ausgangspegel", "Niveau de sortie", "Livello di uscita", "出力レベル", "输出电平", "Nível de saída"}},
+    {"fm.{channel}.max_deviation_hz", {"Maximum deviation", "Desviación máxima", "Maximaler Hub", "Excursion maximale", "Deviazione massima", "最大周波数偏移", "最大频偏", "Desvio máximo"}},
+    {"fm.{channel}.preemphasis_us", {"Pre-emphasis", "Preénfasis", "Preemphase", "Préaccentuation", "Preenfasi", "プリエンファシス", "预加重", "Pré-ênfase"}},
+    {"fm.{channel}.stereo", {"Stereo", "Estéreo", "Stereo", "Stéréo", "Stereo", "ステレオ", "立体声", "Estéreo"}},
+    {"fm.{channel}.pilot_deviation_hz", {"Pilot deviation", "Desviación del piloto", "Pilottonhub", "Excursion du pilote", "Deviazione del pilota", "パイロット偏移", "导频频偏", "Desvio do piloto"}},
+    {"fm.{channel}.limiter", {"Peak limiter", "Limitador de picos", "Spitzenbegrenzer", "Limiteur de crête", "Limitatore di picco", "ピークリミッター", "峰值限制器", "Limitador de picos"}},
+    {"fm.{channel}.mpx_power_control", {"Multiplex power control", "Control de potencia MPX", "MPX-Leistungsregelung", "Régulation de puissance MPX", "Controllo della potenza MPX", "MPX電力制御", "MPX功率控制", "Controlo de potência MPX"}},
+    {"fm.{channel}.mpx_power_limit_dbr", {"Multiplex power limit", "Límite de potencia MPX", "MPX-Leistungsgrenze", "Limite de puissance MPX", "Limite di potenza MPX", "MPX電力上限", "MPX功率上限", "Limite de potência MPX"}},
+    {"fm.{channel}.source", {"Audio source", "Fuente de audio", "Audioquelle", "Source audio", "Sorgente audio", "音声ソース", "音频源", "Fonte de áudio"}},
+    {"fm.{channel}.backup_source", {"Backup source", "Fuente de reserva", "Reservequelle", "Source de secours", "Sorgente di riserva", "予備ソース", "备用源", "Fonte de reserva"}},
+    {"fm.{channel}.input_gain_db", {"Input gain", "Ganancia de entrada", "Eingangsverstärkung", "Gain d'entrée", "Guadagno di ingresso", "入力ゲイン", "输入增益", "Ganho de entrada"}},
+    {"fm.{channel}.silence_threshold_dbfs", {"Silence threshold", "Umbral de silencio", "Stilleschwelle", "Seuil de silence", "Soglia di silenzio", "無音しきい値", "静音阈值", "Limiar de silêncio"}},
+    {"fm.{channel}.silence_time_s", {"Time before silence is declared", "Tiempo para declarar silencio", "Zeit bis zur Stillemeldung", "Délai avant de déclarer le silence", "Tempo prima di dichiarare il silenzio", "無音判定までの時間", "判定静音的时间", "Tempo até declarar silêncio"}},
+    {"fm.{channel}.rds_enabled", {"RDS", "RDS", "RDS", "RDS", "RDS", "RDS", "RDS", "RDS"}},
+    {"fm.{channel}.rds_deviation_hz", {"RDS deviation", "Desviación del RDS", "RDS-Hub", "Excursion du RDS", "Deviazione RDS", "RDS偏移", "RDS频偏", "Desvio do RDS"}},
+    {"fm.{channel}.rds_pi", {"Programme identification (PI)", "Identificación de programa (PI)", "Programmkennung (PI)", "Identification de programme (PI)", "Identificazione del programma (PI)", "番組識別コード (PI)", "节目识别码 (PI)", "Identificação do programa (PI)"}},
+    {"fm.{channel}.rds_ps", {"Station name (PS)", "Nombre de emisora (PS)", "Sendername (PS)", "Nom de la station (PS)", "Nome dell'emittente (PS)", "局名 (PS)", "电台名称 (PS)", "Nome da estação (PS)"}},
+    {"fm.{channel}.rds_rt", {"Radio text (RT)", "Texto de radio (RT)", "Radiotext (RT)", "Texte radio (RT)", "Testo radio (RT)", "ラジオテキスト (RT)", "广播文本 (RT)", "Texto de rádio (RT)"}},
+    {"fm.{channel}.rds_pty", {"Programme type (PTY)", "Tipo de programa (PTY)", "Programmart (PTY)", "Type de programme (PTY)", "Tipo di programma (PTY)", "番組タイプ (PTY)", "节目类型 (PTY)", "Tipo de programa (PTY)"}},
+    {"fm.{channel}.rds_tp", {"Traffic programme (TP)", "Programa de tráfico (TP)", "Verkehrsfunksender (TP)", "Programme d'information routière (TP)", "Programma sul traffico (TP)", "交通番組 (TP)", "交通节目 (TP)", "Programa de trânsito (TP)"}},
+    {"fm.{channel}.rds_ta", {"Traffic announcement (TA)", "Anuncio de tráfico (TA)", "Verkehrsdurchsage (TA)", "Annonce routière (TA)", "Annuncio sul traffico (TA)", "交通情報放送中 (TA)", "交通公告 (TA)", "Anúncio de trânsito (TA)"}},
+    {"fm.{channel}.rds_ms", {"Music (not speech)", "Música (no voz)", "Musik (nicht Sprache)", "Musique (pas de parole)", "Musica (non parlato)", "音楽（会話ではない）", "音乐（非语音）", "Música (não fala)"}},
+    {"fm.{channel}.rds_af_mhz", {"Alternative frequencies (MHz)", "Frecuencias alternativas (MHz)", "Alternativfrequenzen (MHz)", "Fréquences alternatives (MHz)", "Frequenze alternative (MHz)", "代替周波数 (MHz)", "备用频率 (MHz)", "Frequências alternativas (MHz)"}},
+    {"dab.{channel}.enabled", {"Ensemble in use", "Conjunto en uso", "Ensemble in Benutzung", "Ensemble utilisé", "Ensemble in uso", "アンサンブル使用", "启用复用组", "Ensemble em uso"}},
+    {"dab.{channel}.block", {"Frequency block", "Bloque de frecuencia", "Frequenzblock", "Bloc de fréquence", "Blocco di frequenza", "周波数ブロック", "频率块", "Bloco de frequência"}},
+    {"dab.{channel}.level_db", {"Output level", "Nivel de salida", "Ausgangspegel", "Niveau de sortie", "Livello di uscita", "出力レベル", "输出电平", "Nível de saída"}},
+    {"dab.{channel}.input_buffer_frames", {"Input buffer", "Búfer de entrada", "Eingangspuffer", "Tampon d'entrée", "Buffer di ingresso", "入力バッファー", "输入缓冲区", "Memória de entrada"}},
+    {"dab.{channel}.sfn_enabled", {"Single frequency network", "Red de frecuencia única", "Gleichwellennetz", "Réseau à fréquence unique", "Rete a frequenza singola", "単一周波数ネットワーク", "单频网", "Rede de frequência única"}},
+    {"dab.{channel}.sfn_delay_ms", {"Network delay", "Retardo de red", "Netzverzögerung", "Retard réseau", "Ritardo di rete", "ネットワーク遅延", "网络时延", "Atraso de rede"}},
+    {"dab.{channel}.eti_output", {"ETI output", "Salida ETI", "ETI-Ausgang", "Sortie ETI", "Uscita ETI", "ETI出力", "ETI输出", "Saída ETI"}},
+    {"dab.{channel}.edi_enabled", {"EDI output", "Salida EDI", "EDI-Ausgang", "Sortie EDI", "Uscita EDI", "EDI出力", "EDI输出", "Saída EDI"}},
+    {"dab.{channel}.edi_transport", {"EDI transport", "Transporte EDI", "EDI-Transport", "Transport EDI", "Trasporto EDI", "EDIトランスポート", "EDI传输方式", "Transporte EDI"}},
+    {"dab.{channel}.edi_destination", {"EDI destination", "Destino EDI", "EDI-Ziel", "Destination EDI", "Destinazione EDI", "EDI送信先", "EDI目标地址", "Destino EDI"}},
+    {"dab.{channel}.edi_port", {"EDI port", "Puerto EDI", "EDI-Port", "Port EDI", "Porta EDI", "EDIポート", "EDI端口", "Porta EDI"}},
+    {"dab.{channel}.edi_pft", {"EDI fragmentation (PFT)", "Fragmentación EDI (PFT)", "EDI-Fragmentierung (PFT)", "Fragmentation EDI (PFT)", "Frammentazione EDI (PFT)", "EDIフラグメント化 (PFT)", "EDI分片 (PFT)", "Fragmentação EDI (PFT)"}},
+    {"dab.{channel}.edi_fec", {"EDI error correction (lost fragments recovered)", "Corrección de errores EDI (fragmentos recuperables)", "EDI-Fehlerkorrektur (wiederherstellbare Fragmente)", "Correction d'erreurs EDI (fragments récupérables)", "Correzione d'errore EDI (frammenti recuperabili)", "EDI誤り訂正（復元可能な欠落数）", "EDI纠错（可恢复分片数）", "Correção de erros EDI (fragmentos recuperáveis)"}},
+    {"dab.{channel}.tist_enabled", {"Time stamps (TIST)", "Marcas de tiempo (TIST)", "Zeitstempel (TIST)", "Horodatage (TIST)", "Marcature temporali (TIST)", "タイムスタンプ (TIST)", "时间戳 (TIST)", "Marcas temporais (TIST)"}},
+    {"dab.{channel}.tist_offset_ms", {"Time stamp offset", "Desfase de las marcas de tiempo", "Zeitstempelversatz", "Décalage de l'horodatage", "Scostamento delle marcature temporali", "タイムスタンプのオフセット", "时间戳偏移", "Desfasamento das marcas temporais"}},
+    {"reference.source", {"Preferred reference", "Referencia preferida", "Bevorzugte Referenz", "Référence préférée", "Riferimento preferito", "優先する基準信号", "首选参考源", "Referência preferida"}},
+    {"system.name", {"Unit name", "Nombre del equipo", "Gerätename", "Nom de l'équipement", "Nome dell'apparato", "装置名", "设备名称", "Nome do equipamento"}},
+    {"system.language", {"Language of the display", "Idioma de la pantalla", "Sprache der Anzeige", "Langue de l'écran", "Lingua del display", "画面の言語", "屏幕语言", "Idioma do ecrã"}},
+    {"system.telemetry_rate_hz", {"Readings per second", "Lecturas por segundo", "Messwerte pro Sekunde", "Mesures par seconde", "Letture al secondo", "1秒あたりの測定回数", "每秒读数次数", "Leituras por segundo"}},
+    {"system.history_days", {"Days of history kept", "Días de histórico guardados", "Aufbewahrte Verlaufstage", "Jours d'historique conservés", "Giorni di storico conservati", "履歴の保存日数", "历史数据保存天数", "Dias de histórico guardados"}},
+    {"system.display_timeout_s", {"Display session timeout", "Cierre de sesión de la pantalla por inactividad", "Abmeldung am Display bei Inaktivität", "Expiration de session de l'écran", "Scadenza della sessione del display", "画面セッションの自動終了", "屏幕会话超时", "Fim de sessão do ecrã por inatividade"}},
+}};
+
+inline constexpr std::array<QuantityName, 7> kSettingGroups{{
+    {"fm", {"FM transmission", "Emisión FM", "UKW-Aussendung", "Émission FM", "Trasmissione FM", "FM送信", "FM发射", "Emissão FM"}},
+    {"rds", {"RDS", "RDS", "RDS", "RDS", "RDS", "RDS", "RDS", "RDS"}},
+    {"audio", {"Audio input", "Entrada de audio", "Audioeingang", "Entrée audio", "Ingresso audio", "音声入力", "音频输入", "Entrada de áudio"}},
+    {"dab", {"DAB transmission", "Emisión DAB", "DAB-Aussendung", "Émission DAB", "Trasmissione DAB", "DAB送信", "DAB发射", "Emissão DAB"}},
+    {"outputs", {"ETI and EDI outputs", "Salidas ETI y EDI", "ETI- und EDI-Ausgänge", "Sorties ETI et EDI", "Uscite ETI ed EDI", "ETIとEDI出力", "ETI和EDI输出", "Saídas ETI e EDI"}},
+    {"reference", {"Reference", "Referencia", "Referenz", "Référence", "Riferimento", "基準信号", "参考", "Referência"}},
+    {"system", {"System", "Sistema", "System", "Système", "Sistema", "システム", "系统", "Sistema"}},
+}};
+
+inline constexpr std::array<LimitSpec, 52> kLimits{{
+  {"pa.forward_power", "W", {"", "", "", "", "0", "0", "0"}},
+  {"pa.reflected_power", "W", {"", "", "", "", "0", "0", "0"}},
+  {"pa.vswr", "ratio", {"", "", "1.5", "2", "0.1", "500", "5000"}},
+  {"pa.drain_voltage", "V", {"", "", "", "", "0", "0", "0"}},
+  {"pa.drain_current", "A", {"", "", "", "", "0", "0", "0"}},
+  {"pa.dc_power", "W", {"", "", "", "", "0", "0", "0"}},
+  {"pa.efficiency", "%", {"", "", "", "", "0", "0", "0"}},
+  {"pa.input_level", "dBm", {"", "", "", "", "0", "0", "0"}},
+  {"pa.module_temperature", "degC", {"", "", "70", "85", "3", "5000", "10000"}},
+  {"pa.heatsink_temperature", "degC", {"", "", "65", "80", "3", "5000", "10000"}},
+  {"psu.input_voltage", "V", {"", "", "", "", "0", "0", "0"}},
+  {"psu.output_voltage", "V", {"", "", "", "", "0", "0", "0"}},
+  {"psu.output_current", "A", {"", "", "", "", "0", "0", "0"}},
+  {"psu.output_power", "W", {"", "", "", "", "0", "0", "0"}},
+  {"psu.temperature", "degC", {"", "", "65", "80", "3", "5000", "10000"}},
+  {"supply.input_voltage", "V", {"", "", "", "", "0", "0", "0"}},
+  {"supply.input_current", "A", {"", "", "", "", "0", "0", "0"}},
+  {"supply.input_power", "W", {"", "", "", "", "0", "0", "0"}},
+  {"supply.total_power", "W", {"", "", "", "", "0", "0", "0"}},
+  {"supply.energy", "kWh", {"", "", "", "", "0", "0", "0"}},
+  {"supply.rail_voltage", "V", {"", "", "", "", "0", "0", "0"}},
+  {"supply.rail_current", "A", {"", "", "", "", "0", "0", "0"}},
+  {"supply.rail_power", "W", {"", "", "", "", "0", "0", "0"}},
+  {"thermal.board_temperature", "degC", {"", "", "60", "75", "3", "5000", "10000"}},
+  {"thermal.compute_temperature", "degC", {"", "", "70", "85", "3", "5000", "10000"}},
+  {"thermal.fpga_temperature", "degC", {"", "", "75", "90", "3", "5000", "10000"}},
+  {"thermal.dac_temperature", "degC", {"", "", "60", "75", "3", "5000", "10000"}},
+  {"thermal.clock_temperature", "degC", {"", "", "", "", "3", "5000", "10000"}},
+  {"thermal.inlet_temperature", "degC", {"", "", "40", "50", "3", "5000", "10000"}},
+  {"thermal.outlet_temperature", "degC", {"", "", "55", "65", "3", "5000", "10000"}},
+  {"fans.speed", "rpm", {"300", "800", "", "", "100", "5000", "5000"}},
+  {"fans.command", "%", {"", "", "", "", "0", "0", "0"}},
+  {"fans.current", "A", {"", "", "", "", "0", "0", "0"}},
+  {"frequency.carrier", "Hz", {"", "", "", "", "0", "0", "0"}},
+  {"frequency.carrier_error", "Hz", {"-2000", "-200", "200", "2000", "20", "2000", "5000"}},
+  {"frequency.output_level", "dBm", {"", "", "", "", "0", "0", "0"}},
+  {"frequency.reference_error", "ppb", {"", "-100", "100", "", "10", "10000", "30000"}},
+  {"frequency.holdover_age", "s", {"", "", "", "", "0", "0", "0"}},
+  {"frequency.gnss_satellites", "count", {"", "", "", "", "0", "0", "0"}},
+  {"system.uptime", "s", {"", "", "", "", "0", "0", "0"}},
+  {"system.cpu_load", "%", {"", "", "90", "", "5", "30000", "30000"}},
+  {"system.storage_free", "%", {"5", "10", "", "", "2", "0", "0"}},
+  {"fm.deviation_peak", "Hz", {"", "", "75000", "77000", "500", "1000", "5000"}},
+  {"fm.pilot_deviation", "Hz", {"", "6000", "7500", "", "100", "2000", "5000"}},
+  {"fm.rds_deviation", "Hz", {"", "", "", "", "0", "0", "0"}},
+  {"fm.mpx_power", "dBr", {"", "", "0.5", "3", "0.5", "60000", "60000"}},
+  {"fm.audio_level_left", "dBFS", {"", "-60", "", "", "3", "10000", "2000"}},
+  {"fm.audio_level_right", "dBFS", {"", "-60", "", "", "3", "10000", "2000"}},
+  {"dab.capacity_used", "CU", {"", "", "", "", "0", "0", "0"}},
+  {"dab.lost_frames", "count", {"", "", "", "", "0", "0", "0"}},
+  {"dab.edi_lost_packets", "count", {"", "", "", "", "0", "0", "0"}},
+  {"dab.mer", "dB", {"20", "27", "", "", "1", "5000", "10000"}},
 }};
 
 }  // namespace synwave::hmi

@@ -318,6 +318,11 @@ void Ui::ask(Question question) {
         case Question::Restart: words = Text::restart_q; break;
         case Question::Reset: words = Text::reset_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
+        case Question::Write:
+            words = pending_key_.empty()                ? Text::cfg_rollback_q
+                    : pending_apply_ == Apply::LiveGap ? Text::cfg_apply_gap_q
+                                                       : Text::cfg_apply_q;
+            break;
     }
     lv_obj_t* asked = label(dialog_, tr(as_int(words)), 1, colors.text);
     lv_label_set_long_mode(asked, LV_LABEL_LONG_WRAP);
@@ -336,6 +341,13 @@ void Ui::ask(Question question) {
                 case Question::Restart: actions_.restart(); break;
                 case Question::Reset: actions_.reset(); break;
                 case Question::PlainHttp: actions_.set_allow_http(true); break;
+                case Question::Write:
+                    if (actions_.write) {
+                        // the person has just confirmed: what is not a live change carries it to the server
+                        actions_.write(pending_key_, pending_literal_, model_.detail.equipment.generation,
+                                       pending_key_.empty() || pending_apply_ != Apply::Live);
+                    }
+                    break;
             }
         },
         colors.accent, colors.on_accent);
@@ -363,7 +375,7 @@ void Ui::show_dab(std::size_t tab) {
 
 void Ui::show(Page page) {
     if (actions_.watch) {
-        actions_.watch(page == Page::Fm ? 1 : (page == Page::Dab ? 2 : 0));
+        actions_.watch(page == Page::Fm ? 1 : (page == Page::Dab ? 2 : (page == Page::Config ? 3 : 0)));
     }
     if (page_ == Page::Update && page != Page::Update && model_.update == UpdatePhase::Waiting && actions_.receive) {
         actions_.receive(false);
@@ -411,14 +423,15 @@ void Ui::rebuild() {
     lv_obj_set_pos(menu, 0, kBar);
     lv_obj_set_size(menu, kMenu, BOARD_H - kBar);
     lv_obj_set_style_pad_all(menu, 6, 0);
-    lv_obj_set_style_pad_row(menu, 5, 0);
+    lv_obj_set_style_pad_row(menu, 4, 0);
     lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
     const std::pair<Page, Text> pages[] = {
         {Page::Status, Text::nav_home},     {Page::Transmitter, Text::nav_tx}, {Page::Power, Text::nav_pa},
         {Page::Fm, Text::nav_fm},
         {Page::Dab, Text::nav_dab},         {Page::Alarms, Text::nav_alarms},
-        {Page::Network, Text::nav_network}, {Page::System, Text::nav_system},  {Page::Update, Text::nav_update},
+        {Page::Config, Text::nav_config},   {Page::Network, Text::nav_network}, {Page::System, Text::nav_system},
+        {Page::Update, Text::nav_update},
         {Page::Settings, Text::nav_settings}};
     for (const auto& entry : pages) {
         const bool here = entry.first == page_;
@@ -426,7 +439,7 @@ void Ui::rebuild() {
                                 here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
         lv_obj_set_style_text_font(lv_obj_get_child(item, 0), font_of(model_.settings.language, 0), 0);
         lv_obj_set_style_pad_all(item, 4, 0);
-        lv_obj_set_size(item, LV_PCT(100), 48);
+        lv_obj_set_size(item, LV_PCT(100), 44);
     }
 
     content_ = lv_obj_create(screen);
@@ -485,6 +498,16 @@ std::string Ui::page_key() const {
             break;
         case Page::Settings:
             break;
+        case Page::Config: {
+            const SettingsView& e = m.detail.equipment;
+            add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(m.detail.valid) +
+                std::to_string(m.detail.simulated));
+            add(std::to_string(config_group_) + "," + std::to_string(config_channel_) + "," + std::to_string(config_quantity_));
+            add(std::to_string(e.valid) + std::to_string(e.rf_off) + std::to_string(e.can_rollback) +
+                std::to_string(m.may_configure) + std::to_string(m.may_programme) + std::to_string(m.code_set));
+            add(std::to_string(static_cast<int>(m.write)) + m.write_why);
+            break;
+        }
         case Page::Power:
         case Page::Transmitter:
         case Page::Fm:
@@ -569,6 +592,7 @@ void Ui::build_page() {
         case Page::Power: build_power(); break;
         case Page::Fm: build_fm(); break;
         case Page::Dab: build_dab(); break;
+        case Page::Config: build_config(); break;
         case Page::Alarms: build_alarms(); break;
         case Page::Network: build_network(); break;
         case Page::System: build_system(); break;
