@@ -773,6 +773,7 @@ std::string Ui::page_key() const {
                 std::to_string(m.detail.simulated));
             add(std::to_string(config_group_) + "," + std::to_string(config_channel_) + "," + std::to_string(config_quantity_));
             add(std::to_string(e.valid) + std::to_string(e.rf_off) + std::to_string(e.can_rollback) +
+                std::to_string(e.history_space.valid) +
                 std::to_string(m.may_configure) + std::to_string(m.may_programme) + std::to_string(m.code_set));
             add(std::to_string(static_cast<int>(m.write)) + m.write_why + m.user + std::to_string(m.pin_mode));
             break;

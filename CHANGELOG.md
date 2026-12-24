@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Disk used by the history
+
+- **The equipment settings say what the history takes on the disk**, under the days of history kept: the space used, the space a day and the days the disk has room for, in the eight languages, as SYNWAVE-STUDIO does. Read only, shown only when the server reports it. Fonts generated again, no new glyph. Host tests and simulator pictures only.
+
 ### A clearer screen at a glance
 
 - **The transmitter states are said in the eight languages.** The page shows where the unit is in large letters, coloured by what it means, and the state of the transmitter, the RF condition, the permission and the last order in words with the code of the server beside them; alarm severities, station sources and audio input states are translated too. A code the screen does not know is shown as it came.

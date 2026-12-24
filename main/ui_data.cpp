@@ -893,6 +893,15 @@ void Ui::build_config() {
         if (!permitted || blocked || !may_order || model_.write == WritePhase::Sending) {
             lv_obj_add_state(change, LV_STATE_DISABLED);
         }
+        if (field.key == "system.history_days" && equipment.history_space.valid) {
+            lv_obj_t* room = label(box, "", 0, colors.muted);
+            lv_label_set_long_mode(room, LV_LABEL_LONG_WRAP);
+            lv_obj_set_width(room, LV_PCT(100));
+            live(room, [this, &colors] {
+                return std::make_pair(history_space_line(model_.detail.equipment.history_space, model_.settings.language),
+                                      colors.muted);
+            });
+        }
         if (!permitted || blocked) {
             lv_obj_t* why = label(box, tr(as_int(!permitted ? Text::cfg_no_permission : Text::cfg_rf_off_only)), 0, colors.warning);
             lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
