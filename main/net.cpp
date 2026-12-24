@@ -35,6 +35,7 @@ constexpr std::size_t kMaxWaterfall = 1024 * 1024;  // 60 spectra of 1024 levels
 constexpr std::uint32_t kPollMs = 1000;
 constexpr std::uint32_t kHistoryMs = 10000;
 constexpr std::uint32_t kAnalyzerMs = 2000;
+constexpr std::uint64_t kWaterfallAgainMs = 60000;  // after an answer too large, before it is asked again
 constexpr std::uint32_t kNoticesMs = 5000;
 constexpr std::uint32_t kStreamsMs = 1000;  // the meters of the streaming stations
 constexpr std::uint32_t kPanelMs = 10000;       // how often the settings of the server for the screen are asked
@@ -125,8 +126,10 @@ void use_pin(esp_http_client_config_t& config) {
 }
 
 // The body of the answer when its status is the wanted one (0: whatever it is), otherwise empty. A redirect is never followed: the token
-// goes only to the address that was set, and over HTTPS only to the certificate that was paired.
-std::string ask(const Settings& s, const char* path, const std::string* body, int wanted, std::size_t most = kMaxAnswer) {
+// goes only to the address that was set, and over HTTPS only to the certificate that was paired. `too_long` says that the answer was left
+// out because it is longer than `most`.
+std::string ask(const Settings& s, const char* path, const std::string* body, int wanted, std::size_t most = kMaxAnswer,
+                bool* too_long = nullptr) {
     const std::string url = server_base(s) + path;
     esp_http_client_config_t config = {};
     config.url = url.c_str();
@@ -156,6 +159,9 @@ std::string ask(const Settings& s, const char* path, const std::string* body, in
         int got = 0;
         while ((got = esp_http_client_read(client, chunk, sizeof chunk)) > 0 && answer.size() < most) {
             answer.append(chunk, static_cast<std::size_t>(got));
+        }
+        if (too_long != nullptr) {
+            *too_long = got > 0;
         }
         if (got != 0 || !esp_http_client_is_complete_data_received(client)) {
             answer.clear();  // cut or too long
@@ -316,8 +322,20 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
                     view.waterfall = g_analyzer.waterfall;
                 }
             }
-            if (view.waterfall.rows == 0) {
-                view.waterfall = parse_waterfall(ask(s, "/api/v1/analyzer/waterfall", nullptr, 200, kMaxWaterfall));
+            // an answer too large is not downloaded again at once: only an older server gives one
+            static std::uint64_t refused_ms = 0;
+            static unsigned refused_generation = 0;
+            if (view.waterfall.rows == 0 && refused_ms != 0 && refused_generation == generation && now_ms() - refused_ms < kWaterfallAgainMs) {
+                view.waterfall.too_large = true;
+            } else if (view.waterfall.rows == 0) {
+                // already cut to what the screen draws; an older server ignores this and answers whole
+                const std::string path = "/api/v1/analyzer/waterfall?rows=" + std::to_string(kWaterfallRows) +
+                                         "&cols=" + std::to_string(kWaterfallCols);
+                bool too_long = false;
+                view.waterfall = parse_waterfall(ask(s, path.c_str(), nullptr, 200, kMaxWaterfall, &too_long));
+                view.waterfall.too_large = view.waterfall.too_large || too_long;
+                refused_ms = view.waterfall.too_large ? now_ms() : 0;
+                refused_generation = generation;
             }
         }
         const std::lock_guard<std::mutex> lock(g_lock);

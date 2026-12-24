@@ -288,4 +288,20 @@ inline constexpr std::array<LimitSpec, 55> kLimits{{
   {"dab.mer", "dB", {"20", "27", "", "", "1", "5000", "10000"}},
 }};
 
+inline constexpr std::array<QuantityName, 13> kStateNames{{
+    {"BOOT_SAFE", {"Safe start", "Arranque seguro", "Sicherer Start", "Démarrage sûr", "Avvio sicuro", "安全起動", "安全启动", "Arranque seguro"}},
+    {"DISCOVERY", {"Detecting hardware", "Detectando el hardware", "Hardware-Erkennung", "Détection du matériel", "Rilevamento hardware", "ハードウェア検出中", "正在检测硬件", "A detetar o hardware"}},
+    {"SELF_TEST", {"Self-test", "Autocomprobación", "Selbsttest", "Autotest", "Autotest", "自己診断", "自检", "Autoteste"}},
+    {"DISARMED_READY", {"Ready, disarmed", "Listo, desarmado", "Bereit, nicht scharf", "Prêt, désarmé", "Pronto, disarmato", "準備完了（非アーム）", "就绪（未解除保护）", "Pronto, desarmado"}},
+    {"CONFIG_STAGING", {"Preparing changes", "Preparando cambios", "Änderungen werden vorbereitet", "Préparation des modifications", "Preparazione delle modifiche", "変更を準備中", "正在准备更改", "A preparar alterações"}},
+    {"CONFIG_VALIDATING", {"Checking changes", "Comprobando cambios", "Änderungen werden geprüft", "Vérification des modifications", "Verifica delle modifiche", "変更を検証中", "正在检查更改", "A verificar alterações"}},
+    {"CONFIG_PREPARING", {"Preparing subsystems", "Preparando subsistemas", "Teilsysteme werden vorbereitet", "Préparation des sous-systèmes", "Preparazione dei sottosistemi", "サブシステムを準備中", "正在准备子系统", "A preparar subsistemas"}},
+    {"CONFIG_COMMITTING", {"Applying changes", "Aplicando cambios", "Änderungen werden angewendet", "Application des modifications", "Applicazione delle modifiche", "変更を適用中", "正在应用更改", "A aplicar alterações"}},
+    {"ARM_PENDING", {"Arming requested", "Armado solicitado", "Scharfschaltung angefordert", "Armement demandé", "Armamento richiesto", "アーム要求中", "已请求解除保护", "Armamento pedido"}},
+    {"ARMED_MUTED", {"Armed, muted", "Armado, silenciado", "Scharf, stumm", "Armé, muet", "Armato, muto", "アーム済み（ミュート）", "已解除保护（静音）", "Armado, silenciado"}},
+    {"TX_ACTIVE", {"On air", "Emitiendo", "Auf Sendung", "À l'antenne", "In onda", "送信中", "正在发射", "No ar"}},
+    {"FAULT_LATCHED", {"Latched fault", "Fallo enclavado", "Verriegelter Fehler", "Défaut verrouillé", "Guasto bloccato", "故障ラッチ", "故障锁定", "Falha retida"}},
+    {"RECOVERY_CHECK", {"Recovery check", "Comprobación de recuperación", "Wiederherstellungsprüfung", "Contrôle de reprise", "Controllo di ripristino", "復旧確認中", "恢复检查", "Verificação de recuperação"}},
+}};
+
 }  // namespace synwave::hmi
