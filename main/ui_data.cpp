@@ -903,7 +903,7 @@ void Ui::build_analyzer(bool dab) {
         note(std::string(tr(as_int(Text::an_no_answer))) + "  (" + a.link + ")", colors.warning);
         return;
     }
-    if (a.simulated) {
+    if (a.simulated && !model_.detail.simulated) {  // the page already says so
         note(tr(as_int(Text::simulated)), colors.warning);
     }
     if (a.stale) {
@@ -1001,7 +1001,7 @@ void Ui::build_history() {
         note(tr(as_int(Text::hi_none)), colors.muted);
         return;
     }
-    if (h.simulated) {
+    if (h.simulated && !model_.detail.simulated) {  // the page already says so
         note(tr(as_int(Text::simulated)), colors.warning);
     }
     const auto written = [&ask, &h](double number) {
