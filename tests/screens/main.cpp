@@ -308,6 +308,7 @@ int main(int argc, char** argv) {
         over_usb.list = sample_list(ListKind::Alarms);
         ui.show(Page::Alarms);
         ui.update(over_usb);
+        ui.update(over_usb);  // the change of source asks for the list again; the next reading has it
         save(out, head + "alarms-usb");
         for (int step = 0; step < kSetupSteps; ++step) {
             Model setup = m;
