@@ -25,6 +25,7 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -89,7 +90,7 @@ std::string http_get(const LinkConfig& cfg, const std::string& token, const char
 }
 
 // The server is read in its own thread: a slow answer never delays a mute.
-class ServerSource final : public StateSource {
+class ServerSource final : public StateSource, public ListSource {
 public:
     explicit ServerSource(const LinkConfig& cfg) : cfg_(cfg), thread_([this] { run(); }) {}
     ~ServerSource() override {
@@ -102,6 +103,22 @@ public:
     StateReport latest(std::uint64_t now) override {
         const std::lock_guard<std::mutex> lock(mutex_);
         return cache_.get(std::max(now, set_ms_));
+    }
+
+    void want(ListKind kind) override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (kind != wanted_) {
+            wanted_ = kind;
+            list_body_.clear();
+        }
+    }
+
+    std::optional<std::string> body(ListKind kind, std::uint64_t now) override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (kind != wanted_ || list_body_.empty() || now > list_ms_ + 2 * cfg_.poll_ms + 1000) {
+            return std::nullopt;
+        }
+        return list_body_;
     }
 
 private:
@@ -122,14 +139,33 @@ private:
                 cache_.set(report, asked);  // the age counts from before the question
                 set_ms_ = asked;
             }
-            for (std::uint32_t waited = 0; waited < cfg_.poll_ms && !stop_; waited += 100) {
+            const ListKind kind = wanted();
+            if (kind != ListKind::None && !token.empty() && token.find_first_of("\r\n ") == std::string::npos) {
+                const std::uint64_t list_asked = now_ms();
+                std::string list = http_get(cfg_, token, path_of(kind));
+                const std::lock_guard<std::mutex> lock(mutex_);
+                if (kind == wanted_) {
+                    list_body_ = std::move(list);
+                    list_ms_ = list_asked;
+                }
+            }
+            // a list the screen has just asked for is not left waiting for the next reading
+            for (std::uint32_t waited = 0; waited < cfg_.poll_ms && !stop_ && wanted() == kind; waited += 100) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
         }
     }
 
+    ListKind wanted() {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return wanted_;
+    }
+
     const LinkConfig cfg_;
     std::mutex mutex_;
+    ListKind wanted_ = ListKind::None;
+    std::string list_body_;
+    std::uint64_t list_ms_ = 0;
     CachedSource cache_;
     std::uint64_t set_ms_ = 0;
     std::atomic<bool> stop_{false};
@@ -201,7 +237,7 @@ int main(int argc, char** argv) {
     } else {
         supervisor = std::make_unique<ChannelSupervisor>(channel);
     }
-    LinkService service(source, *supervisor);
+    LinkService service(source, *supervisor, &source);
     int fd = -1;
     std::uint64_t retry_ms = 1000;  // 1 to 30 s, growing while the display does not answer
     while (g_stop == 0) {

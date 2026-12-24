@@ -176,7 +176,20 @@ Model sample() {
 "fm.1.frequency_hz":100500000,"fm.1.rds_ps":"SYNWAVE","dab.1.block":"5A"}}})json");
     m.may_configure = true;
     m.may_programme = true;
+    m.can_sign_in = true;
     return m;
+}
+
+// Made-up rows in the shape of the server, read by the same code as the real ones.
+ListPage sample_list(ListKind kind) {
+    const char* body = kind == ListKind::Stations
+        ? R"({"status":"ok","data":{"programs":[{"id":"fm1","name":"Station One","kind":"fm","selected":"auto","source":"primary"},
+{"id":"dab1","name":"Ensemble One","kind":"dab","selected":"backup","source":"backup"}]}})"
+        : (kind == ListKind::Inputs
+               ? R"({"status":"ok","data":{"streams":[{"id":"main","name":"Main","kind":"rtp","address":"239.10.0.1","state":"ok"},
+{"id":"spare","name":"Spare","kind":"aes67","address":"239.10.0.2","state":"lost"}]}})"
+               : R"({"status":"ok","data":{"alarms":[{"alarm_id":"1","code":"SENSOR_FAULT","severity":"WARNING","updated_at":"2030-01-02T10:15:00Z","active":true}]}})");
+    return *page_from_server(kind, body, 0, kScreenRows);
 }
 
 // Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.
@@ -253,6 +266,7 @@ int main(int argc, char** argv) {
 
     const char* const pages[] = {"status", "transmitter", "power", "fm", "dab", "alarms", "equipment",
                                  "network", "system", "update", "settings"};
+    static_assert(static_cast<int>(Page::Stations) == 11, "the pages above are in the order of Page");
     constexpr int kPages = 11;
     for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
         Model m = sample();
@@ -268,6 +282,54 @@ int main(int argc, char** argv) {
             ui.update(m);
             save(out, head + "power-" + std::string(kPowerParts[part].title));
         }
+        Model listed = m;
+        listed.code_set = true;
+        listed.list_state = ListState::Ready;
+        listed.list = sample_list(ListKind::Stations);
+        ui.show_stations(false);
+        ui.update(listed);
+        save(out, head + "stations");
+        ui.ask(Question::Source);
+        save(out, head + "stations-question");
+        listed.list = sample_list(ListKind::Inputs);
+        ui.show_stations(true);
+        ui.update(listed);
+        save(out, head + "stations-inputs");
+        Model lost = listed;
+        lost.list = ListPage();
+        lost.list_state = ListState::Unavailable;
+        ui.update(lost);
+        save(out, head + "stations-unavailable");
+        Model over_usb = m;
+        over_usb.server_set = false;
+        over_usb.detail = Details();
+        over_usb.list_usb = true;
+        over_usb.list_state = ListState::Ready;
+        over_usb.list = sample_list(ListKind::Alarms);
+        ui.show(Page::Alarms);
+        ui.update(over_usb);
+        ui.update(over_usb);  // the change of source asks for the list again; the next reading has it
+        save(out, head + "alarms-usb");
+        for (int step = 0; step < kSetupSteps; ++step) {
+            Model setup = m;
+            setup.settings.setup_step = step;
+            ui.show(Page::Setup);
+            ui.update(setup);
+            save(out, head + "setup-" + std::to_string(step + 1));
+        }
+        Model signed_in = m;
+        signed_in.user = "maria";
+        ui.show(Page::System);
+        ui.update(signed_in);
+        save(out, head + "system-signed-in");
+        Model refused = m;
+        refused.account = AccountNote::Wait;
+        ui.update(refused);
+        save(out, head + "system-sign-wait");
+        ui.account_window(false);
+        save(out, head + "sign-in");
+        ui.account_window(true);
+        save(out, head + "set-pin");
         ui.show_power(0);
         ui.show_fm(1);
         ui.update(m);

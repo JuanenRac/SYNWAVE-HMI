@@ -108,4 +108,78 @@ inline std::string holdover_command(std::string_view command_id, std::string_vie
            json::quote(time.empty() ? std::string_view("1970-01-01T00:00:00Z") : time) + ",\"parameters\":{\"confirm\":true}}";
 }
 
+// The person signed in on the screen, as the sign in answers. The server limits what such a session may do.
+struct Session {
+    std::string token;
+    std::string actor;
+};
+
+// The session of POST /api/auth/pin-login or /api/auth/login; empty when the server refused.
+inline Session parse_session(std::string_view body) {
+    Session session;
+    const auto doc = json::parse(body);
+    const json::Value* data = doc && doc->string_at("status") == "ok" ? doc->find("data") : nullptr;
+    if (data == nullptr) {
+        return session;
+    }
+    const std::string_view token = data->string_at("token");
+    if (token.size() > 127 || token.find_first_of(" \r\n") != std::string_view::npos) {
+        return session;
+    }
+    session.token = token;
+    session.actor = data->string_at("actor");
+    if (session.actor.empty()) {
+        session.token.clear();
+    }
+    return session;
+}
+
+// What the screen says about signing in.
+enum class AccountNote { None, Busy, Failed, Wait, Off, Saved };
+
+inline AccountNote account_note(std::string_view body) {
+    const auto doc = json::parse(body);
+    const json::Value* error = doc ? doc->find("error") : nullptr;
+    if (error == nullptr) {
+        return AccountNote::Failed;
+    }
+    if (error->string_at("code") == "RATE_LIMITED") {
+        return AccountNote::Wait;
+    }
+    const json::Value* details = error->find("details");
+    return details != nullptr && details->string_at("reason") == "panel_pin_off" ? AccountNote::Off : AccountNote::Failed;
+}
+
+// A PIN of the server: 6 to 12 digits.
+inline bool valid_pin(std::string_view value) {
+    return value.size() >= 6 && value.size() <= 12 && value.find_first_not_of("0123456789") == std::string_view::npos;
+}
+
+inline std::string pin_login_body(std::string_view user, std::string_view pin) {
+    return "{\"user\":" + json::quote(user) + ",\"pin\":" + json::quote(pin) + "}";
+}
+
+inline std::string password_login_body(std::string_view user, std::string_view password) {
+    return "{\"user\":" + json::quote(user) + ",\"password\":" + json::quote(password) + "}";
+}
+
+inline std::string set_pin_body(std::string_view password, std::string_view pin) {
+    return "{\"password\":" + json::quote(password) + ",\"pin\":" + json::quote(pin) + "}";
+}
+
+// The body of POST /api/v1/programs/{id}/source: which source feeds a station. Sent only after a person confirmed it.
+inline std::string source_command(std::string_view command_id, std::string_view actor, std::string_view time,
+                                  std::string_view program, std::string_view source) {
+    return "{\"command_id\":" + json::quote(command_id) + ",\"actor\":" + json::quote(actor) + ",\"target\":" +
+           json::quote(program) + ",\"action\":\"programs.source\",\"timestamp_utc\":" +
+           json::quote(time.empty() ? std::string_view("1970-01-01T00:00:00Z") : time) +
+           ",\"parameters\":{\"source\":" + json::quote(source) + "}}";
+}
+
+// An identifier that may be part of a path of the server.
+inline bool path_word(std::string_view id) {
+    return !id.empty() && id.size() <= 64 &&
+           id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") == std::string_view::npos;
+}
+
 }  // namespace synwave::hmi

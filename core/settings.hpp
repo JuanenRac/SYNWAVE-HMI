@@ -24,6 +24,7 @@ constexpr std::size_t kMaxSsid = 32;
 constexpr std::size_t kMaxWifiPassword = 63;
 constexpr std::size_t kMaxServerUrl = 127;
 constexpr std::size_t kMaxToken = 127;
+constexpr int kSetupSteps = 6;  // of the setup assistant; the last one says it is finished
 
 struct Settings {
     int language = 0;
@@ -38,6 +39,7 @@ struct Settings {
     Source source = Source::Usb;
     bool update_github = false;
     bool update_package = false;
+    int setup_step = 0;  // where the setup assistant was left
 };
 
 constexpr int clamp_brightness(int value) {

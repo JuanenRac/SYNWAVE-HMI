@@ -205,6 +205,15 @@ void Ui::close_dialog() {
 
 void Ui::ask_code(Question next) { keypad(false, next); }
 
+// A person signed in only confirms; otherwise the technician code comes first.
+void Ui::protect(Question next) {
+    if (!model_.user.empty()) {
+        ask(next);
+    } else {
+        ask_code(next);
+    }
+}
+
 void Ui::define_code() { keypad(true, Question::Install); }
 
 // The keypad covers the lower part, the fields the upper one.
@@ -319,6 +328,7 @@ void Ui::ask(Question question) {
         case Question::Install: words = Text::upd_question; break;
         case Question::Restart: words = Text::restart_q; break;
         case Question::Reset: words = Text::reset_q; break;
+        case Question::Source: words = Text::source_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
         case Question::Write:
             words = pending_key_.empty()                ? Text::cfg_rollback_q
@@ -344,6 +354,11 @@ void Ui::ask(Question question) {
                 case Question::Install: actions_.install_update(); break;
                 case Question::Restart: actions_.restart(); break;
                 case Question::Reset: actions_.reset(); break;
+                case Question::Source:
+                    if (actions_.select_source) {
+                        actions_.select_source(pending_key_, pending_literal_);
+                    }
+                    break;
                 case Question::PlainHttp: actions_.set_allow_http(true); break;
                 case Question::Write:
                     if (actions_.write) {
@@ -385,7 +400,31 @@ void Ui::show(Page page) {
         actions_.receive(false);
     }
     page_ = page;
+    list_offset_ = 0;
+    open_list(0);
     rebuild();
+}
+
+ListKind Ui::page_list() const {
+    if (page_ == Page::Stations) {
+        return inputs_tab_ ? ListKind::Inputs : ListKind::Stations;
+    }
+    // with a server the alarms page has its own, fuller, reading
+    return page_ == Page::Alarms && !model_.server_set ? ListKind::Alarms : ListKind::None;
+}
+
+void Ui::open_list(std::size_t offset) {
+    list_offset_ = offset;
+    model_.list = ListPage();  // the rows of another page are not left on this one
+    model_.list_state = page_list() == ListKind::None ? ListState::Idle : ListState::Waiting;
+    if (actions_.open_list) {
+        actions_.open_list(page_list(), offset);
+    }
+}
+
+void Ui::show_stations(bool inputs) {
+    inputs_tab_ = inputs;
+    show(Page::Stations);
 }
 
 void Ui::rebuild() {
@@ -417,23 +456,26 @@ void Ui::rebuild() {
     lv_obj_set_style_text_font(brand, &synwave_font_latin_m, 0);
     lv_obj_set_style_text_letter_space(brand, 6, 0);
     lv_obj_align(brand, LV_ALIGN_LEFT_MID, 20, 0);
-    lv_obj_t* sub = label(bar, tr(as_int(Text::subtitle)), 0, colors.muted);
-    lv_obj_align(sub, LV_ALIGN_LEFT_MID, 220, 0);
     link_label_ = label(bar, "", 0, colors.muted);
-    lv_obj_align(link_label_, LV_ALIGN_RIGHT_MID, -20, 0);
+    // the request to mute is on every page; the first one has it large
+    mute_bar_ = button(bar, tr(as_int(Text::mute_btn)), [this] { ask(Question::Mute); }, colors.accent, colors.on_accent);
+    lv_obj_set_style_pad_ver(mute_bar_, 6, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(mute_bar_, 0), font_of(model_.settings.language, 0), 0);
+    lv_obj_set_height(mute_bar_, 46);
+    lv_obj_align(mute_bar_, LV_ALIGN_RIGHT_MID, -12, 0);
 
     lv_obj_t* menu = lv_obj_create(screen);
     plain(menu);
     lv_obj_set_pos(menu, 0, kBar);
     lv_obj_set_size(menu, kMenu, BOARD_H - kBar);
     lv_obj_set_style_pad_all(menu, 6, 0);
-    lv_obj_set_style_pad_row(menu, 4, 0);
+    lv_obj_set_style_pad_row(menu, 3, 0);
     lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
     const std::pair<Page, Text> pages[] = {
         {Page::Status, Text::nav_home},     {Page::Transmitter, Text::nav_tx}, {Page::Power, Text::nav_pa},
         {Page::Fm, Text::nav_fm},
-        {Page::Dab, Text::nav_dab},         {Page::Alarms, Text::nav_alarms},
+        {Page::Dab, Text::nav_dab},         {Page::Stations, Text::nav_stations}, {Page::Alarms, Text::nav_alarms},
         {Page::Config, Text::nav_config},   {Page::Network, Text::nav_network}, {Page::System, Text::nav_system},
         {Page::Update, Text::nav_update},
         {Page::Settings, Text::nav_settings}};
@@ -443,7 +485,7 @@ void Ui::rebuild() {
                                 here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
         lv_obj_set_style_text_font(lv_obj_get_child(item, 0), font_of(model_.settings.language, 0), 0);
         lv_obj_set_style_pad_all(item, 4, 0);
-        lv_obj_set_size(item, LV_PCT(100), 44);
+        lv_obj_set_size(item, LV_PCT(100), 41);
     }
 
     content_ = lv_obj_create(screen);
@@ -459,7 +501,13 @@ void Ui::show_link() {
     const std::string source = tr(as_int(model_.settings.source == Source::Usb ? Text::src_usb : Text::src_net));
     lv_label_set_text(link_label_,
                       (source + ": " + tr(as_int(model_.linked ? Text::link_ok : Text::link_none))).c_str());
-    lv_obj_align(link_label_, LV_ALIGN_RIGHT_MID, -20, 0);
+    lv_obj_update_layout(mute_bar_);
+    lv_obj_align(link_label_, LV_ALIGN_RIGHT_MID, -(lv_obj_get_width(mute_bar_) + 32), 0);
+    if (model_.can_mute) {
+        lv_obj_remove_state(mute_bar_, LV_STATE_DISABLED);
+    } else {
+        lv_obj_add_state(mute_bar_, LV_STATE_DISABLED);
+    }
 }
 
 std::string Ui::page_key() const {
@@ -499,8 +547,24 @@ std::string Ui::page_key() const {
             add(std::to_string(m.code_set) + std::to_string(m.can_restart) + std::to_string(m.server_set) +
                 std::to_string(m.detail.valid) + std::to_string(m.detail.simulated) + std::to_string(m.audit_only));
             add(m.detail.health + std::to_string(m.detail.generation) + m.detail.server_version);
+            add(m.user + std::to_string(static_cast<int>(m.account)) + std::to_string(m.can_sign_in));
             break;
         case Page::Settings:
+            break;
+        case Page::Setup:
+            add(std::to_string(m.settings.setup_step) + std::to_string(m.code_set) + std::to_string(m.server_set));
+            add(m.wifi_address + m.cable_text + m.settings.wifi_ssid + m.settings.server_url + m.settings.cert_sha256);
+            add(std::to_string(m.scanning) + std::to_string(m.token_saved) + std::to_string(static_cast<int>(m.pairing)) +
+                m.pair_fingerprint + std::to_string(static_cast<int>(m.settings.source)) +
+                std::to_string(m.settings.allow_plain_http));
+            add(std::to_string(static_cast<int>(m.state)) + std::to_string(m.linked) + std::to_string(m.detail.valid) +
+                std::to_string(m.detail.active_alarms));
+            for (const Network& n : m.networks) {
+                add(n.ssid);
+            }
+            for (const std::string& blocker : m.detail.blockers) {
+                add(blocker);
+            }
             break;
         case Page::Config: {
             const SettingsView& e = m.detail.equipment;
@@ -509,15 +573,22 @@ std::string Ui::page_key() const {
             add(std::to_string(config_group_) + "," + std::to_string(config_channel_) + "," + std::to_string(config_quantity_));
             add(std::to_string(e.valid) + std::to_string(e.rf_off) + std::to_string(e.can_rollback) +
                 std::to_string(m.may_configure) + std::to_string(m.may_programme) + std::to_string(m.code_set));
-            add(std::to_string(static_cast<int>(m.write)) + m.write_why);
+            add(std::to_string(static_cast<int>(m.write)) + m.write_why + m.user);
             break;
         }
         case Page::Power:
         case Page::Transmitter:
         case Page::Fm:
         case Page::Dab:
+        case Page::Stations:
         case Page::Alarms: {
             const Details& d = m.detail;
+            add(std::to_string(inputs_tab_) + std::to_string(static_cast<int>(m.list_state)) + std::to_string(m.list_usb));
+            add(std::to_string(m.list.offset) + "/" + std::to_string(m.list.total));
+            add(std::to_string(m.may_programme) + std::to_string(m.code_set) + m.user + std::to_string(static_cast<int>(m.write)));
+            for (const ListRow& row : m.list.rows) {
+                add(row.id + row.title + row.text + row.state + row.chosen + std::to_string(row.level));
+            }
             add(std::to_string(power_part_) + std::to_string(fm_tab_) + std::to_string(dab_tab_) + std::to_string(channel_));
             // which channels, cards and lines there are; what they say is written live
             const auto shape = [&add](const std::vector<WaveCard>& cards) {
@@ -558,7 +629,11 @@ std::string Ui::page_key() const {
 
 void Ui::update(const Model& model) {
     const bool redraw = model.settings.language != model_.settings.language || model.settings.theme != model_.settings.theme;
+    const bool other_source = model.server_set != model_.server_set;
     model_ = model;
+    if (other_source) {
+        open_list(0);  // the list is now answered by the server, or no longer
+    }
     if (redraw) {
         rebuild();
         return;
@@ -606,6 +681,8 @@ void Ui::build_page() {
         case Page::System: build_system(); break;
         case Page::Update: build_update(); break;
         case Page::Settings: build_settings(); break;
+        case Page::Stations: build_stations(); break;
+        case Page::Setup: build_setup(); break;
     }
     key_ = page_key();
     lv_obj_update_layout(content_);

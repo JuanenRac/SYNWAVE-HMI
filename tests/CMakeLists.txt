@@ -56,7 +56,8 @@ foreach(link_case IN ITEMS
     state_from_the_server
     configuration
     firmware_loop_follows_the_server
-    supervisor_interface)
+    supervisor_interface
+    lists_over_usb)
   add_test(NAME test_link_${link_case} COMMAND test_link ${link_case})
 endforeach()
 

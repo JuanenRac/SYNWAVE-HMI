@@ -92,6 +92,12 @@ void keep_code() {
         ESP_LOGW(TAG, "the technician code could not be saved");
     }
 }
+ListKind g_open_list = ListKind::None;  // under g_lock, with the four below
+std::size_t g_open_offset = 0;
+bool g_list_asked = false;
+ListPage g_usb_list;
+ListState g_usb_list_state = ListState::Idle;
+constexpr std::uint32_t kSignOutIdleMs = 5 * 60 * 1000;
 QueueHandle_t g_jobs = nullptr;  // slow work, one at a time, away from the drawing
 
 void later(std::function<void()> job) {
@@ -181,8 +187,28 @@ Actions actions() {
     a.stop = [] { net::stop(); };
     a.renew_holdover = [] { net::renew_holdover(); };
     a.watch = [](int what) { net::watch(what); };
+    a.open_list = [](ListKind kind, std::size_t offset) {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        g_open_list = kind;
+        g_open_offset = offset;
+        g_list_asked = true;
+    };
+    // as write: a person signed in, or the technician code just before; the server has the last word
+    a.select_source = [](const std::string& program, const std::string& source) {
+        if (!net::snapshot(now_ms()).user.empty() || code_allows()) {
+            net::select_source(program, source);
+        }
+    };
+    a.sign_in = [](const std::string& user, const std::string& pin) { net::sign_in(user, pin); };
+    a.sign_out = [] { net::sign_out(); };
+    a.set_pin = [](const std::string& user, const std::string& password, const std::string& pin) {
+        net::set_pin(user, password, pin);
+    };
+    a.set_setup_step = [](int step) {
+        change([step](Settings& s) { s.setup_step = step < 0 ? 0 : (step >= kSetupSteps ? kSetupSteps - 1 : step); });
+    };
     a.write = [](const std::string& key, const std::string& literal, long long generation, bool confirm) {
-        if (code_allows()) {
+        if (!net::snapshot(now_ms()).user.empty() || code_allows()) {
             net::write(key, literal, generation, confirm);
         }
     };
@@ -357,6 +383,19 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.may_programme = s.may_programme;
     m.write = static_cast<WritePhase>(s.write);
     m.write_why = std::move(s.write_why);
+    m.user = std::move(s.user);
+    m.account = s.account;
+    m.can_sign_in = m.server_set && is_https(m.settings.server_url);
+    // with a server the lists come from it; without one, over the USB link
+    if (m.server_set) {
+        m.list = std::move(s.list);
+        m.list_state = s.list_state;
+    } else {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        m.list = g_usb_list;
+        m.list_state = g_usb_list_state;
+        m.list_usb = true;
+    }
     if (m.settings.source == Source::Usb) {
         m.linked = usb.linked;
         m.state = usb.state;
@@ -458,8 +497,34 @@ extern "C" void app_main(void) {
             vTaskDelay(pdMS_TO_TICKS(kReadWaitMs));
         }
         const std::uint64_t now = now_ms();
+        // the list of the open page goes to whoever answers it: the server or, without one, the USB link
+        {
+            ListKind kind = ListKind::None;
+            std::size_t offset = 0;
+            bool asked = false;
+            bool server = false;
+            {
+                const std::lock_guard<std::mutex> lock(g_lock);
+                asked = g_list_asked;
+                g_list_asked = false;
+                kind = g_open_list;
+                offset = g_open_offset;
+                server = server_usable(g_settings);
+            }
+            if (asked) {
+                net::open_list(server ? kind : ListKind::None, offset);
+                app.link().open_list(server ? ListKind::None : kind, offset, now);
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            g_usb_list = app.link().list();
+            g_usb_list_state = app.link().list_state();
+        }
         if (ui != nullptr && now - drawn >= kDrawEveryMs && lvgl_port_lock(50)) {
             drawn = now;
+            // nobody at the screen: whoever signed in is signed out
+            if (lv_display_get_inactive_time(nullptr) > kSignOutIdleMs && !net::snapshot(now).user.empty()) {
+                net::sign_out();
+            }
             ui->update(model_of(view, app.link().dropped_frames()));
             lvgl_port_unlock();
         }

@@ -450,6 +450,89 @@ int supervisor_interface() {
     return 0;
 }
 
+struct FakeLists final : ListSource {
+    ListKind wanted = ListKind::None;
+    std::string answer;
+    void want(ListKind kind) override { wanted = kind; }
+    std::optional<std::string> body(ListKind kind, std::uint64_t) override {
+        return kind == wanted && !answer.empty() ? std::optional<std::string>(answer) : std::nullopt;
+    }
+};
+
+int lists_over_usb() {
+    FakeSource source;
+    FakeSupervisor supervisor;
+    FakeLists lists;
+    LinkService service(source, supervisor, &lists);
+    PanelLink panel;
+    std::uint64_t now = 0;
+    run(panel, service, now, 2000);
+
+    std::string alarms = "{\"status\":\"ok\",\"data\":{\"alarms\":[";
+    for (int i = 0; i < 30; ++i) {
+        alarms += std::string(i == 0 ? "" : ",") + "{\"alarm_id\":\"a" + std::to_string(i) +
+                  "\",\"code\":\"C" + std::to_string(i) +
+                  "\",\"severity\":\"CRITICAL\",\"updated_at\":\"2030-01-02T10:15:00Z\",\"active\":true}";
+    }
+    lists.answer = alarms + "]}}";
+    panel.open_list(ListKind::Alarms, 8, now);
+    CHECK(panel.list_state() == ListState::Waiting);
+    run(panel, service, now, 500);
+    CHECK(lists.wanted == ListKind::Alarms);
+    CHECK(panel.list_state() == ListState::Ready && panel.list().offset == 8 && panel.list().total == 30);
+    CHECK(panel.list().rows.size() == kScreenRows && panel.list().rows[0].title == "C8" && panel.list().rows[0].level == 2);
+    CHECK(panel.list().rows[0].state == "2030-01-02T10:15");
+
+    // The longest rows a page may hold still fit in one frame.
+    ListPage full;
+    full.kind = ListKind::Stations;
+    full.total = 1000;
+    ListRow row;
+    row.id = row.title = row.text = row.state = row.chosen = std::string(kMaxRowText, 'x');
+    full.rows.assign(kScreenRows, row);
+    CHECK(to_json(full).size() <= kMaxPayload && page_from_json(to_json(full)));
+
+    // No answer of the server: not available in 2 s, never an empty list.
+    lists.answer.clear();
+    panel.open_list(ListKind::Stations, 0, now);
+    run(panel, service, now, 2500);
+    CHECK(panel.list_state() == ListState::Unavailable && panel.list().rows.empty());
+
+    // A list that cannot be read is not an empty one either.
+    lists.answer = "{\"status\":\"ok\",\"data\":{}}";
+    panel.open_list(ListKind::Inputs, 0, now);
+    run(panel, service, now, 2500);
+    CHECK(panel.list_state() == ListState::Unavailable);
+
+    lists.answer = "{\"status\":\"ok\",\"data\":{\"streams\":[{\"id\":\"m\",\"name\":\"Main\",\"kind\":\"rtp\",\"address\":\"239.0.0.1\",\"state\":\"lost\"}]}}";
+    panel.open_list(ListKind::Inputs, 0, now);
+    run(panel, service, now, 500);
+    CHECK(panel.list_state() == ListState::Ready && panel.list().rows.size() == 1 && panel.list().rows[0].level == 2);
+
+    // Without the cable the rows go, and they come back after the greeting.
+    run(panel, service, now, 5000, false);
+    CHECK(panel.list_state() == ListState::Unavailable && panel.list().rows.empty());
+    service.reset(now);
+    run(panel, service, now, 3000);
+    CHECK(panel.list_state() == ListState::Ready && panel.list().rows.size() == 1);
+
+    panel.open_list(ListKind::None, 0, now);
+    run(panel, service, now, 500);
+    CHECK(lists.wanted == ListKind::None && panel.list_state() == ListState::Idle);
+
+    // A service without lists says so.
+    LinkService bare(source, supervisor);
+    PanelLink other;
+    run(other, bare, now, 2000);
+    other.open_list(ListKind::Alarms, 0, now);
+    run(other, bare, now, 500);
+    CHECK(other.list_state() == ListState::Unavailable);
+    CHECK(!parse_page_request("{\"list\":\"users\",\"offset\":0,\"limit\":20}"));
+    CHECK(!parse_page_request("{\"list\":\"alarms\",\"offset\":-1,\"limit\":20}"));
+    CHECK(parse_page_request("{\"list\":\"alarms\",\"offset\":0,\"limit\":500}")->limit == kMaxRows);
+    return 0;
+}
+
 int configuration() {
     const LinkConfigResult r = parse_link_config("# comment\r\nlink.port=/dev/x\nserver.port = 9000\nserver.token_file=/run/t\nserver.poll_ms=500\n");
     CHECK(r.rejected == 0 && r.config.port == "/dev/x" && r.config.server_port == 9000 && r.config.poll_ms == 500);
@@ -478,7 +561,8 @@ int main(int argc, char** argv) {
                           {"mute_orders", mute_orders},             {"commands_on_the_service", commands_on_the_service},
                           {"state_from_the_server", state_from_the_server}, {"configuration", configuration},
                           {"firmware_loop_follows_the_server", firmware_loop_follows_the_server},
-                          {"supervisor_interface", supervisor_interface}};
+                          {"supervisor_interface", supervisor_interface},
+                          {"lists_over_usb", lists_over_usb}};
     const std::string wanted = argc > 1 ? argv[1] : "";
     int ran = 0;
     for (const Case& c : cases) {

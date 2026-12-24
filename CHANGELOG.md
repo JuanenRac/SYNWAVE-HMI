@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Stations and audio inputs on the screen.** A new page lists the stations with the source each one uses, to choose after a question (the server decides who may), and the audio inputs with their state, a page at a time.
+- **Lists over the USB link.** `VIEW`, `PAGE_REQ` and `PAGE` in the display and in `synwave-hmi-link`: stations, audio inputs and alarms, only shown; a list without an answer is said to be not available, never empty.
+- **Sign in with a PIN.** The server checks it and limits the session; only over HTTPS, kept in memory, signed out after five minutes without a touch. Setting one's own PIN takes the password. Needs a SYNWAVE-SERVER with `SYNWAVE_PANEL_PIN=1`.
+- **Setup assistant** on the System page: language, network, server, technician code and a check, taken up where it was left. It writes nothing to the equipment and arms nothing.
+- The request to mute is on the bar of every page. Fonts generated again. Host tests and simulator pictures only; nothing has run on a display or against a server.
+
 - **Renew the time without a reference.** While the time reference is lost, the transmitter page has a button that, after a question, asks the server for a new period, for FM only; it says when DAB has to wait for the reference. It needs a token that may arm, and arms and transmits nothing. Fonts generated again. Host tests and simulator pictures only.
 
 ## [0.0.4] - Live readings, settings and stop from the screen

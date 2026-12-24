@@ -30,6 +30,9 @@ enum class MessageType : std::uint8_t {
     State = 5,
     Command = 6,
     CommandResult = 7,
+    View = 8,
+    PageRequest = 9,
+    Page = 10,
 };
 
 struct Frame {

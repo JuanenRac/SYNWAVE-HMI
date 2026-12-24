@@ -16,6 +16,7 @@
 #include "config_form.hpp"
 #include "detail.hpp"
 #include "led_effects.hpp"
+#include "lists.hpp"
 #include "lvgl.h"
 #include "server_client.hpp"
 #include "settings.hpp"
@@ -23,10 +24,11 @@
 
 namespace synwave::hmi {
 
-enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings };
+enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup };
 
-// What is asked before it is done. All but the mute and the stop also need the technician code first.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover };
+// What is asked before it is done. All but the mute, the stop and the renewal also need the technician code first, or,
+// for Write and Source, a person signed in.
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source };
 
 struct Network {
     std::string ssid;
@@ -78,6 +80,12 @@ struct Model {
     bool may_programme = false;
     WritePhase write = WritePhase::Idle;
     std::string write_why;  // why the server refused; empty: it did not answer
+    std::string user;       // signed in with a PIN; empty: nobody
+    bool can_sign_in = false;  // a server over HTTPS is set up
+    AccountNote account = AccountNote::None;
+    ListState list_state = ListState::Idle;  // of the list the open page shows
+    ListPage list;
+    bool list_usb = false;  // it comes over the USB link, where nothing is changed
 };
 
 struct Actions {
@@ -109,6 +117,13 @@ struct Actions {
     std::function<void(bool)> receive;  // true: open the door for a package
     std::function<void()> restart;      // allowed once by check_code, like install_update and plain HTTP on
     std::function<void()> reset;        // the settings go back to their defaults; the technician code stays
+    std::function<void(ListKind, std::size_t)> open_list;  // what the open page lists, from which row
+    // Once confirmed, and as write: a person signed in or check_code just before.
+    std::function<void(const std::string& program, const std::string& source)> select_source;
+    std::function<void(const std::string& user, const std::string& pin)> sign_in;
+    std::function<void()> sign_out;
+    std::function<void(const std::string& user, const std::string& password, const std::string& pin)> set_pin;
+    std::function<void(int)> set_setup_step;
 };
 
 class Ui {
@@ -126,6 +141,10 @@ public:
     // A part of the FM page (signal, audio, RDS) and of the DAB page (multiplex, services, outputs).
     void show_fm(std::size_t tab);
     void show_dab(std::size_t tab);
+    // The stations (false) or the audio inputs (true) on the page of the stations.
+    void show_stations(bool inputs);
+    // The window that signs a person in, or sets their PIN.
+    void account_window(bool set);
     // A group of the settings of the equipment, by its place in the tabs (the last one is the alarm limits).
     void show_config(std::size_t group);
     // The window that changes one setting of the group shown, by its place in the list.
@@ -156,6 +175,14 @@ private:
     void wave_cards(bool fm, std::size_t at, std::size_t tab);
     void spectrum(std::size_t at);
     void build_alarms();
+    void build_stations();
+    void build_setup();
+    void build_account();
+    void list_rows(ListKind kind);
+    void open_list(std::size_t offset);
+    ListKind page_list() const;
+    void protect(Question next);
+    void submit_account(bool set);
     void build_network();
     void build_wifi();
     void build_server();
@@ -212,6 +239,11 @@ private:
     std::size_t channel_ = 0;  // of the FM and DAB pages
     std::size_t config_group_ = 0;
     int config_channel_ = 1;
+    bool inputs_tab_ = false;
+    std::size_t list_offset_ = 0;
+    lv_obj_t* mute_bar_ = nullptr;
+    lv_obj_t* account_fields_[3] = {nullptr, nullptr, nullptr};  // user, password, PIN
+    lv_obj_t* account_note_ = nullptr;
     std::size_t config_quantity_ = 0;  // whose alarm limits are shown
     // What waits for the technician code and the confirmation.
     std::string pending_key_;

@@ -14,6 +14,7 @@
 #include "config_form.hpp"
 #include "detail.hpp"
 #include "led_effects.hpp"
+#include "lists.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
 
@@ -32,6 +33,10 @@ struct Snapshot {
     int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
     std::string write_why;
     Details detail;  // not valid without an answer of the last 3 s
+    std::string user;  // signed in with a PIN; may_configure and may_programme are then those of that person
+    AccountNote account = AccountNote::None;
+    ListState list_state = ListState::Idle;
+    ListPage list;
 };
 
 void start(const Settings& settings);
@@ -46,6 +51,14 @@ void watch(int what);
 // Writes one setting (`literal` is its value as JSON writes it) or, with an empty key, goes back to the values before the
 // last change. The server checks and audits it.
 void write(const std::string& key, const std::string& literal, long long generation, bool confirm);
+// The list the open page shows, from which row; ListKind::None closes it.
+void open_list(ListKind kind, std::size_t offset);
+// Which source feeds a station; called only once a person confirmed it. The server checks who asks.
+void select_source(const std::string& program, const std::string& source);
+// Signing in with a PIN and out, and setting one's own PIN with the password. HTTPS only. The server decides.
+void sign_in(const std::string& user, const std::string& pin);
+void sign_out();
+void set_pin(const std::string& user, const std::string& password, const std::string& pin);
 // Pairing: the SHA-256 fingerprint of the certificate the server at this HTTPS address presents, empty when there is
 // none to read. No token is sent. It blocks, and nothing is trusted until a person confirms it.
 std::string read_fingerprint(const std::string& server_url);

@@ -9,4 +9,6 @@ To report a vulnerability see [SECURITY.md](../SECURITY.md). Behaviour and limit
 - **Limit:** pairing trusts what the person confirms: a fingerprint accepted without comparing it protects nothing. A `.local` name is resolved by the network.
 - An update starts only with a good Ed25519 signature, a newer version and the right project inside the image, and is rolled back when it does not stay up.
 - Installing from the screen, restarting it, resetting its settings and switching plain HTTP on need a technician code and a confirmation. Installing is not offered while the equipment transmits. The code is set on the screen, only its salted hash is kept, and wrong attempts are limited.
+- A user's PIN is checked by the server, never by the screen: the screen sends it once over HTTPS to the paired certificate and keeps only the short session it gets, in memory. The server limits that session whatever the role (no arming, transmitting or administration), and the screen signs out after five minutes without a touch.
+- Over the USB link the lists of stations, audio inputs and alarms are only shown: nothing but the request to mute is written through it.
 - **Limit:** settings, Wi-Fi password and token are kept in NVS, which is not encrypted: whoever has the board can read them.
