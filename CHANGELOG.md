@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.5] - New screen design, DAB+ streaming stations and analyzer waterfall
+
 - **DAB+ streaming stations on the screen, only shown.** A third tab of the Stations page lists them with the source each one uses, the title of the stream, level meters and their alarms, with the multiplex they belong to; the alarms page notes what is wrong with them. They are added, changed and listened to in SYNWAVE-STUDIO.
 - **Live waterfall on the analyzer tabs**, under the spectrum, newest on top, marked when the data is simulated. Fonts generated again. Host tests and simulator pictures only; nothing has run on a display or against a server.
 - The parity list with Studio says that the DAB+ streaming stations of Studio are not on the screen yet.
