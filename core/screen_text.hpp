@@ -163,6 +163,15 @@ enum class Text : std::size_t {
     cond_watchdog_ok,
     cond_interlock_ok,
     cond_no_latched_fault,
+    pair_needed,
+    pair_read,
+    pair_reading,
+    pair_failed,
+    pair_compare,
+    pair_trust,
+    pair_changed,
+    pair_done,
+    http_local,
     count
 };
 
@@ -213,7 +222,7 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"server_url", {"Server address", "Dirección del servidor", "Serveradresse", "Adresse du serveur", "Indirizzo del server", "サーバーアドレス", "服务器地址", "Endereço do servidor"}},
     {"token", {"Access token", "Token de acceso", "Zugriffstoken", "Jeton d'accès", "Token di accesso", "アクセストークン", "访问令牌", "Token de acesso"}},
     {"token_saved", {"Token saved", "Token guardado", "Token gespeichert", "Jeton enregistré", "Token salvato", "トークン保存済み", "令牌已保存", "Token guardado"}},
-    {"allow_http", {"Allow plain HTTP (not encrypted)", "Permitir HTTP sin cifrar", "Unverschlüsseltes HTTP erlauben", "Autoriser HTTP non chiffré", "Consenti HTTP non cifrato", "暗号化なしHTTPを許可", "允许未加密的HTTP", "Permitir HTTP sem cifra"}},
+    {"allow_http", {"Allow local plain HTTP (not encrypted)", "Permitir HTTP local sin cifrar", "Lokales HTTP ohne Verschlüsselung", "Autoriser HTTP local non chiffré", "Consenti HTTP locale non cifrato", "ローカルの暗号化なしHTTPを許可", "允许本地未加密的HTTP", "Permitir HTTP local sem cifra"}},
     {"data_source", {"Data source", "Origen de datos", "Datenquelle", "Source des données", "Origine dati", "データ元", "数据来源", "Origem dos dados"}},
     {"save", {"Save", "Guardar", "Speichern", "Enregistrer", "Salva", "保存", "保存", "Guardar"}},
     {"bad_value", {"That value is not valid", "Ese valor no es válido", "Dieser Wert ist ungültig", "Valeur non valide", "Valore non valido", "無効な値です", "无效的值", "Valor não válido"}},
@@ -323,6 +332,15 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"cond_watchdog_ok", {"Watchdog in order", "Perro guardián correcto", "Watchdog in Ordnung", "Chien de garde correct", "Watchdog corretto", "ウォッチドッグ正常", "看门狗正常", "Vigia correta"}},
     {"cond_interlock_ok", {"Interlock in order", "Enclavamiento correcto", "Verriegelung in Ordnung", "Verrouillage correct", "Interblocco corretto", "インターロック正常", "联锁正常", "Encravamento correto"}},
     {"cond_no_latched_fault", {"No latched fault", "Sin fallo retenido", "Kein gespeicherter Fehler", "Aucun défaut mémorisé", "Nessun guasto memorizzato", "保持中の故障なし", "无锁存故障", "Sem avaria retida"}},
+    {"pair_needed", {"Not paired yet: the screen does not connect over HTTPS", "Sin emparejar: la pantalla no se conecta por HTTPS", "Noch nicht gekoppelt: keine Verbindung über HTTPS", "Pas encore associé : aucune connexion en HTTPS", "Non ancora abbinato: nessuna connessione in HTTPS", "ペアリング前のため HTTPS で接続しません", "尚未配对：屏幕不会通过 HTTPS 连接", "Ainda não emparelhado: o ecrã não se liga por HTTPS"}},
+    {"pair_read", {"Pair: read the certificate", "Emparejar: leer el certificado", "Koppeln: Zertifikat lesen", "Associer : lire le certificat", "Abbina: leggi il certificato", "ペアリング：証明書を読み取る", "配对：读取证书", "Emparelhar: ler o certificado"}},
+    {"pair_reading", {"Reading the certificate...", "Leyendo el certificado...", "Zertifikat wird gelesen...", "Lecture du certificat...", "Lettura del certificato...", "証明書を読み取り中...", "正在读取证书...", "A ler o certificado..."}},
+    {"pair_failed", {"No certificate could be read from that address", "No se pudo leer ningún certificado en esa dirección", "Unter dieser Adresse kein Zertifikat lesbar", "Aucun certificat lisible à cette adresse", "Nessun certificato leggibile a quell'indirizzo", "そのアドレスから証明書を読み取れません", "无法从该地址读取证书", "Não foi possível ler um certificado nesse endereço"}},
+    {"pair_compare", {"Compare it with the SHA-256 fingerprint of the server", "Compárala con la huella SHA-256 del servidor", "Mit dem SHA-256-Fingerabdruck des Servers vergleichen", "Comparez avec l'empreinte SHA-256 du serveur", "Confrontala con l'impronta SHA-256 del server", "サーバーの SHA-256 指紋と比べてください", "请与服务器的 SHA-256 指纹比对", "Compare com a impressão SHA-256 do servidor"}},
+    {"pair_trust", {"It matches: trust it", "Coincide: confiar", "Stimmt: vertrauen", "Identique : faire confiance", "Coincide: fidati", "一致する：信頼する", "一致：信任", "Coincide: confiar"}},
+    {"pair_changed", {"Another certificate than before: the token will be forgotten", "Certificado distinto al anterior: se olvidará el token", "Anderes Zertifikat als zuvor: das Token wird gelöscht", "Certificat différent : le jeton sera oublié", "Certificato diverso dal precedente: il token sarà cancellato", "以前と異なる証明書です。トークンは消去されます", "证书与之前不同：令牌将被清除", "Certificado diferente do anterior: o token será esquecido"}},
+    {"pair_done", {"Paired with this certificate", "Emparejada con este certificado", "Mit diesem Zertifikat gekoppelt", "Associé à ce certificat", "Abbinato a questo certificato", "この証明書とペアリング済み", "已与此证书配对", "Emparelhado com este certificado"}},
+    {"http_local", {"Plain HTTP only works with an address of the local network", "HTTP sin cifrar solo vale con una dirección de la red local", "Unverschlüsseltes HTTP nur mit Adressen im lokalen Netz", "HTTP non chiffré : adresses du réseau local uniquement", "HTTP non cifrato solo con indirizzi della rete locale", "暗号化なしHTTPはローカルネットワーク内のみ", "未加密的HTTP仅限本地网络地址", "HTTP sem cifra só com endereços da rede local"}},
 }};
 
 // An unknown language reads as English.

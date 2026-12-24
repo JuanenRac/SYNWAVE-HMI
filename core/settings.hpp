@@ -12,6 +12,8 @@
 #include <string>
 #include <string_view>
 
+#include "server_pin.hpp"
+
 namespace synwave::hmi {
 
 enum class Source : std::uint8_t { Usb = 0, Network = 1 };
@@ -31,7 +33,8 @@ struct Settings {
     std::string wifi_password;
     std::string server_url;  // http(s)://host[:port], empty: none
     std::string token;       // of a user of the server; never shown again once saved
-    bool allow_plain_http = false;
+    bool allow_plain_http = false;  // only ever to an address of the local network
+    std::string cert_sha256;        // fingerprint of the certificate of the server, set by pairing
     Source source = Source::Usb;
     bool update_github = false;
     bool update_package = false;
@@ -98,11 +101,94 @@ inline bool valid_token(std::string_view token) {
     return true;
 }
 
-// Whether the screen may talk to this server with these settings. The token never leaves over plain HTTP unless a
-// person switched that on.
+inline bool is_https(std::string_view url) { return url.substr(0, 8) == "https://"; }
+
+// The host of a valid server address.
+inline std::string_view host_of(std::string_view url) {
+    const std::size_t start = url.find("://");
+    if (start == std::string_view::npos) {
+        return {};
+    }
+    const std::string_view rest = url.substr(start + 3);
+    return rest.substr(0, rest.find_first_of(":/"));
+}
+
+// An address of the local network: a private, loopback or link-local IPv4 address, "localhost" or a ".local" name.
+inline bool local_host(std::string_view host) {
+    if (host == "localhost" || (host.size() > 6 && host.substr(host.size() - 6) == ".local")) {
+        return true;
+    }
+    int part[4] = {0, 0, 0, 0};
+    int parts = 0;
+    int digits = 0;
+    for (char c : host) {
+        if (c >= '0' && c <= '9') {
+            part[parts] = part[parts] * 10 + (c - '0');
+            if (++digits > 3 || part[parts] > 255) {
+                return false;
+            }
+        } else if (c == '.' && digits > 0 && parts < 3) {
+            ++parts;
+            digits = 0;
+        } else {
+            return false;
+        }
+    }
+    if (parts != 3 || digits == 0) {
+        return false;
+    }
+    return part[0] == 10 || part[0] == 127 || (part[0] == 192 && part[1] == 168) ||
+           (part[0] == 172 && part[1] >= 16 && part[1] <= 31) || (part[0] == 169 && part[1] == 254);
+}
+
+// What a person typed as the address: without a scheme it is HTTPS.
+inline std::string complete_url(std::string_view typed) {
+    std::string url(typed);
+    if (!url.empty() && url.find("://") == std::string::npos) {
+        url.insert(0, "https://");
+    }
+    return url;
+}
+
+// Plain HTTP stays inside the local network, whether or not it is switched on.
+inline bool plain_http_outside(std::string_view url) {
+    return url.substr(0, 7) == "http://" && !local_host(host_of(url));
+}
+
+// Whether the screen may talk to this server with these settings. Over HTTPS the certificate must have been paired;
+// plain HTTP needs the switch a person turns on and an address of the local network.
 inline bool server_usable(const Settings& s) {
-    return valid_server_url(s.server_url) && valid_token(s.token) &&
-           (s.server_url.rfind("https://", 0) == 0 || s.allow_plain_http);
+    if (!valid_server_url(s.server_url) || !valid_token(s.token)) {
+        return false;
+    }
+    if (is_https(s.server_url)) {
+        return pin::is_valid(s.cert_sha256);
+    }
+    return s.allow_plain_http && !plain_http_outside(s.server_url);
+}
+
+// Saves the address and the token as typed (an empty token keeps the saved one). A token and a certificate belong to
+// their server: another address gets neither.
+inline void set_server(Settings& s, const std::string& url, const std::string& token) {
+    if (url != s.server_url) {
+        s.cert_sha256.clear();
+        s.token = token;
+    } else if (!token.empty()) {
+        s.token = token;
+    }
+    s.server_url = url;
+}
+
+// Keeps the certificate a person confirmed. When it replaces another one, the token is forgotten: the new certificate
+// does not get what was given to the old one.
+inline void pair_server(Settings& s, const std::string& fingerprint) {
+    if (!pin::is_valid(fingerprint)) {
+        return;
+    }
+    if (!s.cert_sha256.empty() && s.cert_sha256 != fingerprint) {
+        s.token.clear();
+    }
+    s.cert_sha256 = fingerprint;
 }
 
 // `url` without a final slash, ready to take a path.

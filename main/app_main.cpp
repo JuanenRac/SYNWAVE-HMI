@@ -78,6 +78,9 @@ std::mutex g_lock;  // guards the settings and the list of networks
 Settings g_settings;
 std::vector<Network> g_networks;
 bool g_scanning = false;
+PairPhase g_pair = PairPhase::Idle;  // guarded by g_lock, like the two below
+std::string g_pair_url;
+std::string g_pair_fingerprint;
 std::atomic<bool> g_usb_mute{false};
 std::atomic<bool> g_on_air{false};
 std::mutex g_code_lock;
@@ -203,13 +206,42 @@ Actions actions() {
         later(join_saved);
     };
     a.set_server = [](const std::string& url, const std::string& token) {
-        change([&](Settings& s) {
-            // a token belongs to its server: another address does not get it
-            if (url != s.server_url || !token.empty()) {
-                s.token = token;
+        change([&](Settings& s) { set_server(s, url, token); });
+    };
+    a.pair_read = [] {
+        std::string url;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (g_pair == PairPhase::Reading) {
+                return;
             }
-            s.server_url = url;
+            url = g_settings.server_url;
+            g_pair = PairPhase::Reading;
+            g_pair_url = url;
+            g_pair_fingerprint.clear();
+        }
+        later([url] {
+            const std::string fingerprint = net::read_fingerprint(url);
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (g_pair == PairPhase::Reading && g_pair_url == url) {
+                g_pair = fingerprint.empty() ? PairPhase::Failed : PairPhase::Found;
+                g_pair_fingerprint = fingerprint;
+            }
         });
+    };
+    // only what was read from the address still set, and only after a person compared it
+    a.pair_answer = [](bool trusted) {
+        std::string fingerprint;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (trusted && g_pair == PairPhase::Found && g_pair_url == g_settings.server_url) {
+                fingerprint = g_pair_fingerprint;
+            }
+            g_pair = PairPhase::Idle;
+        }
+        if (!fingerprint.empty()) {
+            change([&](Settings& s) { pair_server(s, fingerprint); });
+        }
     };
     // on: the token may travel in clear, so it needs the code; off is always allowed
     a.set_allow_http = [](bool on) {
@@ -294,6 +326,10 @@ Model model_of(const PanelView& usb, unsigned dropped) {
         m.settings = g_settings;
         m.networks = g_networks;
         m.scanning = g_scanning;
+        if (g_pair_url == g_settings.server_url) {
+            m.pairing = g_pair;
+            m.pair_fingerprint = g_pair_fingerprint;
+        }
     }
     m.token_saved = !m.settings.token.empty();
     m.settings.token.clear();

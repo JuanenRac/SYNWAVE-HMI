@@ -121,11 +121,37 @@ static void check_usb_port_kept(const fs::path& root) {
     CHECK(scanned > 0);
 }
 
+// A secret field is never made without the button that shows what is typed.
+static void check_secret_fields_have_an_eye(const fs::path& root) {
+    int secrets = 0;
+    for (const auto& entry : fs::directory_iterator(root / "main")) {
+        if (entry.path().extension() != ".cpp") {
+            continue;
+        }
+        const auto all = lines(read(entry.path()));
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            const std::size_t at = all[i].find("lv_textarea_set_password_mode(");
+            // the eye itself turns the mode on and off
+            if (at == std::string::npos || all[i].find("!hidden") != std::string::npos) {
+                continue;
+            }
+            ++secrets;
+            bool found = false;
+            for (std::size_t j = i; j < all.size() && j < i + 14; ++j) {
+                found = found || all[j].find("eye(") != std::string::npos;
+            }
+            CHECK(found);
+        }
+    }
+    CHECK(secrets >= 2);
+}
+
 int main() {
     const fs::path root = SYNWAVE_REPO_ROOT;
     check_sdkconfig(root);
     check_partitions(root);
     check_usb_port_kept(root);
+    check_secret_fields_have_an_eye(root);
     if (failures != 0) {
         return 1;
     }

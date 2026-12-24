@@ -10,6 +10,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
@@ -19,6 +20,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "link/server_state.hpp"
+#include "mbedtls/sha256.h"
+#include "mbedtls/ssl.h"
+#include "mbedtls/x509_crt.h"
+#include "server_pin.hpp"
 
 namespace synwave::hmi::net {
 
@@ -40,8 +45,39 @@ std::atomic<bool> g_mute_asked{false};
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time() / 1000); }
 
+pin::Context g_pin;  // the handshake in progress; a request owns it through a Scope
+
+// Only the certificate of the server itself is compared, whoever signed it: the fingerprint is the whole decision.
+int verify_pin(void*, mbedtls_x509_crt* certificate, int depth, uint32_t* flags) {
+    if (depth != 0) {
+        *flags = 0;
+        return 0;
+    }
+    std::uint8_t digest[pin::kDigestBytes];
+    if (mbedtls_sha256(certificate->raw.p, certificate->raw.len, digest, 0) != 0 || !g_pin.accept(digest)) {
+        return MBEDTLS_ERR_X509_CERT_VERIFY_FAILED;
+    }
+    *flags = 0;
+    return 0;
+}
+
+// The attach function of ESP-IDF makes the handshake look at the certificate; its check is then replaced by ours.
+esp_err_t attach_pin(void* configuration) {
+    const esp_err_t attached = esp_crt_bundle_attach(configuration);
+    if (attached != ESP_OK) {
+        return attached;
+    }
+    mbedtls_ssl_conf_verify(static_cast<mbedtls_ssl_config*>(configuration), verify_pin, nullptr);
+    return ESP_OK;
+}
+
+void use_pin(esp_http_client_config_t& config) {
+    config.crt_bundle_attach = attach_pin;
+    config.skip_cert_common_name_check = true;  // an address of the local network is no name to check
+}
+
 // The body of the answer when its status is the wanted one, otherwise empty. A redirect is never followed: the token
-// goes only to the address that was set.
+// goes only to the address that was set, and over HTTPS only to the certificate that was paired.
 std::string ask(const Settings& s, const char* path, const std::string* body, int wanted) {
     const std::string url = server_base(s) + path;
     esp_http_client_config_t config = {};
@@ -49,7 +85,11 @@ std::string ask(const Settings& s, const char* path, const std::string* body, in
     config.method = body == nullptr ? HTTP_METHOD_GET : HTTP_METHOD_POST;
     config.timeout_ms = 2500;
     config.disable_auto_redirect = true;
-    config.crt_bundle_attach = esp_crt_bundle_attach;
+    std::optional<pin::Context::Scope> scope;
+    if (is_https(url)) {
+        scope.emplace(g_pin, s.cert_sha256, false);
+        use_pin(config);
+    }
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == nullptr) {
         return {};
@@ -180,7 +220,8 @@ void run(void*) {
 void configure(const Settings& settings) {
     const std::lock_guard<std::mutex> lock(g_lock);
     const bool other = settings.server_url != g_settings.server_url || settings.token != g_settings.token ||
-                       settings.source != g_settings.source || settings.allow_plain_http != g_settings.allow_plain_http;
+                       settings.source != g_settings.source || settings.allow_plain_http != g_settings.allow_plain_http ||
+                       settings.cert_sha256 != g_settings.cert_sha256;
     g_settings = settings;
     if (other) {
         ++g_generation;
@@ -197,6 +238,28 @@ void start(const Settings& settings) {
 }
 
 void mute() { g_mute_asked = true; }
+
+std::string read_fingerprint(const std::string& server_url) {
+    if (!valid_server_url(server_url) || !is_https(server_url)) {
+        return {};
+    }
+    Settings s;
+    s.server_url = server_url;
+    const std::string url = server_base(s) + "/api/health";
+    pin::Context::Scope scope(g_pin, {}, true);
+    esp_http_client_config_t config = {};
+    config.url = url.c_str();
+    config.timeout_ms = 2500;
+    config.disable_auto_redirect = true;
+    use_pin(config);
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == nullptr) {
+        return {};
+    }
+    esp_http_client_perform(client);  // the answer does not matter, the handshake did what was needed
+    esp_http_client_cleanup(client);
+    return scope.seen();
+}
 
 Snapshot snapshot(std::uint64_t now) {
     const std::lock_guard<std::mutex> lock(g_lock);

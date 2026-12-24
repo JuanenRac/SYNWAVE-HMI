@@ -58,6 +58,10 @@ Settings load() {
     s.server_url = read_text(handle, "url", kMaxServerUrl);
     s.token = read_text(handle, "token", kMaxToken);
     s.allow_plain_http = read_number(handle, "http", 0, 1) == 1;
+    s.cert_sha256 = read_text(handle, "pin", pin::kHexLength);
+    if (!pin::is_valid(s.cert_sha256)) {
+        s.cert_sha256.clear();
+    }
     s.source = read_number(handle, "source", 0, 1) == 1 ? Source::Network : Source::Usb;
     s.update_github = read_number(handle, "upgh", 0, 1) == 1;
     s.update_package = read_number(handle, "uppkg", 0, 1) == 1;
@@ -78,6 +82,7 @@ bool save(const Settings& s) {
     ok = nvs_set_str(handle, "url", s.server_url.c_str()) == ESP_OK && ok;
     ok = nvs_set_str(handle, "token", s.token.c_str()) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "http", s.allow_plain_http) == ESP_OK && ok;
+    ok = nvs_set_str(handle, "pin", s.cert_sha256.c_str()) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "source", static_cast<int>(s.source)) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "upgh", s.update_github) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "uppkg", s.update_package) == ESP_OK && ok;
