@@ -179,6 +179,18 @@ void Ui::build_transmitter() {
     if (!blockers.empty()) {
         line(box, tr(as_int(Text::tx_blockers)), blockers, colors.text);
     }
+    if (d.local_lock != LocalLock::Unsaid) {
+        const Text word = d.local_lock == LocalLock::Set ? Text::lock_set
+                          : d.local_lock == LocalLock::Off ? Text::lock_off
+                                                           : Text::lock_unreadable;
+        line(box, tr(as_int(Text::local_only)), tr(as_int(word)), d.local_lock == LocalLock::Off ? colors.text : colors.warning);
+    }
+    if (!d.holdover.empty()) {
+        line(box, tr(as_int(Text::holdover_left)), "-", colors.warning);
+        lv_obj_t* left = lv_obj_get_child(lv_obj_get_child(box, -1), 1);
+        as_data(left);
+        live(left, [this, &colors] { return std::pair<std::string, std::uint32_t>(model_.detail.holdover, colors.warning); });
+    }
 
     lv_obj_t* mute = card(tr(as_int(Text::mute_feedback)), colors.border);
     const std::pair<Text, Flag> readings[] = {

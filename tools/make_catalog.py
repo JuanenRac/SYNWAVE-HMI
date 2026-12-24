@@ -8,7 +8,8 @@
 the eight languages of the screen, the settings with their type, range and permission, and the factory limits of
 the alarms.
 
-    python3 tools/make_catalog.py PATH_TO_SYNWAVE_CORE
+    python3 tools/make_catalog.py PATH_TO_SYNWAVE_CORE           write core/catalog_data.hpp
+    python3 tools/make_catalog.py --check PATH_TO_SYNWAVE_CORE   fail if it is behind the catalogs
 
 Run tools/make_fonts.py after it: the Japanese and Chinese fonts carry only the glyphs that are used."""
 import json
@@ -109,10 +110,9 @@ def limit_row(item: dict) -> str:
     return "  {%s, %s, {%s}},\n" % (quoted(item["id"]), quoted(item["unit"]), ", ".join(quoted(literal(v)) for v in factory))
 
 
-def main() -> int:
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    with open(os.path.join(sys.argv[1], "schemas", "catalog", "quantities.json"), encoding="utf-8") as handle:
+def build(core: str):
+    """The text of core/catalog_data.hpp for the catalogs of the SYNWAVE-CORE at `core`, and its number of quantities."""
+    with open(os.path.join(core, "schemas", "catalog", "quantities.json"), encoding="utf-8") as handle:
         catalog = json.load(handle)
     quantities = catalog["quantities"]
     entries = [(item["id"], item["names"]) for item in quantities]
@@ -120,7 +120,7 @@ def main() -> int:
     body += "\ninline constexpr std::array<QuantityName, %d> kQuantityNames{{\n%s}};\n" % (len(entries), rows(entries))
     groups = list(catalog["groups"].items())
     body += "\ninline constexpr std::array<QuantityName, %d> kGroupNames{{\n%s}};\n" % (len(groups), rows(groups))
-    with open(os.path.join(sys.argv[1], "schemas", "catalog", "settings.json"), encoding="utf-8") as handle:
+    with open(os.path.join(core, "schemas", "catalog", "settings.json"), encoding="utf-8") as handle:
         settings_catalog = json.load(handle)
     settings = settings_catalog["settings"]
     body += "\ninline constexpr std::array<SettingSpec, %d> kSettingSpecs{{\n%s}};\n" % (
@@ -133,9 +133,24 @@ def main() -> int:
     body += "\ninline constexpr std::array<LimitSpec, %d> kLimits{{\n%s}};\n" % (
         len(limited), "".join(limit_row(item) for item in limited))
     body += "\n}  // namespace synwave::hmi\n"
-    with open(os.path.join(ROOT, "core", "catalog_data.hpp"), "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(body)
-    print("CATALOG=OK", len(entries), "quantities")
+    return body, len(entries)
+
+
+def main() -> int:
+    arguments = [a for a in sys.argv[1:] if a != "--check"]
+    if len(arguments) != 1:
+        sys.exit(__doc__)
+    body, count = build(arguments[0])
+    target = os.path.join(ROOT, "core", "catalog_data.hpp")
+    if "--check" in sys.argv[1:]:
+        with open(target, encoding="utf-8") as handle:
+            if handle.read() != body:
+                print("CATALOG=STALE core/catalog_data.hpp is behind SYNWAVE-CORE: run tools/make_catalog.py and tools/make_fonts.py")
+                return 1
+    else:
+        with open(target, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(body)
+    print("CATALOG=OK", count, "quantities")
     return 0
 
 

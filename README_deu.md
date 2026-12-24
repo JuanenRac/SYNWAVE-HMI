@@ -103,9 +103,33 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-audio.png" alt="Audioeingang" width="70%">
+  <img src="docs/screenshots/screen-power.png" alt="Leistungsverstärker: alle Messwerte je Instanz" width="70%">
   <br>
-  <sub>Audioeingang</sub>
+  <sub>Leistungsverstärker: alle Messwerte je Instanz</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-power-psu.png" alt="Netzteile und Verbrauch" width="70%">
+  <br>
+  <sub>Netzteile und Verbrauch</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm.png" alt="FM: das Signal" width="70%">
+  <br>
+  <sub>FM: das Signal</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-audio.png" alt="FM: Audioeingang" width="70%">
+  <br>
+  <sub>FM: Audioeingang</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-rds.png" alt="FM: das gesendete RDS" width="70%">
+  <br>
+  <sub>FM: das gesendete RDS</sub>
 </p>
 
 <p align="center">
@@ -115,15 +139,33 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <img src="docs/screenshots/screen-dab-services.png" alt="DAB: die Dienste" width="70%">
   <br>
-  <sub>RDS</sub>
+  <sub>DAB: die Dienste</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab-outputs.png" alt="DAB: Ausgänge ETI, EDI und TIST" width="70%">
+  <br>
+  <sub>DAB: Ausgänge ETI, EDI und TIST</sub>
 </p>
 
 <p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="Alarme und Verlauf" width="70%">
   <br>
   <sub>Alarme und Verlauf</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-rds.png" alt="Geräteeinstellungen, Gruppe RDS" width="70%">
+  <br>
+  <sub>Geräteeinstellungen, Gruppe RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-question.png" alt="Rückfrage vor dem Rückgängigmachen der letzten Änderung" width="70%">
+  <br>
+  <sub>Rückfrage vor dem Rückgängigmachen der letzten Änderung</sub>
 </p>
 
 <p align="center">

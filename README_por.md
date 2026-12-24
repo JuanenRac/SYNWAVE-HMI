@@ -103,9 +103,33 @@ Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-audio.png" alt="Entrada de áudio" width="70%">
+  <img src="docs/screenshots/screen-power.png" alt="Amplificador de potência: todas as leituras por instância" width="70%">
   <br>
-  <sub>Entrada de áudio</sub>
+  <sub>Amplificador de potência: todas as leituras por instância</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-power-psu.png" alt="Fontes de alimentação e consumo" width="70%">
+  <br>
+  <sub>Fontes de alimentação e consumo</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm.png" alt="FM: o sinal" width="70%">
+  <br>
+  <sub>FM: o sinal</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-audio.png" alt="FM: entrada de áudio" width="70%">
+  <br>
+  <sub>FM: entrada de áudio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-rds.png" alt="FM: o RDS no ar" width="70%">
+  <br>
+  <sub>FM: o RDS no ar</sub>
 </p>
 
 <p align="center">
@@ -115,15 +139,33 @@ Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <img src="docs/screenshots/screen-dab-services.png" alt="DAB: os serviços" width="70%">
   <br>
-  <sub>RDS</sub>
+  <sub>DAB: os serviços</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab-outputs.png" alt="DAB: saídas ETI, EDI e TIST" width="70%">
+  <br>
+  <sub>DAB: saídas ETI, EDI e TIST</sub>
 </p>
 
 <p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="Alarmes e histórico" width="70%">
   <br>
   <sub>Alarmes e histórico</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-rds.png" alt="Definições do equipamento, grupo RDS" width="70%">
+  <br>
+  <sub>Definições do equipamento, grupo RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-question.png" alt="A pergunta antes de anular a última alteração" width="70%">
+  <br>
+  <sub>A pergunta antes de anular a última alteração</sub>
 </p>
 
 <p align="center">

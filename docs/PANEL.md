@@ -5,7 +5,7 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 ## Pages
 
 - **Status**: the state of the equipment (unknown without fresh data) and the main readings (forward and reflected power, VSWR, amplifier temperature, total consumption and carrier frequency) as the server reports them, each marked when it is simulated or not valid and shown as a dash, never as 0, without a value; and the request to mute, after a question. It is the only order the screen sends to the equipment: nothing on it arms or transmits.
-- **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them) and the three mute readings.
+- **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them), the local only lock, the time left without a reference once it is lost and the three mute readings.
 - **PA / Power**: every reading of the amplifier, the power supplies and consumption, the temperatures and fans, and the frequency and reference, by instance.
 - **FM**: by channel, the signal (frequency, on air, deviations, MPX power and the multiplex spectrum), the audio input (source, levels, silence) and the RDS on air.
 - **DAB**: by channel, the multiplex (block, ensemble, capacity and errors), its services with their sub-channels, levels and programme text, and the ETI, EDI and TIST outputs.
@@ -17,6 +17,10 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 - **Settings**: eight languages, five themes (the main one is white, silver, red and black) and the brightness.
 
 The pages of the transmitter, PA / Power, FM, DAB and alarms need the network server, whatever the data source of the state: the USB link carries only the state and the mute. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. What the server says is simulated is marked as simulated.
+
+## Parity with Studio
+
+`tools/check_studio_parity.py PATH_TO_SYNWAVE_STUDIO PATH_TO_SYNWAVE_CORE` compares the screen with the sources of Studio and the catalogs of SYNWAVE-CORE (workflow `Studio parity`). Every area, route and field of an answer that Studio has must be on the screen or be listed with its reason in `tools/studio_parity.json`, and `core/catalog_data.hpp` must be the one `tools/make_catalog.py` writes today.
 
 ## Protected actions
 

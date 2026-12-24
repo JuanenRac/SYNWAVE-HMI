@@ -531,6 +531,7 @@ std::string Ui::page_key() const {
             }
             add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(d.valid) + std::to_string(d.simulated));
             add(d.tx_state + d.rf + d.transmit + d.mute_status);
+            add(std::to_string(static_cast<int>(d.local_lock)) + std::to_string(d.holdover.empty()));
             add(std::to_string(static_cast<int>(d.command_mute)) + std::to_string(static_cast<int>(d.rf_permit)) +
                 std::to_string(static_cast<int>(d.rf_silent)) + std::to_string(d.total_alarms));
             for (const std::string& blocker : d.blockers) {

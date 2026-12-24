@@ -103,9 +103,33 @@ Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-audio.png" alt="Entrée audio" width="70%">
+  <img src="docs/screenshots/screen-power.png" alt="Amplificateur de puissance : toutes les mesures par instance" width="70%">
   <br>
-  <sub>Entrée audio</sub>
+  <sub>Amplificateur de puissance : toutes les mesures par instance</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-power-psu.png" alt="Alimentations et consommation" width="70%">
+  <br>
+  <sub>Alimentations et consommation</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm.png" alt="FM : le signal" width="70%">
+  <br>
+  <sub>FM : le signal</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-audio.png" alt="FM : entrée audio" width="70%">
+  <br>
+  <sub>FM : entrée audio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-rds.png" alt="FM : le RDS à l&#x27;antenne" width="70%">
+  <br>
+  <sub>FM : le RDS à l'antenne</sub>
 </p>
 
 <p align="center">
@@ -115,15 +139,33 @@ Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <img src="docs/screenshots/screen-dab-services.png" alt="DAB : les services" width="70%">
   <br>
-  <sub>RDS</sub>
+  <sub>DAB : les services</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab-outputs.png" alt="DAB : sorties ETI, EDI et TIST" width="70%">
+  <br>
+  <sub>DAB : sorties ETI, EDI et TIST</sub>
 </p>
 
 <p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="Alarmes et historique" width="70%">
   <br>
   <sub>Alarmes et historique</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-rds.png" alt="Réglages de l&#x27;équipement, groupe RDS" width="70%">
+  <br>
+  <sub>Réglages de l'équipement, groupe RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-question.png" alt="La question avant d&#x27;annuler la dernière modification" width="70%">
+  <br>
+  <sub>La question avant d'annuler la dernière modification</sub>
 </p>
 
 <p align="center">

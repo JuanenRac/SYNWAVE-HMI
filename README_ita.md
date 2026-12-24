@@ -103,9 +103,33 @@ Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workf
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-audio.png" alt="Ingresso audio" width="70%">
+  <img src="docs/screenshots/screen-power.png" alt="Amplificatore di potenza: tutte le letture per istanza" width="70%">
   <br>
-  <sub>Ingresso audio</sub>
+  <sub>Amplificatore di potenza: tutte le letture per istanza</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-power-psu.png" alt="Alimentatori e consumi" width="70%">
+  <br>
+  <sub>Alimentatori e consumi</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm.png" alt="FM: il segnale" width="70%">
+  <br>
+  <sub>FM: il segnale</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-audio.png" alt="FM: ingresso audio" width="70%">
+  <br>
+  <sub>FM: ingresso audio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-rds.png" alt="FM: l&#x27;RDS in onda" width="70%">
+  <br>
+  <sub>FM: l'RDS in onda</sub>
 </p>
 
 <p align="center">
@@ -115,15 +139,33 @@ Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workf
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <img src="docs/screenshots/screen-dab-services.png" alt="DAB: i servizi" width="70%">
   <br>
-  <sub>RDS</sub>
+  <sub>DAB: i servizi</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab-outputs.png" alt="DAB: uscite ETI, EDI e TIST" width="70%">
+  <br>
+  <sub>DAB: uscite ETI, EDI e TIST</sub>
 </p>
 
 <p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="Allarmi e cronologia" width="70%">
   <br>
   <sub>Allarmi e cronologia</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-rds.png" alt="Impostazioni dell&#x27;apparato, gruppo RDS" width="70%">
+  <br>
+  <sub>Impostazioni dell'apparato, gruppo RDS</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-question.png" alt="La domanda prima di annullare l&#x27;ultima modifica" width="70%">
+  <br>
+  <sub>La domanda prima di annullare l'ultima modifica</sub>
 </p>
 
 <p align="center">

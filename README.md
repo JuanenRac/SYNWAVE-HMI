@@ -103,9 +103,33 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-audio.png" alt="Audio input" width="70%">
+  <img src="docs/screenshots/screen-power.png" alt="Power amplifier: every reading by instance" width="70%">
   <br>
-  <sub>Audio input</sub>
+  <sub>Power amplifier: every reading by instance</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-power-psu.png" alt="Power supplies and consumption" width="70%">
+  <br>
+  <sub>Power supplies and consumption</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm.png" alt="FM: the signal" width="70%">
+  <br>
+  <sub>FM: the signal</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-audio.png" alt="FM: audio input" width="70%">
+  <br>
+  <sub>FM: audio input</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-rds.png" alt="FM: the RDS on air" width="70%">
+  <br>
+  <sub>FM: the RDS on air</sub>
 </p>
 
 <p align="center">
@@ -115,15 +139,33 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <img src="docs/screenshots/screen-dab-services.png" alt="DAB: the services" width="70%">
   <br>
-  <sub>RDS</sub>
+  <sub>DAB: the services</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab-outputs.png" alt="DAB: ETI, EDI and TIST outputs" width="70%">
+  <br>
+  <sub>DAB: ETI, EDI and TIST outputs</sub>
 </p>
 
 <p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="Alarms and history" width="70%">
   <br>
   <sub>Alarms and history</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-rds.png" alt="Equipment settings, the RDS group" width="70%">
+  <br>
+  <sub>Equipment settings, the RDS group</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-question.png" alt="The question before the last change is undone" width="70%">
+  <br>
+  <sub>The question before the last change is undone</sub>
 </p>
 
 <p align="center">

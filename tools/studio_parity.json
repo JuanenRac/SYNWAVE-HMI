@@ -1,0 +1,177 @@
+{
+  "about": "What the screen has of SYNWAVE-STUDIO and what it leaves out, with the reason. Checked by tools/check_studio_parity.py.",
+  "areas": {
+    "dashboard": "Status",
+    "broadcast": "Dab",
+    "fm": "Fm",
+    "dab": "Dab",
+    "rds": "Config",
+    "pa": "Power",
+    "power": "Power",
+    "alarms": "Alarms",
+    "settings": "Config",
+    "maintenance": "Update"
+  },
+  "areas_left_out": {
+    "programme": "The timetable is edited with a keyboard and a calendar in Studio; the programme on air is a later step",
+    "profiles": "Configuration transactions are written by name in Studio; the screen changes the settings of the catalog",
+    "validation": "Placeholder in Studio: it has nothing to show yet",
+    "rf": "Placeholder in Studio: it has nothing to show yet",
+    "analyzer": "Placeholder in Studio: it has nothing to show yet",
+    "sync": "Placeholder in Studio: it has nothing to show yet",
+    "network": "Placeholder in Studio; the Network page of the screen is about the screen itself",
+    "nodes": "Enrolling nodes and input modules needs comparing long fingerprints; it is done in Studio",
+    "security": "Users, passwords, two factor and audit are not for a panel anybody can touch",
+    "help": "Studio has its help; the screen says what is missing on each page"
+  },
+  "routes_left_out": {
+    "/api/auth/account": "The screen signs in with a token, not with a user",
+    "/api/auth/login": "The screen signs in with a token, not with a user",
+    "/api/auth/logout": "The screen signs in with a token, not with a user",
+    "/api/auth/password": "The screen signs in with a token, not with a user",
+    "/api/auth/two-factor/confirm": "The screen signs in with a token, not with a user",
+    "/api/auth/two-factor/off": "The screen signs in with a token, not with a user",
+    "/api/auth/two-factor/recovery": "The screen signs in with a token, not with a user",
+    "/api/auth/two-factor/start": "The screen signs in with a token, not with a user",
+    "/api/admin/users": "User management is not offered on a panel anybody can touch",
+    "/api/admin/users/{}": "User management is not offered on a panel anybody can touch",
+    "/api/admin/users/{}/delete": "User management is not offered on a panel anybody can touch",
+    "/api/admin/backup": "A backup is a file with a passphrase: the screen has nowhere to keep it",
+    "/api/admin/backup/restore": "A backup is a file with a passphrase: the screen has nowhere to keep it",
+    "/api/admin/system": "Needs an administrator token, which the screen is not to hold",
+    "/api/admin/system/diagnostics": "Needs an administrator token, which the screen is not to hold",
+    "/api/admin/system/logs": "Needs an administrator token, which the screen is not to hold",
+    "/api/admin/system/restart": "Needs an administrator token, which the screen is not to hold",
+    "/api/admin/update": "Updating the server and Studio is done in Studio; the Update page of the screen updates the screen",
+    "/api/admin/update/cancel": "Updating the server and Studio is done in Studio",
+    "/api/admin/update/github": "Updating the server and Studio is done in Studio",
+    "/api/admin/update/install": "Updating the server and Studio is done in Studio",
+    "/api/admin/update/rollback": "Updating the server and Studio is done in Studio",
+    "/api/admin/update/upload": "Updating the server and Studio is done in Studio",
+    "/api/nodes": "Enrolling nodes is done in Studio",
+    "/api/nodes/{}/delete": "Enrolling nodes is done in Studio",
+    "/api/nodes/{}/enrol": "Enrolling nodes is done in Studio",
+    "/api/v1/input-modules": "Authorising input modules is done in Studio",
+    "/api/v1/input-modules/{}/authorize": "Authorising input modules is done in Studio",
+    "/api/v1/input-modules/{}/revoke": "Authorising input modules is done in Studio",
+    "/api/v1/audit/events": "The audit is read in Studio",
+    "/api/v1/audit/verify": "The audit is read in Studio",
+    "/api/v1/alarms/{}/acknowledge": "The alarms page shows them; acknowledging is done in Studio",
+    "/api/v1/maintenance/clear-fault": "Clearing a latched fault is a maintenance order, done in Studio",
+    "/api/v1/events": "The screen polls the state every second and keeps no event log",
+    "/ws": "The screen polls the server every second instead of keeping a channel open",
+    "/api/v1/history": "Charts of the history are not drawn on the screen yet",
+    "/api/v1/history/export": "A CSV file has nowhere to be saved on the screen",
+    "/api/v1/telemetry/catalog": "The catalog is embedded in the screen and checked against SYNWAVE-CORE",
+    "/api/v1/settings/catalog": "The catalog is embedded in the screen and checked against SYNWAVE-CORE",
+    "/api/v1/programme": "The programme timetable is edited in Studio",
+    "/api/v1/programme/override": "The programme timetable is edited in Studio",
+    "/api/v1/programme/preview": "The programme timetable is edited in Studio",
+    "/api/v1/programme/release": "The programme timetable is edited in Studio",
+    "/api/v1/programme/timetable": "The programme timetable is edited in Studio",
+    "/api/v1/rds": "RDS is read from the FM snapshot and set with the fm settings of the catalog",
+    "/api/v1/rds/settings": "RDS is set with the fm settings of the catalog",
+    "/api/v1/rds/traffic": "Announcing traffic is an operator task of Studio",
+    "/api/v1/configs": "The screen reads the settings of the catalog, not the free configuration",
+    "/api/v1/config-transactions": "The screen writes the settings of the catalog, not free configuration",
+    "/api/v1/config-transactions/{}": "The screen writes the settings of the catalog, not free configuration",
+    "/api/v1/config-transactions/{}/{}": "The screen writes the settings of the catalog, not free configuration"
+  },
+  "screen_routes_alone": {
+    "/api/health": "Check of the server after an update of the screen"
+  },
+  "types": {
+    "Reading": {
+      "in": ["core/detail.hpp"],
+      "left_out": {
+        "source_id": "The reading is named by its quantity and instance",
+        "sample_period_ms": "The server marks an old reading as STALE, which the screen says",
+        "age_ms": "The server marks an old reading as STALE, which the screen says",
+        "timestamp": "The server marks an old reading as STALE, which the screen says",
+        "sequence": "Order of the live channel, which the screen does not use"
+      }
+    },
+    "Identity": { "in": ["core/server_client.hpp"], "left_out": { "role": "The permissions say what the token may do" } },
+    "Transmitter": { "in": ["core/detail.hpp", "core/server_client.hpp"] },
+    "ReferenceView": {
+      "in": ["core/detail.hpp"],
+      "left_out": { "source": "Shown as the reading frequency.reference_source on the PA and power page" }
+    },
+    "MuteRequest": {
+      "in": ["core/detail.hpp", "core/server_client.hpp"],
+      "left_out": { "requested_at": "The status of the request is shown", "deadline": "The status of the request is shown" }
+    },
+    "SystemView": { "in": ["core/detail.hpp"] },
+    "Alarm": {
+      "in": ["core/detail.hpp"],
+      "left_out": { "alarm_id": "Only needed to acknowledge or clear, which is done in Studio" }
+    },
+    "FmSnapshot": { "in": ["core/wave.hpp"], "left_out": { "timestamp": "The screen shows only an answer of the last three seconds" } },
+    "DabSnapshot": { "in": ["core/wave.hpp"], "left_out": { "timestamp": "The screen shows only an answer of the last three seconds" } },
+    "SettingsView": {
+      "in": ["core/config_form.hpp"],
+      "left_out": { "settings_version": "The catalog the screen carries is checked against SYNWAVE-CORE when it is built" }
+    },
+    "SettingError": {
+      "in": ["core/config_form.hpp"],
+      "left_out": { "code": "The reason is shown" }
+    },
+    "RdsSettings": {
+      "settings": {
+        "enabled": "fm.{channel}.rds_enabled",
+        "pi": "fm.{channel}.rds_pi",
+        "ps": "fm.{channel}.rds_ps",
+        "radiotext": "fm.{channel}.rds_rt",
+        "pty": "fm.{channel}.rds_pty",
+        "tp": "fm.{channel}.rds_tp",
+        "music": "fm.{channel}.rds_ms",
+        "af": "fm.{channel}.rds_af_mhz"
+      },
+      "left_out": {
+        "clock_time": "Not in the catalog of settings yet",
+        "follow_programme": "Belongs to the programme timetable, edited in Studio",
+        "other_stations": "A table of other stations is edited in Studio"
+      }
+    }
+  },
+  "types_left_out": {
+    "RdsView": "RDS on air is read from the FM snapshot",
+    "ProgrammeFields": "The programme timetable is edited in Studio",
+    "Timetable": "The programme timetable is edited in Studio",
+    "StoredTimetable": "The programme timetable is edited in Studio",
+    "ProgrammeChange": "The programme timetable is edited in Studio",
+    "ProgrammeView": "The programme timetable is edited in Studio",
+    "ProgrammePreview": "The programme timetable is edited in Studio",
+    "ProgrammeProblem": "The programme timetable is edited in Studio",
+    "ServerEvent": "The screen keeps no event log",
+    "Snapshot": "Message of the live channel, which the screen does not use",
+    "Transaction": "Free configuration transactions are done in Studio",
+    "UpdateView": "Updating the server and Studio is done in Studio",
+    "Account": "The screen signs in with a token",
+    "UserList": "User management is done in Studio",
+    "AuditEntry": "The audit is read in Studio",
+    "AuditCheck": "The audit is read in Studio",
+    "BackupDocument": "Backups are made in Studio",
+    "Answer": "The envelope of every answer; the screen reads what it needs of it",
+    "ServerInfo": "Only the version of the server is shown",
+    "SystemInfo": "Needs an administrator token",
+    "LogLine": "Needs an administrator token",
+    "NodeView": "Enrolling nodes is done in Studio",
+    "NodeList": "Enrolling nodes is done in Studio",
+    "InputModuleView": "Authorising input modules is done in Studio",
+    "InputModuleList": "Authorising input modules is done in Studio",
+    "SettingSpec": "Embedded from SYNWAVE-CORE, checked by this guard",
+    "SettingsCatalog": "Embedded from SYNWAVE-CORE, checked by this guard",
+    "QuantitySpec": "Embedded from SYNWAVE-CORE, checked by this guard",
+    "QuantityCatalog": "Embedded from SYNWAVE-CORE, checked by this guard",
+    "HistorySeries": "Charts of the history are not drawn on the screen yet",
+    "HistoryExport": "A CSV file has nowhere to be saved on the screen"
+  },
+  "words": {
+    "TX_CONDITIONS": ["core/screen_text.hpp"]
+  },
+  "groups_left_out": {
+    "fm": "Shown on the FM page from the FM snapshot",
+    "dab": "Shown on the DAB page from the DAB snapshot"
+  }
+}

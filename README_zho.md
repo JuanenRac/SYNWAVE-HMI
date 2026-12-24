@@ -103,9 +103,33 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-audio.png" alt="音频输入" width="70%">
+  <img src="docs/screenshots/screen-power.png" alt="功率放大器：按实例列出全部读数" width="70%">
   <br>
-  <sub>音频输入</sub>
+  <sub>功率放大器：按实例列出全部读数</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-power-psu.png" alt="电源与功耗" width="70%">
+  <br>
+  <sub>电源与功耗</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm.png" alt="FM：信号" width="70%">
+  <br>
+  <sub>FM：信号</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-audio.png" alt="FM：音频输入" width="70%">
+  <br>
+  <sub>FM：音频输入</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-fm-rds.png" alt="FM：播出中的 RDS" width="70%">
+  <br>
+  <sub>FM：播出中的 RDS</sub>
 </p>
 
 <p align="center">
@@ -115,15 +139,33 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-rds.png" alt="RDS" width="70%">
+  <img src="docs/screenshots/screen-dab-services.png" alt="DAB：业务" width="70%">
   <br>
-  <sub>RDS</sub>
+  <sub>DAB：业务</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-dab-outputs.png" alt="DAB：ETI、EDI 和 TIST 输出" width="70%">
+  <br>
+  <sub>DAB：ETI、EDI 和 TIST 输出</sub>
 </p>
 
 <p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="告警与历史" width="70%">
   <br>
   <sub>告警与历史</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-rds.png" alt="设备设置：RDS 组" width="70%">
+  <br>
+  <sub>设备设置：RDS 组</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-equipment-question.png" alt="撤销上次更改前的确认" width="70%">
+  <br>
+  <sub>撤销上次更改前的确认</sub>
 </p>
 
 <p align="center">
