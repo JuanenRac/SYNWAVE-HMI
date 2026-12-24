@@ -40,6 +40,12 @@ static void without_the_system_answer_nothing_is_valid() {
     CHECK(with("\"local_only\":{\"locked\":true,\"readable\":true}").local_lock == LocalLock::Set);
     CHECK(with("\"local_only\":{\"locked\":false,\"readable\":false}").local_lock == LocalLock::Unreadable);
     CHECK(with("\"local_only\":{\"readable\":true}").local_lock == LocalLock::Set);
+
+    // where the unit is and the last order to arm or activate, given elsewhere
+    CHECK(with("").unit_state.empty() && with("").order_kind.empty());
+    CHECK(with("\"canonical_state\":\"ARMED_MUTED\"").unit_state == "ARMED_MUTED");
+    const Details refused = with("\"tx_request\":{\"kind\":\"arm\",\"status\":\"REFUSED\",\"detail\":\"no reference\"}");
+    CHECK(refused.order_kind == "arm" && refused.order_status == "REFUSED" && refused.order_detail == "no reference");
 }
 
 static void what_is_missing_stays_missing() {

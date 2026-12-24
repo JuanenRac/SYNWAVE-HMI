@@ -90,4 +90,12 @@ inline std::string mute_command(std::string_view command_id, std::string_view ac
            json::quote(time.empty() ? std::string_view("1970-01-01T00:00:00Z") : time) + "}";
 }
 
+// The body of POST /api/v1/transmitter/stop: it takes the RF off and cancels any arming. The screen has no order that arms
+// or activates.
+inline std::string stop_command(std::string_view command_id, std::string_view actor, std::string_view time) {
+    return "{\"command_id\":" + json::quote(command_id) + ",\"actor\":" + json::quote(actor) +
+           ",\"target\":\"transmitter\",\"action\":\"transmitter.stop\",\"timestamp_utc\":" +
+           json::quote(time.empty() ? std::string_view("1970-01-01T00:00:00Z") : time) + "}";
+}
+
 }  // namespace synwave::hmi

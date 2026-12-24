@@ -170,6 +170,10 @@ void Ui::build_transmitter() {
     };
     lv_obj_t* box = card("", colors.border);
     said(box, Text::tx_state, d.tx_state);
+    said(box, Text::unit_state, d.unit_state);
+    if (!d.order_kind.empty()) {
+        said(box, Text::last_order, d.order_kind + " " + d.order_status + (d.order_detail.empty() ? "" : "\n" + d.order_detail));
+    }
     said(box, Text::rf_condition, d.rf);
     said(box, Text::tx_permission, d.transmit);
     std::string blockers;
@@ -207,6 +211,15 @@ void Ui::build_transmitter() {
         lv_obj_t* said_mute = label(mute, tr(as_int(word)), 0, confirmed ? colors.ok : colors.warning);
         lv_label_set_long_mode(said_mute, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(said_mute, LV_PCT(100));
+    }
+
+    lv_obj_t* stop = button(content_, tr(as_int(Text::stop_btn)), [this] { ask(Question::Stop); }, colors.accent, colors.on_accent);
+    lv_obj_set_size(stop, LV_PCT(100), 70);
+    if (!model_.can_stop) {
+        lv_obj_add_state(stop, LV_STATE_DISABLED);
+    }
+    if (model_.stop_failed) {
+        label(content_, tr(as_int(Text::mute_failed)), 0, colors.warning);
     }
 }
 

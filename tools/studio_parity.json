@@ -25,10 +25,9 @@
     "help": "Studio has its help; the screen says what is missing on each page"
   },
   "routes_left_out": {
-    "/api/v1/capabilities": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token",
-    "/api/v1/transmitter/arm-request": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token",
-    "/api/v1/transmitter/activate-request": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token",
-    "/api/v1/transmitter/stop": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token",
+    "/api/v1/capabilities": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
+    "/api/v1/transmitter/arm-request": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
+    "/api/v1/transmitter/activate-request": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
     "/api/auth/account": "The screen signs in with a token, not with a user",
     "/api/auth/login": "The screen signs in with a token, not with a user",
     "/api/auth/logout": "The screen signs in with a token, not with a user",
@@ -103,7 +102,8 @@
       }
     },
     "Identity": { "in": ["core/server_client.hpp"], "left_out": { "role": "The permissions say what the token may do" } },
-    "Transmitter": {"in": ["core/detail.hpp", "core/server_client.hpp"], "left_out": {"canonical_state": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token", "tx_request": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token", "arm": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token"}},
+    "Transmitter": {"in": ["core/detail.hpp", "core/server_client.hpp"], "left_out": {"arm": "Arming and going on air is not offered on the screen for now; it shows the state and can stop"}},
+    "TxRequest": {"in": ["core/detail.hpp"], "left_out": {"requested_at": "The status of the order is shown", "deadline": "The status of the order is shown"}},
     "ReferenceView": {
       "in": ["core/detail.hpp"],
       "left_out": { "source": "Shown as the reading frequency.reference_source on the PA and power page" }
@@ -146,9 +146,8 @@
     }
   },
   "types_left_out": {
-    "Capabilities": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token",
-    "ArmView": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token",
-    "TxRequest": "Arming and going on air is not offered on the screen yet: it asks for a person with a PIN and the screen signs in with a token",
+    "Capabilities": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
+    "ArmView": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
     "AnalyzerAnswer": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
     "AnalyzerMask": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
     "AnalyzerSummary": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",

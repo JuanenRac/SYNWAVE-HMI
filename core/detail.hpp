@@ -65,6 +65,10 @@ struct Details {
     Flag rf_permit = Flag::Unread;
     Flag rf_silent = Flag::Unread;
     std::string mute_status;  // of the last request; empty: none
+    std::string unit_state;   // where the unit is (canonical_state); empty: not said
+    std::string order_kind;   // the last order to arm or activate, given elsewhere; empty: none
+    std::string order_status;
+    std::string order_detail;  // why it was refused
     std::string holdover;     // "FM 1:00:00  DAB 0:30:00" left without a reference; empty while there is one
     LocalLock local_lock = LocalLock::Unsaid;
     long long generation = -1;
@@ -217,6 +221,12 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
         d.rf_silent = detail::flag_of(feedback, "rf_silent");
         if (const json::Value* request = detail::member(tx, "mute_request", Kind::Object)) {
             d.mute_status = shown_text(request->string_at("status"));
+        }
+        d.unit_state = shown_text(tx->string_at("canonical_state"));
+        if (const json::Value* order = detail::member(tx, "tx_request", Kind::Object)) {
+            d.order_kind = shown_text(order->string_at("kind"), 24);
+            d.order_status = shown_text(order->string_at("status"), 24);
+            d.order_detail = shown_text(order->string_at("detail"));
         }
         const json::Value* reference = detail::member(tx, "reference", Kind::Object);
         const json::Value* left = detail::member(reference, "remaining_s", Kind::Object);

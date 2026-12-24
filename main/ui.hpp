@@ -24,8 +24,8 @@ namespace synwave::hmi {
 
 enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings };
 
-// What is asked before it is done. All but the mute also need the technician code first.
-enum class Question { Mute, Install, Restart, Reset, PlainHttp, Write };
+// What is asked before it is done. All but the mute and the stop also need the technician code first.
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write };
 
 struct Network {
     std::string ssid;
@@ -50,6 +50,8 @@ struct Model {
     EquipmentState state = EquipmentState::Unknown;
     NetMute mute = NetMute::None;
     bool can_mute = false;
+    bool can_stop = false;     // the token may ask the server to stop and disarm
+    bool stop_failed = false;  // the server did not take the last request to mute or stop
     std::string wifi_address;
     std::string cable_text;
     std::vector<Network> networks;
@@ -77,6 +79,7 @@ struct Model {
 
 struct Actions {
     std::function<void()> mute;
+    std::function<void()> stop;
     // A setting of the equipment (`literal` is its value as JSON writes it), or with an empty key the values before the last
     // change. Allowed once by check_code, like install_update.
     std::function<void(const std::string& key, const std::string& literal, long long generation, bool confirm)> write;
