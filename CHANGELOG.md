@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changes from the screen
+
+- **RDS is changed from the screen**, on its own page: the data, the name (PS) modes, the RadioText rotation, the sources on or off, the timetable and the saved set in use, sent whole to SYNWAVE-SERVER after a question. A change made elsewhere meanwhile is refused.
+- **The output level and its timetable are set from the screen** (button of the PA / Power page). A level above the licensed limit is refused by the server and the screen says the limit; by hand it only goes with the RF off.
+- **The multiplex editor follows the server**: channel mode where the station service offers it (nothing is sent unless one is chosen), where ETI and EDI go, the state of the input of each station, the functions the server can turn off (shown, and switched from the screen with the permission to configure) and the refusal of a function that is off.
+- **Every kind of change can be switched off** in Settings: equipment settings, RDS, output level, level timetable and DAB+ multiplex.
+- Editors that need the permission to configure are no longer offered to PIN sessions, which the server refuses.
+- The parity check with Studio is run locally before each push instead of by a workflow that copied other repositories.
+
 ### Output level and its timetable
 
 - **The PA page says the output level the server holds**: the level in force and the one set, the ceiling, where a gradual change is going, why (timetable, date, by hand, default or held because the clock is not trusted) and whether the level timetable is on, in the eight languages. Read only: the timetable and the ceiling stay in SYNWAVE-STUDIO. Needs a SYNWAVE-SERVER with `/api/power/timetable`; an older one shows nothing. Fonts generated again. Host tests and simulator pictures only.

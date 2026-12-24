@@ -357,6 +357,8 @@ void Ui::ask(Question question) {
         case Question::Arm: words = Text::arm_q; break;
         case Question::ClearFault: words = Text::clear_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
+        case Question::Edit: words = Text::ed_q_apply; break;
+        case Question::EnableEdit: words = Text::set_q_enable; break;
         case Question::Write:
             words = pending_key_.empty()                ? Text::cfg_rollback_q
                     : pending_apply_ == Apply::LiveGap ? Text::cfg_apply_gap_q
@@ -414,6 +416,16 @@ void Ui::ask(Question question) {
                     }
                     break;
                 case Question::PlainHttp: actions_.set_allow_http(true); break;
+                case Question::Edit:
+                    if (actions_.edit) {
+                        actions_.edit(pending_change_);
+                    }
+                    break;
+                case Question::EnableEdit:
+                    if (actions_.set_editing) {
+                        actions_.set_editing(pending_editing_, true);
+                    }
+                    break;
                 case Question::Write:
                     if (actions_.write) {
                         // the person has just confirmed: what is not a live change carries it to the server
@@ -470,6 +482,8 @@ int Ui::watched() const {
         case Page::History: return 4;
         case Page::Alarms: return 7;
         case Page::Power: return 9;
+        case Page::Rds: return 10;
+        case Page::Level: return 11;
         case Page::Stations: return streams_tab_ ? 8 : 0;
         default: return 0;
     }
@@ -615,7 +629,7 @@ void Ui::menu_item(lv_obj_t* menu, Page page, Text name, const char* symbol) {
     const Palette& colors = theme(model_.settings.theme);
     const bool here = page == page_;
     lv_obj_t* item = lv_button_create(menu);
-    lv_obj_set_size(item, LV_PCT(100), 37);
+    lv_obj_set_size(item, LV_PCT(100), 35);
     lv_obj_set_style_shadow_width(item, 0, 0);
     lv_obj_set_style_radius(item, 8, 0);
     lv_obj_set_style_pad_all(item, 0, 0);
@@ -662,6 +676,7 @@ void Ui::build_menu(lv_obj_t* screen) {
     menu_item(menu, Page::Alarms, Text::nav_alarms, LV_SYMBOL_BELL);
     area(Text::area_signal);
     menu_item(menu, Page::Fm, Text::nav_fm, LV_SYMBOL_AUDIO);
+    menu_item(menu, Page::Rds, Text::nav_rds, LV_SYMBOL_KEYBOARD);
     menu_item(menu, Page::Dab, Text::nav_dab, LV_SYMBOL_LIST);
     menu_item(menu, Page::Stations, Text::nav_stations, LV_SYMBOL_VOLUME_MAX);
     area(Text::area_rf);
@@ -743,7 +758,41 @@ std::string Ui::page_key() const {
             add(std::to_string(m.pin_mode) + std::to_string(m.idle_s));
             break;
         case Page::Settings:
+            for (int i = 0; i < kEditings; ++i) {
+                add(std::to_string(editing(m.settings, static_cast<Editing>(i))));
+            }
+            add(std::to_string(m.code_set));
             break;
+        case Page::Rds:
+        case Page::Level: {
+            // what there is to change and what may be changed: the page is drawn again only when one of these moves
+            add(std::to_string(rds_tab_) + std::to_string(m.server_set) + std::to_string(m.audit_only) +
+                std::to_string(m.detail.valid) + std::to_string(m.detail.simulated));
+            add(std::to_string(m.may_change) + std::to_string(m.may_configure) + std::to_string(m.code_set) + m.user +
+                std::to_string(m.pin_mode));
+            add(std::to_string(editing(m.settings, Editing::Rds)) + std::to_string(editing(m.settings, Editing::Level)) +
+                std::to_string(editing(m.settings, Editing::Timetable)));
+            add(std::to_string(static_cast<int>(m.edit_write)) + m.edit_answer.detail +
+                std::to_string(static_cast<int>(m.write)) + m.write_why);
+            if (m.rds) {
+                add(std::to_string(m.rds->loaded) + std::to_string(m.rds->revision) + m.rds->on_ps + m.rds->on_rt +
+                    m.rds->preset + std::to_string(m.rds->encoder_connected));
+            }
+            if (m.sources) {
+                add(std::to_string(m.sources->loaded) + std::to_string(m.sources->revision));
+                for (const edit::SourceRow& source : m.sources->rows) {
+                    add(source.status + source.error + source.ps + source.radiotext);
+                }
+            }
+            if (m.level) {
+                add(std::to_string(m.level->loaded) + std::to_string(m.level->revision) +
+                    std::to_string(m.level->level.value_or(999)) + "," + std::to_string(m.level->configured.value_or(999)) + "," +
+                    std::to_string(m.level->limit.value_or(999)) + std::to_string(m.level->simulated));
+            }
+            const SettingsView& e = m.detail.equipment;
+            add(std::to_string(e.valid) + std::to_string(e.rf_off));
+            break;
+        }
         case Page::History: {
             const HistoryView& h = m.history;
             add(std::to_string(history_quantity_) + "," + std::to_string(history_span_));
@@ -804,13 +853,13 @@ std::string Ui::page_key() const {
             const Tuning& t = m.analyzer.tuning;
             add(std::to_string(t.known) + std::to_string(t.tunable) + std::to_string(t.frequency_hz) + "," +
                 std::to_string(t.sample_rate_hz) + "," + std::to_string(t.gain_db) + "," + std::to_string(t.spans_hz.size()) +
-                std::to_string(static_cast<int>(m.tune_write)) + std::to_string(m.may_configure) + std::to_string(tune_hz_.value_or(0)) +
+                std::to_string(static_cast<int>(m.tune_write)) + std::to_string(m.may_change) + std::to_string(tune_hz_.value_or(0)) +
                 "," + std::to_string(tune_span_.value_or(0)) + "," + std::to_string(tune_gain_.value_or(0)));
             // the streaming stations: what there is; their levels are written live
             const StreamsView& s = m.streams;
             add(std::to_string(streams_tab_) + std::to_string(s.loaded) + std::to_string(s.enabled) + s.block + s.ensemble + s.chain +
                 std::to_string(s.used_cu) + "/" + std::to_string(s.total_cu) + std::to_string(s.output) + s.setup + std::to_string(s.modified) + s.eid +
-                s.ecc + std::to_string(static_cast<int>(m.streams_write)) + m.streams_code + std::to_string(m.may_configure) + m.user);
+                s.ecc + std::to_string(static_cast<int>(m.streams_write)) + m.streams_code + std::to_string(m.may_change) + std::to_string(editing(m.settings, Editing::Multiplex)) + m.user);
             for (const SavedMultiplex& item : s.saved) {
                 add(item.name + std::to_string(item.used_cu));
             }
@@ -952,6 +1001,8 @@ void Ui::build_page() {
         case Page::Stations: build_stations(); break;
         case Page::Setup: build_setup(); break;
         case Page::History: build_history(); break;
+        case Page::Rds: build_rds(); break;
+        case Page::Level: build_level(); break;
     }
     key_ = page_key();
     lv_obj_update_layout(content_);
@@ -1210,6 +1261,7 @@ void Ui::build_settings() {
         lv_obj_set_style_border_color(item, lv_color_hex(palette.accent), 0);
         lv_obj_set_width(item, 148);
     }
+    build_editing_switches();
     label(content_, tr(as_int(Text::brightness)), 1, colors.text);
     lv_obj_t* slider = lv_slider_create(content_);
     lv_obj_set_width(slider, LV_PCT(90));

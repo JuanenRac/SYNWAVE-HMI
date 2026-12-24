@@ -39,6 +39,8 @@ struct StreamStation {
     int capacity_units = -1;  // of its sub-channel, as the station service counts them
     int id = -1;
     std::string name;
+    std::string channel_mode;  // empty when the service does not say it
+    std::string mux_input;     // state of its input in the multiplexer, empty without one
     std::string on_air;  // main, backup, file, silence or off
     std::string title;   // what the stream says it plays
     bool enabled = true;
@@ -54,7 +56,35 @@ struct SavedMultiplex {
 
 constexpr std::size_t kMaxSaved = 50;
 
+// The functions of the multiplex editor the server can turn off (`switches` of GET /api/stations); all on when it
+// does not say. The order is the one of kStationSwitches.
+struct StationSwitches {
+    bool edit = true, ensemble = true, order = true, setups = true, output = true, preview = true, listen = true,
+         monitor = true, levels = true;
+    bool operator==(const StationSwitches& o) const {
+        return edit == o.edit && ensemble == o.ensemble && order == o.order && setups == o.setups && output == o.output &&
+               preview == o.preview && listen == o.listen && monitor == o.monitor && levels == o.levels;
+    }
+};
+
+struct StationSwitch {
+    const char* key;
+    bool StationSwitches::*on;
+    Text name;
+};
+inline constexpr StationSwitch kStationSwitches[] = {
+    {"edit", &StationSwitches::edit, Text::mx_sw_edit},          {"ensemble", &StationSwitches::ensemble, Text::mx_edit_name},
+    {"order", &StationSwitches::order, Text::mx_sw_order},       {"setups", &StationSwitches::setups, Text::mx_saved_list},
+    {"output", &StationSwitches::output, Text::mx_start},        {"preview", &StationSwitches::preview, Text::mx_check},
+    {"listen", &StationSwitches::listen, Text::mx_sw_listen},    {"monitor", &StationSwitches::monitor, Text::mx_sw_monitor},
+    {"levels", &StationSwitches::levels, Text::mx_sw_levels}};
+
 struct StreamsView {
+    StationSwitches switches;
+    // the channel modes the station service takes, per codec; empty: it takes none and none is sent
+    std::vector<std::string> modes_dabplus, modes_dab;
+    // where ETI and EDI go, as "name value"; empty when the service does not say
+    std::vector<std::string> outputs;
     bool editable = false;  // the station service takes changes of the whole multiplex
     bool output = true;     // the multiplexer is asked to run
     std::string ensemble_short, eid, ecc;
@@ -73,6 +103,25 @@ struct StreamsView {
     // a stream being checked before it is part of the multiplex: what is heard of it, for a short while
     std::optional<StreamStation> preview;
 };
+
+// The words of the screen for the input of a station in the multiplexer; Text::count: shown as the server writes it.
+inline Text mux_input_text(std::string_view state) {
+    if (state == "ok") return Text::mx_in_ok;
+    if (state == "stale") return Text::mx_in_stale;
+    if (state == "buffering") return Text::mx_in_buffering;
+    if (state == "silent") return Text::mx_in_silent;
+    return Text::count;
+}
+
+// The words of the screen for a channel mode; Text::count for one it does not know, which is not offered.
+inline Text channel_mode_text(std::string_view mode) {
+    if (mode == "stereo") return Text::mx_cm_stereo;
+    if (mode == "mono") return Text::mx_cm_mono;
+    if (mode == "joint_stereo") return Text::mx_cm_joint;
+    if (mode == "dual_mono") return Text::mx_cm_dual;
+    if (mode == "parametric_stereo") return Text::mx_cm_ps;
+    return Text::count;
+}
 
 // The words of the screen for where a station takes its audio from; Text::count for one it does not know.
 inline Text source_text(std::string_view on_air) {
@@ -157,6 +206,34 @@ inline StreamsView parse_streams(std::string_view body) {
     }
     out.enabled = detail::flag_of(data, "enabled") == Flag::Yes;
     const json::Value* report = detail::member(data, "report", Kind::Object);
+    if (const json::Value* switches = detail::member(data, "switches", Kind::Object)) {
+        const auto on = [switches](std::string_view key) { return detail::flag_of(switches, key) != Flag::No; };
+        for (const StationSwitch& one : kStationSwitches) {
+            out.switches.*one.on = on(one.key);
+        }
+    }
+    if (const json::Value* modes = detail::member(report, "channel_modes", Kind::Object)) {
+        const auto read = [modes](std::string_view codec, std::vector<std::string>& into) {
+            if (const json::Value* list = detail::member(modes, codec, Kind::Array)) {
+                for (const json::Value& mode : list->items) {
+                    if (mode.kind == Kind::String && channel_mode_text(mode.text) != Text::count && into.size() < 5) {
+                        into.push_back(mode.text);
+                    }
+                }
+            }
+        };
+        read("dab+", out.modes_dabplus);
+        read("dab", out.modes_dab);
+    }
+    if (const json::Value* outputs = detail::member(report, "outputs", Kind::Object)) {
+        for (const auto& [key, name] : {std::pair<const char*, const char*>{"eti_file", "ETI"}, {"eti_tcp_listen", "ETI TCP"},
+                                        {"edi_file", "EDI"}, {"edi_tcp_listen", "EDI TCP"}, {"edi_udp", "EDI UDP"}}) {
+            const std::string where = shown_text(outputs->string_at(key), 80);
+            if (!where.empty()) {
+                out.outputs.push_back(std::string(name) + "  " + where);
+            }
+        }
+    }
     if (!out.enabled) {
         out.loaded = true;
         return out;
@@ -219,6 +296,8 @@ inline StreamsView parse_streams(std::string_view body) {
         station.backup_url = std::string(item.string_at("backup_url").substr(0, 500));
         station.text = std::string(item.string_at("text").substr(0, 128));
         station.codec = shown_text(item.string_at("codec"), 8);
+        station.channel_mode = shown_text(item.string_at("channel_mode"), 24);
+        station.mux_input = shown_text(item.string_at("mux_input"), 24);
         station.bitrate = detail::count_of(&item, "bitrate_kbps");
         station.protection = detail::count_of(&item, "protection");
         station.capacity_units = detail::count_of(&item, "capacity_units");
@@ -296,6 +375,9 @@ inline Refusal parse_refusal(std::string_view body) {
             out.code = shown_text(details->string_at("code"), 40);
         }
         out.field = shown_text(details->string_at("field"), 40);
+        if (details->string_at("reason") == "feature_off") {
+            out.code = "feature_off";
+        }
     }
     return out;
 }

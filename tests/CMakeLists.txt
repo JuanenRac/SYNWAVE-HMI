@@ -91,3 +91,8 @@ add_test(NAME test_detail COMMAND test_detail)
 add_executable(test_panel_core test_panel_core.cpp)
 target_include_directories(test_panel_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_panel_core COMMAND test_panel_core)
+
+# What the screen changes of RDS and of the output level.
+add_executable(test_editing test_editing.cpp)
+target_include_directories(test_editing PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_editing COMMAND test_editing)

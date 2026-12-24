@@ -67,6 +67,11 @@ Settings load() {
     s.update_package = read_number(handle, "uppkg", 0, 1) == 1;
     s.setup_step = read_number(handle, "setup", 0, kSetupSteps - 1);
     s.setup_offered = read_number(handle, "offered", 0, 1) != 0;
+    s.edit_equipment = read_number(handle, "edcfg", 1, 1) != 0;
+    s.edit_rds = read_number(handle, "edrds", 1, 1) != 0;
+    s.edit_level = read_number(handle, "edlvl", 1, 1) != 0;
+    s.edit_timetable = read_number(handle, "edtt", 1, 1) != 0;
+    s.edit_multiplex = read_number(handle, "edmux", 1, 1) != 0;
     nvs_close(handle);
     return s;
 }
@@ -90,6 +95,11 @@ bool save(const Settings& s) {
     ok = nvs_set_i32(handle, "uppkg", s.update_package) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "setup", s.setup_step) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "offered", s.setup_offered ? 1 : 0) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "edcfg", s.edit_equipment) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "edrds", s.edit_rds) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "edlvl", s.edit_level) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "edtt", s.edit_timetable) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "edmux", s.edit_multiplex) == ESP_OK && ok;
     ok = nvs_commit(handle) == ESP_OK && ok;
     nvs_close(handle);
     return ok;

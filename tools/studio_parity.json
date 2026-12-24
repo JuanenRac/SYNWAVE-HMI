@@ -5,7 +5,7 @@
     "broadcast": "Dab",
     "fm": "Fm",
     "dab": "Dab",
-    "rds": "Config",
+    "rds": "Rds",
     "pa": "Power",
     "power": "Power",
     "alarms": "Alarms",
@@ -26,7 +26,6 @@
   },
   "routes_left_out": {
     "/api/power/limit": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
-    "/api/rds/sources": "Data sources carry addresses and passwords and are set up in Studio",
     "/api/rds/sources/test": "A data source is tried in Studio, where it is set up",
     "/api/v1/preferences": "Language and theme are settings of the screen itself, kept on the panel",
     "/api/stations/monitor": "Listening to a station, here or on the server computer, is done in Studio; the screen has no audio output and only shows the levels",
@@ -76,7 +75,6 @@
     "/api/v1/programme/override": "The programme timetable is edited in Studio",
     "/api/v1/programme/release": "The programme timetable is edited in Studio",
     "/api/v1/programme/timetable": "The programme timetable is edited in Studio",
-    "/api/v1/rds/settings": "RDS is set with the fm settings of the catalog",
     "/api/v1/rds/traffic": "Announcing traffic is an operator task of Studio",
     "/api/v1/dab/multiplex": "Applying a DAB multiplex to the chain is prepared and confirmed in the Broadcast area of Studio, where it is edited",
     "/api/v1/dab/multiplex/revert": "Applying a DAB multiplex to the chain is prepared and confirmed in the Broadcast area of Studio, where it is edited",
@@ -97,6 +95,17 @@
     "/api/v1/streams": "Audio inputs of the stations page, only shown; Studio has no page for them yet"
   },
   "types": {
+    "PowerSlot": {"in": ["core/editing.hpp", "main/ui_edit.cpp"]},
+    "PowerTimetable": {"in": ["core/editing.hpp", "main/ui_edit.cpp"]},
+    "RdsExtra": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"station_name": "Kept as it is when the screen saves; set in Studio", "station_language": "Kept as it is when the screen saves; set in Studio", "unknown_text": "Kept as it is when the screen saves; set in Studio", "frequency_mhz": "Kept as it is when the screen saves; set in Studio", "source_ids": "Kept as it is when the screen saves; set in Studio", "sequence": "Kept as it is when the screen saves; set in Studio", "rds_level": "Kept as it is when the screen saves; set in Studio"}},
+    "RdsFrame": {"in": ["core/editing.hpp", "main/ui_edit.cpp"]},
+    "RdsMessage": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"also": "Kept as it is when the screen saves; set in Studio", "every": "Kept as it is when the screen saves; set in Studio", "until": "Kept as it is when the screen saves; set in Studio"}},
+    "RdsTimed": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"target": "Kept as it is when the screen saves; set in Studio"}},
+    "RdsSlot": {"in": ["core/editing.hpp", "main/ui_edit.cpp"]},
+    "RdsTimetable": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"change_pi": "Kept as it is when the screen saves; set in Studio"}},
+    "RdsSource": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"url": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "topic": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "path": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "file": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "insecure": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "ps_template": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "rt_template": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "refresh_s": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "max_age_s": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "fallback_ps": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "fallback_rt": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "blocked_words": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "replacements": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "title_case": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it"}},
+    "RdsSourcesView": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"types": "New data sources are added in Studio"}},
+    "StationOutputs": {"in": ["core/streams.hpp"]},
     "Station": {
       "in": ["core/streams.hpp"],
       "left_out": {
@@ -202,10 +211,8 @@
       }
     },
     "RdsView": {
-      "in": ["core/monitor.hpp"],
+      "in": ["core/monitor.hpp", "core/editing.hpp"],
       "left_out": {
-        "revision": "Only needed to change the RDS, done in Studio",
-        "settings": "RDS is set with the fm settings of the catalog",
         "effective.ps": "RDS on air is on the FM page, from the FM snapshot",
         "effective.radiotext": "RDS on air is on the FM page, from the FM snapshot",
         "effective.ta": "A running traffic announcement is listed by who started it",
@@ -220,9 +227,8 @@
     "FmSnapshot": { "in": ["core/wave.hpp"], "left_out": { "timestamp": "The screen shows only an answer of the last three seconds" } },
     "DabSnapshot": { "in": ["core/wave.hpp"], "left_out": { "timestamp": "The screen shows only an answer of the last three seconds" } },
     "PowerView": {
-      "in": ["core/monitor.hpp"],
+      "in": ["core/monitor.hpp", "core/editing.hpp"],
       "left_out": {
-        "revision": "Only needed to change the timetable, done in Studio",
         "on_air": "Whether the unit is on air is at the top of every page",
         "clock.now": "The screen shows the local time of the server"
       }
@@ -248,24 +254,14 @@
       },
       "left_out": {
         "clock_time": "Not in the catalog of settings yet",
-        "follow_programme": "Belongs to the programme timetable, edited in Studio",
-        "other_stations": "A table of other stations is edited in Studio"
+        "follow_programme": "Belongs to the programme timetable, edited in Studio; kept as it is when the screen saves",
+        "other_stations": "A table of other stations is edited in Studio; the screen only switches it on and off"
       }
     }
   },
   "types_left_out": {
-    "PowerSlot": "A slot of the output level timetable, edited in Studio",
-    "PowerTimetable": "The output level timetable is edited in Studio; the screen shows the level in force, why and whether the timetable is on",
-    "RdsExtra": "Name modes, radio text rotation, timetable and presets are edited in the RDS editor of Studio; the screen shows what is on air",
-    "RdsFrame": "A frame of the station name, edited in the RDS editor of Studio",
-    "RdsMessage": "A rotating radio text, edited in the RDS editor of Studio",
-    "RdsTimed": "A timed RDS text, edited in the RDS editor of Studio",
-    "RdsSlot": "A slot of the RDS timetable, edited in the RDS editor of Studio",
-    "RdsTimetable": "The RDS timetable is edited in Studio; the screen shows the preset on air",
-    "RdsSource": "Data sources carry addresses and passwords and are set up in Studio",
     "RdsShown": "What a data source would show is tried in Studio",
     "RdsSourceTest": "A data source is tried in Studio, where it is set up",
-    "RdsSourcesView": "Data sources are set up in Studio; the screen says when an RDS text comes from one",
     "LevelCeiling": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "SupervisorService": "The figures of the supervisor service are not shown on the screen yet",
     "DabChain": "The statistics of the DAB chain service are not shown on the screen yet",

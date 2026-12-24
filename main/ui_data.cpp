@@ -545,7 +545,7 @@ void Ui::build_power() {
     }
 }
 
-// The output level of the server and its timetable: read only, both are set in Studio.
+// The output level of the server and its timetable; they are changed on a page of their own (ui_edit.cpp).
 void Ui::build_output_level() {
     const Palette& colors = theme(model_.settings.theme);
     const PowerView& p = model_.power;
@@ -578,6 +578,8 @@ void Ui::build_output_level() {
     if (!p.clock.empty()) {
         said(Text::nt_clock, p.clock, colors.warning);
     }
+    lv_obj_t* change = button(box, tr(as_int(Text::ed_level_edit)), [this] { show(Page::Level); }, colors.accent, colors.on_accent);
+    lv_obj_set_style_min_height(change, 52, 0);
 }
 
 // The parts of a page and, when there is more than one, the channels.
@@ -858,7 +860,7 @@ void Ui::build_config() {
                                      : model_.write == WritePhase::Done  ? Text::cfg_applied
                                                                          : Text::cfg_refused));
         if (model_.write == WritePhase::Refused) {
-            said += ": " + (model_.write_why.empty() ? std::string(tr(as_int(Text::no_answer))) : model_.write_why);
+            said += ": " + write_words(model_.level ? model_.level->limit : std::nullopt);
         }
         note(said, model_.write == WritePhase::Done      ? colors.ok
                    : model_.write == WritePhase::Refused ? colors.danger
@@ -913,6 +915,7 @@ void Ui::build_config() {
         const Field& field = fields[i];
         const bool permitted = field.programme ? model_.may_programme : model_.may_configure;
         const bool blocked = field.apply == Apply::RfOff && !equipment.rf_off;
+        const bool switched_off = !editing(model_.settings, editing_of(field.key));
         lv_obj_t* holder = row(box);
         lv_obj_set_flex_flow(holder, LV_FLEX_FLOW_ROW);
         lv_obj_t* name = label(holder, field.name, 0, colors.muted);
@@ -928,7 +931,7 @@ void Ui::build_config() {
                                   colors.on_accent);
         lv_obj_set_style_pad_ver(change, 8, 0);
         lv_obj_set_style_text_font(lv_obj_get_child(change, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
-        if (!permitted || blocked || !may_order || model_.write == WritePhase::Sending) {
+        if (!permitted || blocked || switched_off || !may_order || model_.write == WritePhase::Sending) {
             lv_obj_add_state(change, LV_STATE_DISABLED);
         }
         if (field.key == "system.history_days" && equipment.history_space.valid) {
@@ -940,8 +943,8 @@ void Ui::build_config() {
                                       colors.muted);
             });
         }
-        if (!permitted || blocked) {
-            lv_obj_t* why = label(box, tr(as_int(!permitted ? Text::cfg_no_permission : Text::cfg_rf_off_only)), 0, colors.warning);
+        if (!permitted || blocked || switched_off) {
+            lv_obj_t* why = label(box, tr(as_int(switched_off ? Text::ed_off_here : !permitted ? Text::cfg_no_permission : Text::cfg_rf_off_only)), 0, colors.warning);
             lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
             lv_obj_set_width(why, LV_PCT(100));
         }
@@ -956,7 +959,7 @@ void Ui::build_config() {
                                     protect(Question::Write);
                                 },
                                 colors.surface, colors.text);
-        if (!(model_.may_programme || model_.may_configure) || !may_order) {
+        if (!(model_.may_programme || model_.may_configure) || !may_order || !editing(model_.settings, Editing::Equipment)) {
             lv_obj_add_state(back, LV_STATE_DISABLED);
         }
     }
@@ -1299,7 +1302,7 @@ void Ui::build_tuner(bool dab) {
     if (!a.loaded || a.dab != dab || !a.enabled || !t.known) {
         return;
     }
-    const bool permitted = model_.may_configure && (!model_.user.empty() || !model_.pin_mode);
+    const bool permitted = model_.may_change && (!model_.user.empty() || !model_.pin_mode);
     const bool open = t.tunable && permitted && model_.tune_write != WritePhase::Sending;
     const double hz = tune_hz_.value_or(t.frequency_hz);
     const double span = tune_span_.value_or(t.sample_rate_hz);

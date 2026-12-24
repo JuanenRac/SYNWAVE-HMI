@@ -211,6 +211,14 @@ Actions actions() {
             net::stations(path, body);
         }
     };
+    a.edit = [](const edit::Change& wanted) {
+        if (may_write()) {
+            net::change(wanted);
+        }
+    };
+    a.set_editing = [](int what, bool on) {
+        change([what, on](Settings& s) { set_editing(s, static_cast<Editing>(what), on); });
+    };
     a.tune = [](const std::string& body) {
         if (may_write()) {
             net::tune(body);
@@ -399,6 +407,12 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.renew_note = s.renew_note;
     m.audit_only = s.audit_only;
     m.may_configure = s.may_configure;
+    m.may_change = s.may_change;
+    m.rds = std::move(s.rds);
+    m.sources = std::move(s.sources);
+    m.level = std::move(s.level);
+    m.edit_write = static_cast<WritePhase>(s.edit_write);
+    m.edit_answer = std::move(s.edit_answer);
     m.may_programme = s.may_programme;
     m.may_air = s.may_air;
     m.may_ack = s.may_ack;
