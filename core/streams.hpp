@@ -75,6 +75,16 @@ inline Text station_alarm_text(std::string_view code) {
     return Text::count;
 }
 
+// The words of the screen for the state of the multiplexer; Text::count for one it does not know, which is shown as
+// the server writes it.
+inline Text chain_text(std::string_view state) {
+    if (state == "starting") return Text::mux_starting;
+    if (state == "running") return Text::mux_running;
+    if (state == "degraded") return Text::mux_degraded;
+    if (state == "stopped") return Text::mux_stopped;
+    return Text::count;
+}
+
 // Where the meter stands for a level in dBFS, from 0 (the floor, or no level) to 100 (full scale).
 inline int meter_of(const std::optional<float>& level) {
     if (!level) {

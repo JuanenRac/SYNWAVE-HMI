@@ -373,6 +373,11 @@ enum class Text : std::size_t {
     stream_no_level,
     an_waterfall,
     an_newest,
+    mux_name,
+    mux_starting,
+    mux_running,
+    mux_degraded,
+    mux_stopped,
     count
 };
 
@@ -743,6 +748,11 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"stream_no_level", {"No level", "Sin nivel", "Kein Pegel", "Pas de niveau", "Nessun livello", "レベルなし", "无电平", "Sem nível"}},
     {"an_waterfall", {"Waterfall", "Cascada", "Wasserfall", "Cascade", "Cascata", "ウォーターフォール", "瀑布图", "Cascata"}},
     {"an_newest", {"Newest on top", "Lo más reciente, arriba", "Neuestes oben", "Le plus récent en haut", "Il più recente in alto", "上が最新", "最新在上", "O mais recente em cima"}},
+    {"mux_name", {"Multiplexer", "Multiplexor", "Multiplexer", "Multiplexeur", "Multiplexer", "マルチプレクサー", "复用器", "Multiplexador"}},
+    {"mux_starting", {"starting", "arrancando", "startet", "démarrage", "in avvio", "起動中", "启动中", "a arrancar"}},
+    {"mux_running", {"running", "en marcha", "läuft", "en marche", "in funzione", "稼働中", "运行中", "em funcionamento"}},
+    {"mux_degraded", {"with faults", "con fallos", "mit Störungen", "avec des défauts", "con guasti", "異常あり", "有故障", "com falhas"}},
+    {"mux_stopped", {"stopped", "parado", "angehalten", "arrêté", "fermo", "停止", "已停止", "parado"}},
 }};
 
 // An unknown language reads as English.
