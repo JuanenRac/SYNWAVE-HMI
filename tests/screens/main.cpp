@@ -5,7 +5,8 @@
 // =============================================================================
 // Draws the real screens with made-up data and writes them as PPM pictures:
 //   synwave_screens OUTPUT_DIR
-// Every page in the eight languages with the main theme, and the status and settings pages in every theme.
+// Every page in the eight languages with the main theme, and the status and settings pages in every theme. A letter without
+// glyph or a text that does not fit in its box fails.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -44,6 +45,40 @@ std::uint32_t tick() { return g_tick; }
 
 void flush(lv_display_t* display, const lv_area_t*, std::uint8_t*) { lv_display_flush_ready(display); }
 
+// A label that leaves the screen or the box that holds it, or that is cut with dots, is a text that does not fit in its
+// language. What scrolls sideways is left alone.
+void check_fit(lv_obj_t* object, const std::string& picture) {
+    if (lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) {
+        return;
+    }
+    if (lv_obj_check_type(object, &lv_label_class)) {
+        lv_area_t own;
+        lv_obj_get_coords(object, &own);
+        lv_obj_t* parent = lv_obj_get_parent(object);
+        lv_area_t held;
+        lv_obj_get_coords(parent, &held);
+        const bool scrolls = lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_dir(parent) & LV_DIR_HOR) != 0 &&
+                             (lv_obj_get_scroll_left(parent) > 0 || lv_obj_get_scroll_right(parent) > 0);
+        const char* words = lv_label_get_text(object);
+        bool cut = false;
+        const lv_label_long_mode_t mode = lv_label_get_long_mode(object);
+        if (mode == LV_LABEL_LONG_DOT || mode == LV_LABEL_LONG_CLIP) {
+            lv_point_t natural;
+            lv_text_get_size(&natural, words, lv_obj_get_style_text_font(object, LV_PART_MAIN),
+                             lv_obj_get_style_text_letter_space(object, LV_PART_MAIN), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            cut = natural.x > lv_obj_get_content_width(object) + 1;
+        }
+        const bool outside = !scrolls && (own.x1 < held.x1 - 1 || own.x2 > held.x2 + 1 || own.x2 >= kWidth);
+        if (cut || outside) {
+            std::fprintf(stderr, "text does not fit in %s: \"%s\" (%s)\n", picture.c_str(), words, cut ? "cut" : "outside");
+            ++g_failures;
+        }
+    }
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(object); ++i) {
+        check_fit(lv_obj_get_child(object, static_cast<std::int32_t>(i)), picture);
+    }
+}
+
 void save(const std::string& directory, const std::string& name) {
     for (int i = 0; i < 20; ++i) {
         g_tick += 20;
@@ -51,6 +86,8 @@ void save(const std::string& directory, const std::string& name) {
     }
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(nullptr);
+    check_fit(lv_screen_active(), name);
+    check_fit(lv_layer_top(), name);
     const std::string path = directory + "/" + name + ".ppm";
     std::FILE* file = std::fopen(path.c_str(), "wb");
     if (file == nullptr) {
@@ -98,7 +135,9 @@ Model sample() {
     m.detail = parse_details(
         R"({"status":"ok","data":{"health":"ONLINE","simulated":true,"config_generation":7,"transmitter":{"state":"TX_ACTIVE",
 "rf_condition":"ACTIVE","transmit":"inhibited","blockers":["REFERENCE_LOCKED"],
-"mute_feedback":{"command_mute":false,"rf_permit":true,"rf_silent":null}}}})",
+"mute_feedback":{"command_mute":false,"rf_permit":true,"rf_silent":null},
+"reference":{"source":"NONE","lost_at":"2030-01-02T10:00:00Z","remaining_s":{"fm":3540,"dab":1740}},
+"local_only":{"locked":false,"readable":true}}}})",
         R"({"status":"ok","data":{"readings":[{"metric_id":"pa.forward_power","instance":"1","value":248.5,"unit":"W","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"pa.reflected_power","instance":"1","value":3.1,"unit":"W","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"pa.vswr","instance":"1","value":1.25,"unit":"ratio","quality":"VALID","origin":"SIMULATED"},
@@ -117,8 +156,8 @@ Model sample() {
 "started_at":"2030-01-02T10:15:00Z","updated_at":"2030-01-02T10:15:00Z","active":true,"latched":false},
 {"code":"RF_MUTE_UNCONFIRMED","severity":"CRITICAL","source":"server","started_at":"2030-01-01T08:00:00Z",
 "updated_at":"2030-01-01T08:20:00Z","active":false,"latched":true,"acknowledged_by":"maria"}]}})",
-        R"wave({"status":"ok","data":{"channels":[{"channel":1,"origin":"SIMULATED","quality":"VALID","frequency_hz":100500000,"on_air":true,"input":{"source":"simulated-tone","level_left_dbfs":-12.3,"level_right_dbfs":-12.8,"peak_left_dbfs":-6.3,"peak_right_dbfs":-6.8,"silence":false},"processing":{"preemphasis_us":50,"stereo":true,"limiter":false},"mpx":{"deviation_peak_hz":68210,"power_dbr":-1.5,"pilot_deviation_hz":6750,"pilot_frequency_hz":19000,"rds_deviation_hz":2000},"rds":{"enabled":true,"pi":"2C01","ps":"SYNWAVE","rt":"Laboratory test signal","pty":10,"tp":false,"ta":false,"ms":true,"af_hz":[100500000],"groups_per_second":11.4,"block_error_rate":null}}]}})wave",
-        R"wave({"status":"ok","data":{"channels":[{"channel":1,"origin":"SIMULATED","quality":"VALID","block":"5A","frequency_hz":174928000,"on_air":true,"ensemble":{"eid":"4FFF","ecc":"E1","label":"Simulated","mode":1},"capacity":{"total_cu":864,"used_cu":168},"subchannels":[{"id":0,"size_cu":96,"bitrate_kbps":128,"protection":{"profile":"EEP_A","level":3}}],"services":[{"sid":"4FF1","label":"Simulated 1","kind":"AUDIO","codec":"DAB_PLUS","subchannel_ids":[0],"audio":{"level_left_dbfs":-14.1,"level_right_dbfs":-13.7,"silence":false},"dls":"Simulated service 1","slideshow":false}],"fic":{"fibs":3000,"crc_errors":0},"msc":{"frames":1000,"rs_corrected":0,"rs_uncorrected":0,"au_crc_errors":0},"eti":{"active":true,"frames":1000,"frame_bytes":6144,"fct":0,"fp":0,"crc_errors":0,"lost_frames":0},"edi":{"active":false},"tist":{"present":false},"errors":{"input_underruns":0,"input_losses":0,"late_frames":0}}]}})wave");
+        R"wave({"status":"ok","data":{"channels":[{"channel":1,"origin":"SIMULATED","quality":"VALID","frequency_hz":100500000,"on_air":true,"input":{"source":"simulated-tone","level_left_dbfs":-12.3,"level_right_dbfs":-12.8,"peak_left_dbfs":-6.3,"peak_right_dbfs":-6.8,"silence":false},"processing":{"preemphasis_us":50,"stereo":true,"limiter":false},"mpx":{"deviation_peak_hz":68210,"power_dbr":-1.5,"pilot_deviation_hz":6750,"pilot_frequency_hz":19000,"rds_deviation_hz":2000},"rds":{"ct":"2030-01-02T10:15:00Z","enabled":true,"pi":"2C01","ps":"SYNWAVE","rt":"Laboratory test signal","pty":10,"tp":false,"ta":false,"ms":true,"af_hz":[100500000],"groups_per_second":11.4,"block_error_rate":null}}]}})wave",
+        R"wave({"status":"ok","data":{"channels":[{"channel":1,"origin":"SIMULATED","quality":"VALID","block":"5A","frequency_hz":174928000,"on_air":true,"ensemble":{"eid":"4FFF","ecc":"E1","label":"Simulated","short_label":"Sim","mode":1},"capacity":{"total_cu":864,"used_cu":168},"subchannels":[{"id":0,"start_cu":0,"size_cu":96,"bitrate_kbps":128,"protection":{"profile":"EEP_A","level":3}}],"services":[{"sid":"4FF1","label":"Simulated 1","short_label":"Sim 1","programme_type":10,"language":9,"kind":"AUDIO","codec":"DAB_PLUS","subchannel_ids":[0],"audio":{"level_left_dbfs":-14.1,"level_right_dbfs":-13.7,"silence":false},"dls":"Simulated service 1","slideshow":false}],"fic":{"fibs":3000,"crc_errors":0},"msc":{"frames":1000,"rs_corrected":0,"rs_uncorrected":0,"au_crc_errors":0},"eti":{"active":true,"frames":1000,"frame_bytes":6144,"fct":0,"fp":0,"crc_errors":0,"lost_frames":0},"edi":{"active":false},"tist":{"present":false},"errors":{"input_underruns":0,"input_losses":0,"late_frames":0}}]}})wave");
     for (int i = 0; i <= 120 && !m.detail.fm.empty(); ++i) {
         const int hz = i * 500;
         const float level = hz > 0 && hz <= 15000 ? -12.0f - static_cast<float>(hz) / 1000.0f

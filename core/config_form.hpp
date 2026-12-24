@@ -360,7 +360,9 @@ inline WriteResult parse_write(std::string_view body) {
         }
         const json::Value* errors = details->find("errors");
         if (errors != nullptr && errors->kind == Kind::Array && !errors->items.empty()) {
-            out.why += ": " + std::string(errors->items.front().string_at("reason").substr(0, 80));
+            const auto setting = errors->items.front().string_at("setting");
+            out.why += ": " + (setting.empty() ? std::string() : std::string(setting.substr(0, 60)) + " - ") +
+                       std::string(errors->items.front().string_at("reason").substr(0, 80));
         }
     }
     return out;

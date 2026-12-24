@@ -209,6 +209,7 @@ inline std::vector<FmChannel> parse_fm(std::string_view body) {
                           line(Text::rds_rt, said(rds, "rt")), line(Text::rds_pi, said(rds, "pi")),
                           line(Text::rds_pty, said(rds, "pty")), flag(Text::rds_tp, rds, "tp"),
                           flag(Text::rds_ta, rds, "ta"), flag(Text::rds_ms, rds, "ms"),
+                          line(Text::w_clock, said(rds, "ct")),
                           line(Text::w_alternatives, alternatives.empty() ? std::string("-") : alternatives + " MHz"),
                           line(Text::w_groups, said(rds, "groups_per_second", 1)),
                           line(Text::w_block_errors, said(rds, "block_error_rate", 3))}});
@@ -256,6 +257,7 @@ inline std::vector<DabChannel> parse_dab(std::string_view body) {
             {Text::ensemble, {},
              {line(Text::w_block, said(&item, "block")), line(Text::w_frequency, mhz(&item, "frequency_hz")),
               flag(Text::w_on_air, &item, "on_air"), line(Text::w_label, said(ensemble, "label")),
+              line(Text::w_short_label, said(ensemble, "short_label")),
               line(Text::w_identifier, said(ensemble, "eid") + "  ECC " + said(ensemble, "ecc")),
               line(Text::w_mode, said(ensemble, "mode")),
               line(Text::w_capacity, said(capacity, "used_cu") + " / " + said(capacity, "total_cu") + " CU")}});
@@ -285,7 +287,8 @@ inline std::vector<DabChannel> parse_dab(std::string_view body) {
                                 const json::Value* protection = at(&sub, "protection");
                                 carried += (carried.empty() ? "" : "  +  ") + wave::number(id.number, 0) + ": " +
                                            said(&sub, "bitrate_kbps", 0, "kbit/s") + ", " + said(&sub, "size_cu", 0, "CU") +
-                                           ", " + said(protection, "profile") + " " + said(protection, "level");
+                                           ", " + said(protection, "profile") + " " + said(protection, "level") + ", @ " +
+                                           said(&sub, "start_cu", 0, "CU");
                             }
                         }
                     }
@@ -294,6 +297,9 @@ inline std::vector<DabChannel> parse_dab(std::string_view body) {
                 c.services.push_back(
                     {Text::w_service, said(&service, "label"),
                      {line(Text::w_identifier, said(&service, "sid")),
+                      line(Text::w_short_label, said(&service, "short_label")),
+                      line(Text::rds_pty, said(&service, "programme_type")),
+                      line(Text::language, said(&service, "language")),
                       line(Text::format, said(&service, "kind") + "  " + said(&service, "codec")),
                       line(Text::subchannels, carried.empty() ? std::string("-") : carried),
                       line(Text::w_levels, both(audio, "level_left_dbfs", "level_right_dbfs", "dBFS")),

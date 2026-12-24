@@ -244,6 +244,13 @@ enum class Text : std::size_t {
     pair_changed,
     pair_done,
     http_local,
+    local_only,
+    lock_set,
+    lock_off,
+    lock_unreadable,
+    holdover_left,
+    w_clock,
+    w_short_label,
     count
 };
 
@@ -485,6 +492,13 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"pair_changed", {"Another certificate than before: the token will be forgotten", "Certificado distinto al anterior: se olvidará el token", "Anderes Zertifikat als zuvor: das Token wird gelöscht", "Certificat différent : le jeton sera oublié", "Certificato diverso dal precedente: il token sarà cancellato", "以前と異なる証明書です。トークンは消去されます", "证书与之前不同：令牌将被清除", "Certificado diferente do anterior: o token será esquecido"}},
     {"pair_done", {"Paired with this certificate", "Emparejada con este certificado", "Mit diesem Zertifikat gekoppelt", "Associé à ce certificat", "Abbinato a questo certificato", "この証明書とペアリング済み", "已与此证书配对", "Emparelhado com este certificado"}},
     {"http_local", {"Plain HTTP only works with an address of the local network", "HTTP sin cifrar solo vale con una dirección de la red local", "Unverschlüsseltes HTTP nur mit Adressen im lokalen Netz", "HTTP non chiffré : adresses du réseau local uniquement", "HTTP non cifrato solo con indirizzi della rete locale", "暗号化なしHTTPはローカルネットワーク内のみ", "未加密的HTTP仅限本地网络地址", "HTTP sem cifra só com endereços da rede local"}},
+    {"local_only", {"Local only lock", "Bloqueo «solo local»", "Sperre „nur lokal“", "Verrou « local uniquement »", "Blocco «solo locale»", "「ローカルのみ」ロック", "仅本地锁定", "Bloqueio «apenas local»"}},
+    {"lock_set", {"Set", "Puesto", "Gesetzt", "Activé", "Attivo", "設定中", "已设置", "Ativo"}},
+    {"lock_off", {"Not set", "Quitado", "Nicht gesetzt", "Désactivé", "Non attivo", "解除", "未设置", "Inativo"}},
+    {"lock_unreadable", {"Cannot be read: taken as set", "No se puede leer: se da por puesto", "Nicht lesbar: gilt als gesetzt", "Illisible : considéré comme activé", "Non leggibile: considerato attivo", "読み取れないため設定中とみなします", "无法读取：视为已设置", "Não é possível ler: considerado ativo"}},
+    {"holdover_left", {"Time left without a reference", "Tiempo restante sin referencia", "Verbleibende Zeit ohne Referenz", "Temps restant sans référence", "Tempo rimasto senza riferimento", "基準なしでの残り時間", "无基准时的剩余时间", "Tempo restante sem referência"}},
+    {"w_clock", {"Clock time", "Hora", "Uhrzeit", "Heure", "Ora", "時刻", "时钟时间", "Hora"}},
+    {"w_short_label", {"Short label", "Etiqueta corta", "Kurzname", "Libellé court", "Etichetta breve", "短縮ラベル", "短标签", "Etiqueta curta"}},
 }};
 
 // An unknown language reads as English.

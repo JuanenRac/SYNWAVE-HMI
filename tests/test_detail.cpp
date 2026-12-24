@@ -29,6 +29,17 @@ static void without_the_system_answer_nothing_is_valid() {
     CHECK(!parse_details("", "", "").valid);
     CHECK(!parse_details("{\"status\":\"error\",\"data\":{}}", "", "").valid);
     CHECK(!parse_details("not json", "", "").valid);
+
+    // the time left without a reference and the local only lock
+    const auto with = [](const std::string& tx) { return parse_details(answer("{\"transmitter\":{" + tx + "}}"), "", ""); };
+    CHECK(with("").holdover.empty() && with("").local_lock == LocalLock::Unsaid);
+    CHECK(with("\"reference\":{\"lost_at\":null,\"remaining_s\":{\"fm\":null,\"dab\":null}}").holdover.empty());
+    CHECK(with("\"reference\":{\"lost_at\":\"2030-01-02T10:00:00Z\",\"remaining_s\":{\"fm\":3661,\"dab\":59}}").holdover ==
+          "FM 1:01:01   DAB 0:00:59");
+    CHECK(with("\"local_only\":{\"locked\":false,\"readable\":true}").local_lock == LocalLock::Off);
+    CHECK(with("\"local_only\":{\"locked\":true,\"readable\":true}").local_lock == LocalLock::Set);
+    CHECK(with("\"local_only\":{\"locked\":false,\"readable\":false}").local_lock == LocalLock::Unreadable);
+    CHECK(with("\"local_only\":{\"readable\":true}").local_lock == LocalLock::Set);
 }
 
 static void what_is_missing_stays_missing() {

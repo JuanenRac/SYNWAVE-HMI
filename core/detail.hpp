@@ -50,6 +50,9 @@ struct AlarmRow {
 // A reading of the mute circuit: none, no or yes.
 enum class Flag { Unread, No, Yes };
 
+// The lock that keeps the equipment to local orders; Unsaid: the server does not keep it.
+enum class LocalLock { Unsaid, Off, Set, Unreadable };
+
 struct Details {
     bool valid = false;  // an answer of the server, not older than 3 s
     bool simulated = false;
@@ -62,6 +65,8 @@ struct Details {
     Flag rf_permit = Flag::Unread;
     Flag rf_silent = Flag::Unread;
     std::string mute_status;  // of the last request; empty: none
+    std::string holdover;     // "FM 1:00:00  DAB 0:30:00" left without a reference; empty while there is one
+    LocalLock local_lock = LocalLock::Unsaid;
     long long generation = -1;
     std::string server_version;
     std::vector<Reading> readings;
@@ -106,6 +111,14 @@ inline std::string shown_time(std::string_view utc) {
         return out;
     }
     return shown_text(utc);
+}
+
+// Seconds as h:mm:ss.
+inline std::string shown_clock(double seconds) {
+    const long long total = seconds > 0 && seconds < 1e9 ? static_cast<long long>(seconds) : 0;
+    char text[32];
+    std::snprintf(text, sizeof text, "%lld:%02lld:%02lld", total / 3600, total / 60 % 60, total % 60);
+    return text;
 }
 
 namespace detail {
@@ -204,6 +217,20 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
         d.rf_silent = detail::flag_of(feedback, "rf_silent");
         if (const json::Value* request = detail::member(tx, "mute_request", Kind::Object)) {
             d.mute_status = shown_text(request->string_at("status"));
+        }
+        const json::Value* reference = detail::member(tx, "reference", Kind::Object);
+        const json::Value* left = detail::member(reference, "remaining_s", Kind::Object);
+        const json::Value* fm_left = detail::member(left, "fm", Kind::Number);
+        const json::Value* dab_left = detail::member(left, "dab", Kind::Number);
+        if (detail::member(reference, "lost_at", Kind::String) != nullptr && fm_left != nullptr && dab_left != nullptr) {
+            d.holdover = "FM " + shown_clock(fm_left->number) + "   DAB " + shown_clock(dab_left->number);
+        }
+        if (const json::Value* lock = detail::member(tx, "local_only", Kind::Object)) {
+            // anything but a lock that is read and open counts as set
+            const Flag readable = detail::flag_of(lock, "readable");
+            d.local_lock = readable != Flag::Yes ? LocalLock::Unreadable
+                           : detail::flag_of(lock, "locked") == Flag::No ? LocalLock::Off
+                                                                          : LocalLock::Set;
         }
     }
 
