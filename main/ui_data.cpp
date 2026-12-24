@@ -13,6 +13,8 @@
 #include "themes.hpp"
 #include "ui.hpp"
 
+#include <memory>
+
 LV_FONT_DECLARE(synwave_font_latin_s);
 LV_FONT_DECLARE(synwave_font_latin_m);
 LV_FONT_DECLARE(synwave_font_latin_l);
@@ -235,6 +237,112 @@ void Ui::build_transmitter() {
     if (model_.stop_failed) {
         label(content_, tr(as_int(Text::mute_failed)), 0, colors.warning);
     }
+    build_air();
+}
+
+// What became of the last order of a person.
+void Ui::order_note() {
+    if (model_.order == WritePhase::Idle) {
+        return;
+    }
+    const Palette& colors = theme(model_.settings.theme);
+    std::string said = tr(as_int(model_.order == WritePhase::Sending ? Text::cfg_sending
+                                 : model_.order == WritePhase::Done  ? Text::order_sent
+                                                                     : Text::cfg_refused));
+    if (model_.order == WritePhase::Refused) {
+        said += ": " + (model_.order_why.empty() ? std::string(tr(as_int(Text::no_answer))) : model_.order_why);
+    }
+    note(said, model_.order == WritePhase::Done      ? colors.ok
+               : model_.order == WritePhase::Refused ? colors.danger
+                                                     : colors.text);
+}
+
+// A button that acts only after a finger stayed on it for two seconds.
+void Ui::hold_button(lv_obj_t* parent, const std::string& value, std::function<void()> action) {
+    constexpr std::uint32_t kHoldMs = 2000;
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* object = button(parent, value, [] {}, colors.warning, 0x000000);
+    lv_obj_set_size(object, LV_PCT(100), 80);
+    auto since = std::make_shared<std::uint32_t>(0);
+    auto fired = std::make_shared<bool>(false);
+    bind(object, LV_EVENT_PRESSED, [this, since, fired](lv_obj_t*) {
+        holding_ = true;
+        *fired = false;
+        *since = lv_tick_get();
+    });
+    bind(object, LV_EVENT_PRESSING, [since, fired, action = std::move(action)](lv_obj_t*) {
+        if (!*fired && lv_tick_elaps(*since) >= kHoldMs) {
+            *fired = true;
+            action();
+        }
+    });
+    for (const lv_event_code_t end : {LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST}) {
+        bind(object, end, [this](lv_obj_t*) { holding_ = false; });
+    }
+}
+
+// Arming and transmitting from the screen: only for a person signed in that the server allows. First the arming, after a
+// question; then what the server says would go on air, and a button to be held.
+void Ui::build_air() {
+    const Palette& colors = theme(model_.settings.theme);
+    if (!model_.air_on) {
+        return;
+    }
+    lv_obj_t* box = card(tr(as_int(Text::arm_title)), colors.accent);
+    const auto words = [this, box](Text what, std::uint32_t color) {
+        lv_obj_t* said = label(box, tr(as_int(what)), 0, color);
+        lv_label_set_long_mode(said, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(said, LV_PCT(100));
+    };
+    if (model_.user.empty()) {
+        words(Text::sign_to_change, colors.muted);
+        return;
+    }
+    if (!model_.may_air) {
+        words(Text::cfg_no_permission, colors.warning);
+        return;
+    }
+    const Details& d = model_.detail;
+    const auto place = [this](const std::string& destination) {
+        return std::string(tr(as_int(destination == "LOAD" ? Text::arm_load : Text::arm_antenna)));
+    };
+    if (d.arm.id.empty()) {
+        lv_obj_t* choices = row(box);
+        for (const char* destination : {"ANTENNA", "LOAD"}) {
+            const std::string name = place(destination);
+            lv_obj_t* arm = button(
+                choices, std::string(tr(as_int(Text::arm_btn))) + ": " + name,
+                [this, destination, name] {
+                    pending_key_ = destination;
+                    pending_literal_ = name;
+                    ask(Question::Arm);
+                },
+                colors.accent, colors.on_accent);
+            if (d.boot_id.empty() || d.generation < 0 || model_.order == WritePhase::Sending) {
+                lv_obj_add_state(arm, LV_STATE_DISABLED);
+            }
+        }
+    } else {
+        words(Text::armed_check, colors.warning);
+        line(box, tr(as_int(Text::arm_destination)), place(d.arm.destination), colors.text);
+        std::string warnings;
+        for (const std::string& warning : d.arm.warnings) {
+            warnings += (warnings.empty() ? "" : "\n") + warning;
+        }
+        line(box, tr(as_int(Text::arm_warnings)), warnings.empty() ? std::string("-") : warnings,
+             warnings.empty() ? colors.text : colors.warning);
+        if (d.arm.simulated) {
+            words(Text::simulated, colors.warning);
+        }
+        const std::string id = d.arm.id;
+        const std::string digest = d.arm.digest;
+        hold_button(box, tr(as_int(Text::hold_tx)), [this, id, digest] {
+            if (actions_.order) {
+                actions_.order({OrderKind::Activate, id, digest, -1});
+            }
+        });
+    }
+    order_note();
 }
 
 // The amplifier, the supplies, the temperatures and fans and the frequency: every reading of the server, by part.
@@ -473,9 +581,13 @@ void Ui::build_config() {
                    : model_.write == WritePhase::Refused ? colors.danger
                                                          : colors.text);
     }
-    if (!model_.code_set && model_.user.empty()) {
+    if (model_.pin_mode && model_.user.empty()) {
+        note(tr(as_int(Text::sign_to_change)), colors.warning);
+    } else if (!model_.code_set && model_.user.empty()) {
         code_line(content_);  // says that a code is needed and offers to set it
     }
+    // a person signed in, or, where the server has no PIN sign in, the technician code
+    const bool may_order = !model_.user.empty() || (!model_.pin_mode && model_.code_set);
     if (limits) {
         std::string options;
         for (const LimitSpec& spec : kLimits) {
@@ -533,7 +645,6 @@ void Ui::build_config() {
                                   colors.on_accent);
         lv_obj_set_style_pad_ver(change, 8, 0);
         lv_obj_set_style_text_font(lv_obj_get_child(change, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
-        const bool may_order = model_.code_set || !model_.user.empty();
         if (!permitted || blocked || !may_order || model_.write == WritePhase::Sending) {
             lv_obj_add_state(change, LV_STATE_DISABLED);
         }
@@ -553,7 +664,7 @@ void Ui::build_config() {
                                     protect(Question::Write);
                                 },
                                 colors.surface, colors.text);
-        if (!(model_.may_programme || model_.may_configure) || (!model_.code_set && model_.user.empty())) {
+        if (!(model_.may_programme || model_.may_configure) || !may_order) {
             lv_obj_add_state(back, LV_STATE_DISABLED);
         }
     }
@@ -677,6 +788,7 @@ void Ui::build_alarms() {
         return;
     }
     const Details& d = model_.detail;
+    order_note();
     if (d.alarms.empty()) {
         note(tr(as_int(Text::al_none)), colors.ok);
         return;
@@ -695,6 +807,31 @@ void Ui::build_alarms() {
         as_data(label(box, a.started + "  >  " + a.updated, 0, colors.muted));
         if (!a.acknowledged_by.empty()) {
             label(box, std::string(tr(as_int(Text::al_ack))) + ": " + a.acknowledged_by, 0, colors.muted);
+        }
+        // only a person signed in: to acknowledge, one press; to clear a latched fault, a question that names it
+        const bool to_ack = model_.may_ack && a.active && a.acknowledged_by.empty();
+        const bool to_clear = model_.may_clear && a.active && a.latched;
+        if (model_.user.empty() || a.id.empty() || (!to_ack && !to_clear)) {
+            continue;
+        }
+        lv_obj_t* orders = row(box);
+        if (to_ack) {
+            button(orders, tr(as_int(Text::ack_btn)),
+                   [this, id = a.id] {
+                       if (actions_.order) {
+                           actions_.order({OrderKind::Acknowledge, id, {}, -1});
+                       }
+                   },
+                   colors.accent, colors.on_accent);
+        }
+        if (to_clear) {
+            button(orders, tr(as_int(Text::clear_btn)),
+                   [this, id = a.id, cause = a.code + "  " + a.source] {
+                       pending_key_ = id;
+                       pending_literal_ = cause;
+                       ask(Question::ClearFault);
+                   },
+                   colors.warning, 0x000000);
         }
     }
 }

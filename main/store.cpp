@@ -66,6 +66,7 @@ Settings load() {
     s.update_github = read_number(handle, "upgh", 0, 1) == 1;
     s.update_package = read_number(handle, "uppkg", 0, 1) == 1;
     s.setup_step = read_number(handle, "setup", 0, kSetupSteps - 1);
+    s.setup_offered = read_number(handle, "offered", 0, 1) != 0;
     nvs_close(handle);
     return s;
 }
@@ -88,6 +89,7 @@ bool save(const Settings& s) {
     ok = nvs_set_i32(handle, "upgh", s.update_github) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "uppkg", s.update_package) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "setup", s.setup_step) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "offered", s.setup_offered ? 1 : 0) == ESP_OK && ok;
     ok = nvs_commit(handle) == ESP_OK && ok;
     nvs_close(handle);
     return ok;

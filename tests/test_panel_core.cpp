@@ -197,6 +197,51 @@ static void server_answers() {
     CHECK(parse_identity("{\"status\":\"ok\",\"data\":{\"actor\":\"a\",\"permissions\":[\"arm\"]}}").may_arm);
 }
 
+static void pin_mode_and_the_orders_of_a_person() {
+    const Identity who = parse_identity(
+        R"({"status":"ok","data":{"actor":"maria","permissions":["read","arm","transmit","acknowledge","clear_fault"]}})");
+    CHECK(who.may_arm && who.may_transmit && who.may_ack && who.may_clear);
+    CHECK(!parse_identity(R"({"status":"ok","data":{"actor":"v","permissions":["read"]}})").may_transmit);
+
+    // unknown is not the same as off: nothing is written with the technician code until the server says PINs are off
+    CHECK(parse_panel_info("").needs_person());
+    CHECK(parse_panel_info(R"({"status":"error","error":{"code":"BUSY"}})").needs_person());
+    CHECK(!parse_panel_info(R"({"status":"error","error":{"code":"NOT_FOUND"}})").needs_person());
+    const PanelInfo off = parse_panel_info(R"({"status":"ok","data":{"pin":false,"arm":false,"idle_s":300,"commissioned":true}})");
+    CHECK(off.known && !off.needs_person() && off.commissioned == 1 && off.idle_s == 300);
+    const PanelInfo on = parse_panel_info(R"({"status":"ok","data":{"pin":true,"arm":true,"idle_s":900,"commissioned":false}})");
+    CHECK(on.needs_person() && on.arm && on.idle_s == 900 && on.commissioned == 0);
+    // out of 1 to 30 minutes: the default of 5
+    CHECK(parse_panel_info(R"({"status":"ok","data":{"pin":true,"idle_s":5}})").idle_s == kIdleSeconds);
+    CHECK(parse_panel_info(R"({"status":"ok","data":{"pin":true,"idle_s":99999}})").idle_s == kIdleSeconds);
+    CHECK(parse_panel_info(R"({"status":"ok","data":{"pin":true}})").commissioned == -1);
+
+    const Order arm{OrderKind::Arm, "boot-1", "LOAD", 7};
+    CHECK(order_path(arm) == "/api/v1/transmitter/arm-request");
+    const auto sent = json::parse(order_body(arm, "hmi-1", "maria", ""));
+    CHECK(sent && sent->string_at("action") == "transmitter.arm" && sent->string_at("target") == "transmitter");
+    const json::Value* parameters = sent ? sent->find("parameters") : nullptr;
+    CHECK(parameters != nullptr && parameters->string_at("boot_id") == "boot-1" && parameters->string_at("destination") == "LOAD");
+    CHECK(order_path({OrderKind::Arm, "boot-1", "SKY", 7}).empty());
+    CHECK(order_path({OrderKind::Arm, "", "LOAD", 7}).empty());
+    CHECK(order_path({OrderKind::Arm, "boot-1", "LOAD", -1}).empty());
+    const Order activate{OrderKind::Activate, "arm-1", "digest", -1};
+    CHECK(order_path(activate) == "/api/v1/transmitter/activate-request");
+    CHECK(order_body(activate, "hmi-2", "maria", "").find("\"summary_digest\":\"digest\"") != std::string::npos);
+    CHECK(order_path({OrderKind::Activate, "arm-1", "", -1}).empty());
+    CHECK(order_path({OrderKind::Acknowledge, "a-1", "", -1}) == "/api/v1/alarms/a-1/acknowledge");
+    CHECK(order_path({OrderKind::Acknowledge, "../x", "", -1}).empty());
+    const auto ack = json::parse(order_body({OrderKind::Acknowledge, "a-1", "", -1}, "hmi-3", "maria", ""));
+    CHECK(ack && ack->string_at("target") == "a-1" && ack->string_at("action") == "alarm.acknowledge" && ack->members.size() == 5);
+    const Order clear{OrderKind::ClearFault, "a-1", "", -1};
+    CHECK(order_path(clear) == "/api/v1/maintenance/clear-fault");
+    const auto cleared = json::parse(order_body(clear, "hmi-4", "maria", ""));
+    CHECK(cleared && cleared->string_at("action") == "fault.clear" && cleared->find("parameters") != nullptr);
+
+    CHECK(password_login_body("m", "p").find("code") == std::string::npos);
+    CHECK(password_login_body("m", "p", "123456").find("\"code\":\"123456\"") != std::string::npos);
+}
+
 // A signature made by another implementation (Node.js) with a throwaway key whose private half was not kept.
 static void update_signature() {
     const std::array<std::uint8_t, 32> key{0xdd, 0xf9, 0x13, 0x29, 0x4d, 0x13, 0x2c, 0x23, 0x90, 0x5f, 0xd3, 0x77, 0xa8, 0xb0, 0x23, 0x17, 0x68, 0x70, 0xc5, 0x0e, 0xdc, 0x20, 0xac, 0x32, 0x1b, 0x21, 0x9f, 0x22, 0x32, 0x8b, 0x30, 0xca};
@@ -253,6 +298,7 @@ int main() {
     certificate_pin();
     texts_and_themes_are_complete();
     server_answers();
+    pin_mode_and_the_orders_of_a_person();
     update_signature();
     releases_and_names();
     if (failures != 0) {

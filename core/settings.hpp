@@ -40,6 +40,7 @@ struct Settings {
     bool update_github = false;
     bool update_package = false;
     int setup_step = 0;  // where the setup assistant was left
+    bool setup_offered = false;  // it was opened by itself once, on equipment never set up
 };
 
 constexpr int clamp_brightness(int value) {

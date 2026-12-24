@@ -155,9 +155,9 @@ Model sample() {
 {"metric_id":"frequency.reference_source","value":1,"unit":"enum","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"frequency.reference_locked","value":1,"unit":"bool","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"fm.audio_level_left","instance":"1","value":-12.3,"unit":"dBFS","quality":"VALID","origin":"SIMULATED"}]}})",
-        R"({"status":"ok","data":{"alarms":[{"code":"SENSOR_FAULT","severity":"WARNING","source":"simulator",
+        R"({"status":"ok","data":{"alarms":[{"alarm_id":"a1","code":"SENSOR_FAULT","severity":"WARNING","source":"simulator",
 "started_at":"2030-01-02T10:15:00Z","updated_at":"2030-01-02T10:15:00Z","active":true,"latched":false},
-{"code":"RF_MUTE_UNCONFIRMED","severity":"CRITICAL","source":"server","started_at":"2030-01-01T08:00:00Z",
+{"alarm_id":"a2","code":"RF_MUTE_UNCONFIRMED","severity":"CRITICAL","source":"server","started_at":"2030-01-01T08:00:00Z",
 "updated_at":"2030-01-01T08:20:00Z","active":false,"latched":true,"acknowledged_by":"maria"}]}})",
         R"wave({"status":"ok","data":{"channels":[{"channel":1,"origin":"SIMULATED","quality":"VALID","frequency_hz":100500000,"on_air":true,"input":{"source":"simulated-tone","level_left_dbfs":-12.3,"level_right_dbfs":-12.8,"peak_left_dbfs":-6.3,"peak_right_dbfs":-6.8,"silence":false},"processing":{"preemphasis_us":50,"stereo":true,"limiter":false},"mpx":{"deviation_peak_hz":68210,"power_dbr":-1.5,"pilot_deviation_hz":6750,"pilot_frequency_hz":19000,"rds_deviation_hz":2000},"rds":{"ct":"2030-01-02T10:15:00Z","enabled":true,"pi":"2C01","ps":"SYNWAVE","rt":"Laboratory test signal","pty":10,"tp":false,"ta":false,"ms":true,"af_hz":[100500000],"groups_per_second":11.4,"block_error_rate":null}}]}})wave",
         R"wave({"status":"ok","data":{"channels":[{"channel":1,"origin":"SIMULATED","quality":"VALID","block":"5A","frequency_hz":174928000,"on_air":true,"ensemble":{"eid":"4FFF","ecc":"E1","label":"Simulated","short_label":"Sim","mode":1},"capacity":{"total_cu":864,"used_cu":168},"subchannels":[{"id":0,"start_cu":0,"size_cu":96,"bitrate_kbps":128,"protection":{"profile":"EEP_A","level":3}}],"services":[{"sid":"4FF1","label":"Simulated 1","short_label":"Sim 1","programme_type":10,"language":9,"kind":"AUDIO","codec":"DAB_PLUS","subchannel_ids":[0],"audio":{"level_left_dbfs":-14.1,"level_right_dbfs":-13.7,"silence":false},"dls":"Simulated service 1","slideshow":false}],"fic":{"fibs":3000,"crc_errors":0},"msc":{"frames":1000,"rs_corrected":0,"rs_uncorrected":0,"au_crc_errors":0},"eti":{"active":true,"frames":1000,"frame_bytes":6144,"fct":0,"fp":0,"crc_errors":0,"lost_frames":0},"edi":{"active":false},"tist":{"present":false},"errors":{"input_underruns":0,"input_losses":0,"late_frames":0}}]}})wave");
@@ -330,6 +330,41 @@ int main(int argc, char** argv) {
         save(out, head + "sign-in");
         ui.account_window(true);
         save(out, head + "set-pin");
+        // a server with PIN sign in: nobody changes anything without signing in, and a person may arm
+        Model locked = m;
+        locked.pin_mode = true;
+        locked.air_on = true;
+        locked.can_renew = false;
+        locked.may_configure = false;
+        locked.may_programme = false;
+        ui.show(Page::Transmitter);
+        ui.update(locked);
+        save(out, head + "transmitter-locked");
+        ui.show_config(0);
+        ui.update(locked);
+        save(out, head + "equipment-locked");
+        Model person = m;
+        person.pin_mode = true;
+        person.air_on = true;
+        person.user = "maria";
+        person.may_air = person.may_ack = person.may_clear = true;
+        person.detail.boot_id = "boot";
+        person.detail.alarms[0].latched = true;
+        ui.show(Page::Transmitter);
+        ui.update(person);
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+        save(out, head + "transmitter-arm");
+        Model armed = person;
+        armed.detail.arm = {"arm", "digest", "LOAD", {"SENSOR_FAULT"}, true};
+        armed.order = WritePhase::Done;
+        ui.update(armed);
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+        save(out, head + "transmitter-armed");
+        ui.show(Page::Alarms);
+        ui.update(person);
+        save(out, head + "alarms-signed-in");
+        ui.ask(Question::ClearFault);
+        save(out, head + "alarms-clear-question");
         ui.show_power(0);
         ui.show_fm(1);
         ui.update(m);
@@ -413,6 +448,12 @@ int main(int argc, char** argv) {
         muted.mute = NetMute::Confirmed;
         ui.update(muted);
         save(out, head + "status-muted");
+        // equipment never set up: the assistant opens by itself from the first page, once
+        Model fresh = m;
+        fresh.commissioned = 0;
+        ui.show(Page::Status);
+        ui.update(fresh);
+        save(out, head + "setup-offered");
         Model alone = m;
         alone.linked = false;
         alone.can_mute = false;

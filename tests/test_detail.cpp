@@ -76,6 +76,21 @@ static void the_transmitter_and_its_readings() {
     CHECK(d.readings[1].value.empty() && d.readings[1].quality == "SENSOR_FAULT");
 }
 
+static void an_arming_is_shown_only_whole() {
+    const auto with = [](const std::string& arm) {
+        return parse_details("{\"status\":\"ok\",\"system_boot_id\":\"boot-1\",\"data\":{\"transmitter\":{" + arm + "}}}", "",
+                             "{\"status\":\"ok\",\"data\":{\"alarms\":[{\"alarm_id\":\"a-1\",\"active\":true}]}}");
+    };
+    const Details d = with("\"arm\":{\"arm_id\":\"arm-1\",\"summary_digest\":\"abc\",\"summary\":{\"destination\":\"LOAD\","
+                           "\"warnings\":[\"SENSOR_FAULT\"],\"simulated\":true}}");
+    CHECK(d.boot_id == "boot-1" && d.arm.id == "arm-1" && d.arm.digest == "abc" && d.arm.destination == "LOAD");
+    CHECK(d.arm.warnings.size() == 1 && d.arm.simulated);
+    CHECK(d.alarms.size() == 1 && d.alarms[0].id == "a-1");
+    CHECK(with("\"arm\":{\"arm_id\":\"arm-1\",\"summary\":{}}").arm.id.empty());
+    CHECK(with("\"arm\":{\"arm_id\":\"arm-1\",\"summary_digest\":\"abc\"}").arm.id.empty());
+    CHECK(with("\"state\":\"STOPPED\"").arm.id.empty());
+}
+
 static void active_alarms_come_first_and_the_list_has_a_limit() {
     std::string list;
     for (int i = 0; i < 30; ++i) {
@@ -248,6 +263,7 @@ int main() {
     without_the_system_answer_nothing_is_valid();
     what_is_missing_stays_missing();
     the_transmitter_and_its_readings();
+    an_arming_is_shown_only_whole();
     active_alarms_come_first_and_the_list_has_a_limit();
     fm_says_what_it_has_and_no_more();
     dab_services_carry_their_sub_channels();

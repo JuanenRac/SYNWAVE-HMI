@@ -28,7 +28,16 @@ struct Snapshot {
     bool audit_only = false;  // the token reads the audit and nothing else
     bool may_configure = false;
     bool may_programme = false;
-    bool may_arm = false;
+    bool may_arm = false;       // to renew the time without a reference
+    bool may_air = false;       // the person signed in may arm and transmit
+    bool may_ack = false;       // of the person signed in
+    bool may_clear = false;
+    bool pin_mode = false;      // the server asks for a person signed in to change anything
+    bool air_on = false;        // the server lets a person signed in arm from the screen
+    std::uint32_t idle_s = kIdleSeconds;  // without anybody at the screen ends a session
+    int commissioned = -1;      // -1 not said, 0 never set up, 1 set up
+    int order = 0;              // of the last order of a person: 0 none, 1 being sent, 2 accepted, 3 refused
+    std::string order_why;
     RenewNote renew_note = RenewNote::None;  // of the last renewal of the time without a reference
     int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
     std::string write_why;
@@ -42,8 +51,13 @@ struct Snapshot {
 void start(const Settings& settings);
 void configure(const Settings& settings);
 void mute();
-// Asks the server to stop and disarm. There is no order to arm or to activate.
+// Asks the server to stop and disarm.
 void stop();
+// Sends an order of the person signed in: arm, confirm an arming, acknowledge or clear an alarm. Without a session
+// nothing is sent. The server checks who asks and audits it.
+void order(const Order& order);
+// Somebody is at the screen: the session of the person signed in is kept open.
+void touch();
 // Renews the time without a reference, FM only; called only once a person confirmed it.
 void renew_holdover();
 // What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones, 3 the settings.
@@ -58,7 +72,7 @@ void select_source(const std::string& program, const std::string& source);
 // Signing in with a PIN and out, and setting one's own PIN with the password. HTTPS only. The server decides.
 void sign_in(const std::string& user, const std::string& pin);
 void sign_out();
-void set_pin(const std::string& user, const std::string& password, const std::string& pin);
+void set_pin(const std::string& user, const std::string& password, const std::string& pin, const std::string& code);
 // Pairing: the SHA-256 fingerprint of the certificate the server at this HTTPS address presents, empty when there is
 // none to read. No token is sent. It blocks, and nothing is trusted until a person confirms it.
 std::string read_fingerprint(const std::string& server_url);

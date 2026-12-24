@@ -53,10 +53,12 @@ void Ui::list_rows(ListKind kind) {
     if (stations && model_.list_usb) {
         note(tr(as_int(Text::usb_read_only)), colors.muted);
     }
-    if (stations && !model_.list_usb && !model_.code_set && model_.user.empty()) {
+    if (stations && !model_.list_usb && model_.pin_mode && model_.user.empty()) {
+        note(tr(as_int(Text::sign_to_change)), colors.warning);
+    } else if (stations && !model_.list_usb && !model_.code_set && model_.user.empty()) {
         code_line(content_);
     }
-    const bool may = !model_.list_usb && model_.may_programme && (model_.code_set || !model_.user.empty()) &&
+    const bool may = !model_.list_usb && model_.may_programme && (!model_.user.empty() || (!model_.pin_mode && model_.code_set)) &&
                      model_.write != WritePhase::Sending;
     for (const ListRow& item : model_.list.rows) {
         lv_obj_t* box = card("", item.level == 2 ? colors.danger : (item.level == 1 ? colors.warning : colors.border));
@@ -140,6 +142,7 @@ void Ui::build_account() {
     if (!model_.user.empty()) {
         as_data(label(line, model_.user, 0, colors.text));
         button(line, tr(as_int(Text::sign_out)), [this] { actions_.sign_out(); }, colors.surface, colors.text);
+        label(line, std::string(tr(as_int(Text::lock_after))) + " " + std::to_string(model_.idle_s / 60) + " min", 0, colors.muted);
     } else {
         for (const bool set : {false, true}) {
             lv_obj_t* open = button(line, tr(as_int(set ? Text::pin_set : Text::sign_in)), [this, set] { account_window(set); },
@@ -164,7 +167,8 @@ void Ui::build_account() {
     }
 }
 
-// The name, the password when a PIN is being set, and the PIN; the keyboard covers the lower part.
+// The name, the password when a PIN is being set, the PIN and, then, the one-time code of a person with two-step sign
+// in; the keyboard covers the lower part.
 void Ui::account_window(bool set) {
     close_dialog();
     const Palette& colors = theme(model_.settings.theme);
@@ -182,22 +186,22 @@ void Ui::account_window(bool set) {
     lv_obj_align(keys, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_text_font(keys, &lv_font_montserrat_24, 0);
 
-    const Text names[3] = {Text::user_name, Text::password_word, Text::pin_word};
+    const Text names[4] = {Text::user_name, Text::password_word, Text::pin_word, Text::code_2fa};
     int at = 0;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
         account_fields_[i] = nullptr;
-        if (i == 1 && !set) {
+        if ((i == 1 || i == 3) && !set) {
             continue;
         }
         lv_obj_t* name = label(dialog_, tr(as_int(names[i])), 0, colors.text);
         lv_obj_set_pos(name, 20, 14 + at * 56);
         lv_obj_t* input = lv_textarea_create(dialog_);
         lv_textarea_set_one_line(input, true);
-        lv_textarea_set_max_length(input, i == 0 ? 32 : (i == 1 ? 128 : 12));
+        lv_textarea_set_max_length(input, i == 0 ? 32 : (i == 1 ? 128 : (i == 2 ? 12 : 32)));
         lv_obj_set_size(input, 330, 48);
         lv_obj_set_pos(input, 360, 4 + at * 56);
         lv_obj_set_style_text_font(input, &synwave_font_latin_m, 0);
-        if (i != 0) {
+        if (i == 1 || i == 2) {
             lv_textarea_set_password_mode(input, true);
             lv_obj_set_pos(eye(dialog_, input), 698, 4 + at * 56);
         }
@@ -215,7 +219,7 @@ void Ui::account_window(bool set) {
     lv_keyboard_set_textarea(keys, account_fields_[0]);
     bind(keys, LV_EVENT_CANCEL, [this](lv_obj_t*) { close_dialog(); });
     account_note_ = label(dialog_, "", 0, colors.danger);
-    lv_obj_set_pos(account_note_, 20, 190);
+    lv_obj_set_pos(account_note_, 20, set ? 236 : 190);
     lv_obj_t* cancel = button(dialog_, tr(as_int(Text::cancel)), [this] { close_dialog(); }, colors.border, 0xFFFFFF);
     lv_obj_set_pos(cancel, 780, 10);
     lv_obj_t* accept = button(dialog_, tr(as_int(set ? Text::save : Text::sign_in)), [this, set] { submit_account(set); },
@@ -235,7 +239,7 @@ void Ui::submit_account(bool set) {
         return;
     }
     if (set) {
-        actions_.set_pin(user, value(1), pin);
+        actions_.set_pin(user, value(1), pin, value(3));
     } else {
         actions_.sign_in(user, pin);
     }
