@@ -201,6 +201,10 @@ static void pin_mode_and_the_orders_of_a_person() {
     const Identity who = parse_identity(
         R"({"status":"ok","data":{"actor":"maria","permissions":["read","arm","transmit","acknowledge","clear_fault"]}})");
     CHECK(who.may_arm && who.may_transmit && who.may_ack && who.may_clear);
+    // the settings of the equipment from a PIN session, which is given no configure
+    CHECK(!who.may_configure);
+    CHECK(parse_identity(R"({"status":"ok","data":{"actor":"e","permissions":["read"],"equipment_settings":true}})").may_configure);
+    CHECK(!parse_identity(R"({"status":"ok","data":{"actor":"e","permissions":["read"],"equipment_settings":false}})").may_configure);
     CHECK(!parse_identity(R"({"status":"ok","data":{"actor":"v","permissions":["read"]}})").may_transmit);
 
     // unknown is not the same as off: nothing is written with the technician code until the server says PINs are off

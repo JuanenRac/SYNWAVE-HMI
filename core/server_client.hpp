@@ -60,6 +60,9 @@ inline Identity parse_identity(std::string_view body) {
         who.may_ack = who.may_ack || item.text == "acknowledge";
         who.may_clear = who.may_clear || item.text == "clear_fault";
     }
+    // A PIN session has no configure, and still writes the settings of the equipment that need it; the only use here.
+    const json::Value* equipment = data->find("equipment_settings");
+    who.may_configure = who.may_configure || (equipment != nullptr && equipment->kind == json::Value::Kind::Boolean && equipment->boolean);
     return who;
 }
 
