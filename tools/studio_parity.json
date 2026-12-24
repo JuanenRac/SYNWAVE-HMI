@@ -146,6 +146,7 @@
     }
   },
   "types_left_out": {
+    "DabChain": "The statistics of the DAB chain service are not shown on the screen yet",
     "Capabilities": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
     "ArmView": "Arming and going on air is not offered on the screen for now; it shows the state and can stop",
     "AnalyzerAnswer": "The RF analyzer panel (spectrum, waterfall and FM and DAB figures) is not on the screen yet; its DAB mask alarm shows with the alarms",
