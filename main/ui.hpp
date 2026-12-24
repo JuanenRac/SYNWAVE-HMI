@@ -22,7 +22,7 @@
 
 namespace synwave::hmi {
 
-enum class Page { Status, Transmitter, Audio, Dab, Rds, Alarms, Network, System, Update, Settings };
+enum class Page { Status, Transmitter, Power, Audio, Dab, Rds, Alarms, Network, System, Update, Settings };
 
 // What is asked before it is done. All but the mute also need the technician code first.
 enum class Question { Mute, Install, Restart, Reset, PlainHttp };
@@ -103,6 +103,8 @@ public:
     void show(Page page);
     // The second part of the network page: the source of the data and the server.
     void show_server(bool server);
+    // A part of the page of the amplifier and the power.
+    void show_power(std::size_t part);
     // The question shown before an order.
     void ask(Question question);
     // The keypad that authorises a protected order.
@@ -117,6 +119,7 @@ private:
     void build_page();
     void build_status();
     void build_transmitter();
+    void build_power();
     void build_audio();
     void build_dab();
     void build_rds();
@@ -172,6 +175,7 @@ private:
     lv_obj_t* token_field_ = nullptr;
     lv_obj_t* http_switch_ = nullptr;
     bool server_tab_ = false;
+    std::size_t power_part_ = 0;
     std::vector<std::function<void(lv_obj_t*)>*> handlers_;
     std::vector<std::function<void(lv_obj_t*)>*> fixed_handlers_;
     bool building_fixed_ = false;

@@ -31,7 +31,7 @@ HEAD = """// ===================================================================
 
 namespace synwave::hmi {
 
-// A quantity of the catalog and its names, in the order of the languages of the screen.
+// A quantity or a group of the catalog and its names, in the order of the languages of the screen.
 struct QuantityName {
     std::string_view id;
     std::array<const char*, 8> name;
@@ -52,10 +52,13 @@ def main() -> int:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     with open(os.path.join(sys.argv[1], "schemas", "catalog", "quantities.json"), encoding="utf-8") as handle:
-        quantities = json.load(handle)["quantities"]
+        catalog = json.load(handle)
+    quantities = catalog["quantities"]
     entries = [(item["id"], item["names"]) for item in quantities]
     body = HEAD
     body += "\ninline constexpr std::array<QuantityName, %d> kQuantityNames{{\n%s}};\n" % (len(entries), rows(entries))
+    groups = list(catalog["groups"].items())
+    body += "\ninline constexpr std::array<QuantityName, %d> kGroupNames{{\n%s}};\n" % (len(groups), rows(groups))
     body += "\n}  // namespace synwave::hmi\n"
     with open(os.path.join(ROOT, "core", "catalog_data.hpp"), "w", encoding="utf-8", newline="\n") as handle:
         handle.write(body)

@@ -7,6 +7,7 @@
 // is shown as a dash, never as 0, and one that does not come from hardware is marked as simulated.
 #pragma once
 
+#include <array>
 #include <string>
 #include <string_view>
 
@@ -27,6 +28,40 @@ inline std::string quantity_name(std::string_view id, int language) {
         }
     }
     return std::string(id);
+}
+
+// The name of a group of quantities ("pa", "psu"...) in the language of the screen.
+inline std::string group_name(std::string_view id, int language) {
+    const std::size_t lang = language >= 0 && language < static_cast<int>(kLanguages.size()) ? static_cast<std::size_t>(language) : 0;
+    for (const QuantityName& group : kGroupNames) {
+        if (group.id == id) {
+            return group.name[lang];
+        }
+    }
+    return std::string(id);
+}
+
+// The parts of the page of the amplifier and the power, each with the groups it shows.
+struct PowerPart {
+    std::string_view title;  // a group of the catalog
+    std::array<std::string_view, 2> groups;
+};
+
+inline constexpr std::array<PowerPart, 4> kPowerParts{{
+    {"pa", {"pa.", "pa."}},
+    {"psu", {"psu.", "supply."}},
+    {"thermal", {"thermal.", "fans."}},
+    {"frequency", {"frequency.", "system."}},
+}};
+
+inline bool in_part(const Reading& r, const PowerPart& part) {
+    const std::string_view id = r.id;
+    for (const std::string_view prefix : part.groups) {
+        if (id.substr(0, prefix.size()) == prefix) {
+            return true;
+        }
+    }
+    return false;
 }
 
 inline std::string reading_value(const Reading& r, int language) {

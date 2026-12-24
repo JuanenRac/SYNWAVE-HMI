@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "catalog_data.hpp"
+#include "readings_view.hpp"
 #include "screen_text.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
@@ -105,6 +106,12 @@ Model sample() {
 {"metric_id":"supply.total_power","value":462,"unit":"W","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"frequency.carrier","instance":"1","value":100500000,"unit":"Hz","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"fans.speed","instance":"2","value":null,"unit":"rpm","quality":"SENSOR_FAULT","origin":"SIMULATED"},
+{"metric_id":"psu.output_voltage","instance":"1","value":48,"unit":"V","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"psu.dc_ok","instance":"1","value":1,"unit":"bool","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"supply.rail_voltage","instance":"fpga","value":1,"unit":"V","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"thermal.fpga_temperature","value":55.2,"unit":"degC","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"frequency.reference_source","value":1,"unit":"enum","quality":"VALID","origin":"SIMULATED"},
+{"metric_id":"frequency.reference_locked","value":1,"unit":"bool","quality":"VALID","origin":"SIMULATED"},
 {"metric_id":"fm.audio_level_left","instance":"1","value":-12.3,"unit":"dBFS","quality":"VALID","origin":"SIMULATED"}]}})",
         R"({"status":"ok","data":{"alarms":[{"code":"SENSOR_FAULT","severity":"WARNING","source":"simulator",
 "started_at":"2030-01-02T10:15:00Z","updated_at":"2030-01-02T10:15:00Z","active":true,"latched":false},
@@ -153,6 +160,11 @@ void check_glyphs() {
                 need(font, quantity.name[static_cast<std::size_t>(language)], "a quantity name");
             }
         }
+        for (const QuantityName& group : kGroupNames) {
+            for (const lv_font_t* font : fonts) {
+                need(font, group.name[static_cast<std::size_t>(language)], "a group name");
+            }
+        }
         need(&synwave_font_names, kLanguageNames[static_cast<std::size_t>(language)], "a language name");
     }
 }
@@ -178,9 +190,9 @@ int main(int argc, char** argv) {
     Ui ui(sample(), actions);
     ui.start();
 
-    const char* const pages[] = {"status", "transmitter", "audio", "dab", "rds", "alarms",
+    const char* const pages[] = {"status", "transmitter", "power", "audio", "dab", "rds", "alarms",
                                  "network", "system", "update", "settings"};
-    constexpr int kPages = 10;
+    constexpr int kPages = 11;
     for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
         Model m = sample();
         m.settings.language = language;
@@ -190,6 +202,12 @@ int main(int argc, char** argv) {
             ui.update(m);
             save(out, head + pages[page]);
         }
+        for (std::size_t part = 1; part < kPowerParts.size(); ++part) {
+            ui.show_power(part);
+            ui.update(m);
+            save(out, head + "power-" + std::string(kPowerParts[part].title));
+        }
+        ui.show_power(0);
         ui.show_server(true);
         ui.update(m);
         save(out, head + "server");

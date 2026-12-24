@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Amplifier and power page.** Four parts with every reading of the server: power amplifier, power supplies and consumption, temperatures and fans, and frequency and reference, each with its name in eight languages and its instance. The readings have left the transmitter page. Host tests and simulator pictures only.
 - **Live readings on the first page.** Forward and reflected power, VSWR, amplifier temperature, total consumption and carrier frequency, with their names in eight languages. A reading that is not from hardware is marked as simulated, one that is old or faulty says so, and without a value a dash is shown, never 0. The other pages show every reading of the server by name and instance. Host tests and simulator pictures only; nothing has run on a display or against a server.
 - **Pairing with the server.** Over HTTPS, the default, the screen connects only to the certificate whose SHA-256 fingerprint a person confirmed: it reads it, shows it and keeps it after the confirmation. An address typed without a scheme is taken as HTTPS, and another certificate or another address forgets the token. A server behind a certificate of its own can now be used; a saved HTTPS server has to be paired once.
 - Plain HTTP, still off by default, only reaches addresses of the local network.
