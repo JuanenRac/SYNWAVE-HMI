@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - **The state of the DAB multiplexer is named and translated.** The streaming stations tab showed "Equipment state: running" with the state in English; it now names the multiplexer and says starting, running, with faults or stopped in the eight languages. A state the screen does not know is shown as the server writes it. The fonts already had every glyph (generated again, no change). Host tests and simulator pictures only.
+- README (eight languages): the number of automated tests is the one the CI of main runs.
 
 ## [0.0.5] - New screen design, DAB+ streaming stations and analyzer waterfall
 
