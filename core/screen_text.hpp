@@ -615,7 +615,7 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"audio_in", {"Audio input", "Entrada de audio", "Audioeingang", "Entrée audio", "Ingresso audio", "音声入力", "音频输入", "Entrada de áudio"}},
     {"format", {"Format", "Formato", "Format", "Format", "Formato", "形式", "格式", "Formato"}},
     {"preemph", {"Pre-emphasis (µs)", "Preénfasis (µs)", "Preemphase (µs)", "Préaccentuation (µs)", "Preenfasi (µs)", "プリエンファシス (µs)", "预加重 (µs)", "Pré-ênfase (µs)"}},
-    {"ensemble", {"Ensemble", "Múltiple", "Ensemble", "Ensemble", "Ensemble", "アンサンブル", "复用集合", "Multiplex"}},
+    {"ensemble", {"Ensemble", "Múltiplex", "Ensemble", "Ensemble", "Ensemble", "アンサンブル", "复用集合", "Multiplex"}},
     {"services", {"Services", "Servicios", "Dienste", "Services", "Servizi", "サービス", "业务", "Serviços"}},
     {"subchannels", {"Subchannels", "Subcanales", "Unterkanäle", "Sous-canaux", "Sottocanali", "サブチャンネル", "子通道", "Subcanais"}},
     {"rds_ps", {"Programme name (PS)", "Nombre de programa (PS)", "Programmname (PS)", "Nom du programme (PS)", "Nome del programma (PS)", "番組名 (PS)", "节目名称 (PS)", "Nome do programa (PS)"}},

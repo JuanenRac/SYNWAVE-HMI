@@ -212,7 +212,7 @@ private:
     void build_stations();
     void build_streams();
     void meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool right,
-               std::vector<std::function<void()>>& into);
+               std::vector<std::function<void()>>& into, int width);
     bool streams_writable() const;
     void stations_order(const std::string& path, const std::string& body, Text question);
     void move_station(std::size_t at, int step);

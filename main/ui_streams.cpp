@@ -52,7 +52,7 @@ lv_obj_t* box_of(lv_obj_t* parent, int width, int height, std::uint32_t fill) {
 // One channel of a broadcast meter from -60 to 0 dBFS: green, amber above -18 and red above -9, dark beyond the peak,
 // the RMS as a thin bar inside, the held peak as a mark and a lamp for full scale.
 void Ui::meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool right,
-               std::vector<std::function<void()>>& into) {
+               std::vector<std::function<void()>>& into, int width) {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* holder = lv_obj_create(parent);
     lv_obj_remove_style_all(holder);
@@ -61,43 +61,43 @@ void Ui::meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool 
     lv_obj_t* side = label(holder, right ? "R" : "L", 0, colors.muted);
     as_data(side);
     lv_obj_align(side, LV_ALIGN_LEFT_MID, 0, 0);
-    lv_obj_t* track = box_of(holder, 660, 20, kMeterGreen);
+    lv_obj_t* track = box_of(holder, width, 20, kMeterGreen);
     lv_obj_align(track, LV_ALIGN_LEFT_MID, 28, 0);
     lv_obj_set_style_radius(track, 4, 0);
     lv_obj_set_style_clip_corner(track, true, 0);
-    lv_obj_t* amber = box_of(track, 660 * 15 / 100, 20, kMeterAmber);
-    lv_obj_set_pos(amber, 660 * 70 / 100, 0);
-    lv_obj_t* red = box_of(track, 660 * 15 / 100 + 2, 20, kMeterRed);
-    lv_obj_set_pos(red, 660 * 85 / 100, 0);
-    lv_obj_t* cover = box_of(track, 660, 20, kMeterOff);
+    lv_obj_t* amber = box_of(track, width * 15 / 100, 20, kMeterAmber);
+    lv_obj_set_pos(amber, width * 70 / 100, 0);
+    lv_obj_t* red = box_of(track, width * 15 / 100 + 2, 20, kMeterRed);
+    lv_obj_set_pos(red, width * 85 / 100, 0);
+    lv_obj_t* cover = box_of(track, width, 20, kMeterOff);
     lv_obj_set_pos(cover, 0, 0);
     lv_obj_t* rms = box_of(track, 0, 4, 0xFFFFFF);
     lv_obj_set_pos(rms, 0, 8);
     lv_obj_t* hold = box_of(track, 4, 20, 0xFFFFFF);
     // the marks of the scale, one at each 6 dB
     for (int mark = 1; mark < 10; ++mark) {
-        lv_obj_set_pos(box_of(track, 2, 20, kMeterFace), 660 * mark / 10, 0);
+        lv_obj_set_pos(box_of(track, 2, 20, kMeterFace), width * mark / 10, 0);
     }
     lv_obj_t* lamp = box_of(holder, 22, 18, kMeterOff);
-    lv_obj_align(lamp, LV_ALIGN_LEFT_MID, 700, 0);
+    lv_obj_align(lamp, LV_ALIGN_LEFT_MID, width + 40, 0);
     lv_obj_set_style_radius(lamp, 9, 0);
     lv_obj_t* said = label(holder, "-", 0, colors.text);
     as_data(said);
-    lv_obj_set_width(said, 170);
+    lv_obj_set_width(said, 130);
     lv_obj_set_style_text_align(said, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_align(said, LV_ALIGN_RIGHT_MID, 0, 0);
-    into.push_back([this, cover, rms, hold, lamp, said, of = std::move(of), right] {
+    into.push_back([this, cover, rms, hold, lamp, said, of = std::move(of), right, width] {
         static const StreamStation nothing;
         const StreamStation* found = of();
         const StreamStation& station = found != nullptr ? *found : nothing;
         const std::optional<float>& peak = right ? station.peak_right : station.peak_left;
         const std::optional<float>& mean = right ? station.rms_right : station.rms_left;
         const std::optional<float>& held = right ? station.hold_right : station.hold_left;
-        const int shown = 660 * meter_of(peak) / 100;
+        const int shown = width * meter_of(peak) / 100;
         lv_obj_set_x(cover, shown);
-        lv_obj_set_width(cover, 660 - shown);
-        lv_obj_set_width(rms, 660 * meter_of(mean) / 100);
-        lv_obj_set_x(hold, std::max(0, 660 * meter_of(held) / 100 - 4));
+        lv_obj_set_width(cover, width - shown);
+        lv_obj_set_width(rms, width * meter_of(mean) / 100);
+        lv_obj_set_x(hold, std::max(0, width * meter_of(held) / 100 - 4));
         if (meter_of(held) > 0) {
             lv_obj_remove_flag(hold, LV_OBJ_FLAG_HIDDEN);
         } else {
@@ -179,7 +179,7 @@ void Ui::build_streams() {
         label(state, std::string(tr(as_int(Text::mux_name))) + ": " + tr(as_int(chain)), 0, s.chain == "running" ? colors.muted : colors.warning);
     }
     // the capacity of the multiplex, one piece for each station
-    lv_obj_t* bar = box_of(head, 940, 16, colors.background);
+    lv_obj_t* bar = box_of(head, 744, 16, colors.background);
     lv_obj_set_style_radius(bar, 6, 0);
     lv_obj_set_style_clip_corner(bar, true, 0);
     const int total = s.total_cu > 0 ? s.total_cu : 864;
@@ -189,8 +189,8 @@ void Ui::build_streams() {
         if (!station.enabled || station.capacity_units <= 0) {
             continue;
         }
-        const int width = 940 * station.capacity_units / total;
-        lv_obj_set_pos(box_of(bar, std::max(0, std::min(width - 2, 940 - from)), 16, piece % 2 == 0 ? colors.accent : colors.muted), from, 0);
+        const int width = 744 * station.capacity_units / total;
+        lv_obj_set_pos(box_of(bar, std::max(0, std::min(width - 2, 744 - from)), 16, piece % 2 == 0 ? colors.accent : colors.muted), from, 0);
         from += width;
         ++piece;
     }
@@ -247,8 +247,8 @@ void Ui::build_streams() {
         const auto shown = [this, at]() -> const StreamStation* {
             return at < model_.streams.stations.size() ? &model_.streams.stations[at] : nullptr;
         };
-        meter(box, shown, false, live_);
-        meter(box, shown, true, live_);
+        meter(box, shown, false, live_, 540);
+        meter(box, shown, true, live_, 540);
         if (!station.alarms.empty()) {
             lv_obj_t* alarms = row(box);
             for (const StationAlarm& alarm : station.alarms) {
@@ -336,6 +336,8 @@ lv_obj_t* Ui::editor_field(lv_obj_t* body, int cell, const std::string& name, co
     lv_obj_set_style_bg_color(input, lv_color_hex(colors.background), 0);
     lv_obj_set_style_text_color(input, lv_color_hex(colors.text), 0);
     lv_obj_set_style_border_color(input, lv_color_hex(colors.border), 0);
+    lv_obj_set_style_pad_ver(input, 9, 0);
+    lv_obj_set_scrollbar_mode(input, LV_SCROLLBAR_MODE_OFF);
     bind(input, LV_EVENT_CLICKED, [this, number, body](lv_obj_t* target) { editor_keys(body, target, number); });
     return input;
 }
@@ -354,6 +356,13 @@ lv_obj_t* Ui::editor_choice(lv_obj_t* body, int cell, const std::string& name, c
     lv_obj_set_style_text_font(list, &synwave_font_latin_m, 0);
     lv_obj_set_style_text_font(lv_dropdown_get_list(list), &synwave_font_latin_m, 0);
     lv_dropdown_set_symbol(list, nullptr);
+    for (lv_obj_t* part : {list, lv_dropdown_get_list(list)}) {
+        lv_obj_set_style_bg_color(part, lv_color_hex(colors.background), 0);
+        lv_obj_set_style_text_color(part, lv_color_hex(colors.text), 0);
+        lv_obj_set_style_border_color(part, lv_color_hex(colors.border), 0);
+        lv_obj_set_style_border_width(part, 2, 0);
+    }
+    lv_obj_set_style_bg_color(lv_dropdown_get_list(list), lv_color_hex(colors.accent), LV_PART_SELECTED | LV_STATE_CHECKED);
     return list;
 }
 
@@ -423,6 +432,7 @@ void Ui::station_window(int id) {
     station_fields_[7] = editor_field(body, 11, words(Text::mx_f_backup), start.backup_url, 500, false);
     station_enabled_ = lv_switch_create(body);
     lv_obj_set_size(station_enabled_, 72, 36);
+    lv_obj_set_style_bg_color(station_enabled_, lv_color_hex(theme(model_.settings.theme).accent), LV_PART_INDICATOR | LV_STATE_CHECKED);
     lv_obj_set_pos(station_enabled_, 174, 344);
     if (start.enabled) {
         lv_obj_add_state(station_enabled_, LV_STATE_CHECKED);
@@ -462,8 +472,8 @@ void Ui::stream_check(lv_obj_t* body) {
     lv_obj_set_pos(state, 420, 350);
     lv_obj_set_width(state, 240);
     lv_label_set_long_mode(state, LV_LABEL_LONG_DOT);
-    meter(box, heard, false, dialog_live_);
-    meter(box, heard, true, dialog_live_);
+    meter(box, heard, false, dialog_live_, 720);
+    meter(box, heard, true, dialog_live_, 720);
     dialog_live_.push_back([this, box, state, heard, colors] {
         const StreamStation* found = heard();
         const bool refused = model_.streams_write == WritePhase::Refused;
