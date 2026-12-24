@@ -825,7 +825,8 @@ std::string Ui::page_key() const {
             const Notices& n = m.notices;
             add(std::to_string(n.programme) + std::to_string(n.rds) + std::to_string(n.encoder_connected) + n.override_by +
                 n.override_until + n.next_change);
-            for (const auto* list : {&n.skipped, &n.traffic, &n.altered}) {
+            add(n.preset + std::to_string(static_cast<int>(n.preset_reason)) + n.clock);
+            for (const auto* list : {&n.skipped, &n.traffic, &n.altered, &n.scheduled, &n.sourced, &n.unsupported}) {
                 add(std::to_string(list->size()));
                 for (const std::string& item : *list) {
                     add(item);

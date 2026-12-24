@@ -578,7 +578,7 @@ int main(int argc, char** argv) {
         noticed.notices = parse_notices(
             R"({"status":"ok","data":{"override":{"actor":"maria","until":"2030-01-02T11:00:00Z"},"next":{"local":"2030-01-02 12:00"}}})",
             R"({"status":"ok","data":{"skipped":[{"name":"Night","at_utc":"2030-03-31T01:00:00Z"}]}})",
-            R"({"status":"ok","data":{"encoder_connected":false,"announcements":[{"station":null,"actor":"eva","until":"2030-01-02T10:30:00Z"}],"effective":{"altered":["radiotext"]}}})");
+            R"({"status":"ok","data":{"encoder_connected":false,"announcements":[{"station":null,"actor":"eva","until":"2030-01-02T10:30:00Z"}],"effective":{"altered":["radiotext"],"scheduled":["ps"],"sourced":["radiotext"]},"unsupported":["rt_messages"],"active":{"preset":"Night","reason":"week"},"clock":{"now":"2030-01-02T10:15:00Z","time_zone":"UTC","synchronised":false}}})");
         noticed.detail.alarms.clear();
         ui.show(Page::Alarms);
         ui.update(noticed);

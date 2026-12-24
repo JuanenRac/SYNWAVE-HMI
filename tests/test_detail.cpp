@@ -116,7 +116,14 @@ static void history_analyzer_and_notices() {
     CHECK(n.programme && n.rds && n.override_by == "maria" && n.override_until.empty() && n.next_change == "2030-01-02 08:00");
     CHECK(n.skipped.size() == 1 && n.traffic.size() == 1 && n.altered.size() == 1 && !n.encoder_connected);
     const Notices none = parse_notices("", "", "");
-    CHECK(!none.programme && !none.rds);
+    CHECK(!none.programme && !none.rds && none.preset.empty() && none.preset_reason == Text::count);
+    const Notices editor = parse_notices("", "", answer(
+        "{\"effective\":{\"scheduled\":[\"ps\"],\"sourced\":[\"radiotext\"]},\"unsupported\":[\"rt_messages\"],"
+        "\"active\":{\"preset\":\"Night\",\"reason\":\"week\"},"
+        "\"clock\":{\"now\":\"2030-01-02T10:15:00Z\",\"time_zone\":\"UTC\",\"synchronised\":false}}"));
+    CHECK(editor.preset == "Night" && editor.preset_reason == Text::nt_by_week && !editor.clock.empty());
+    CHECK(editor.scheduled.size() == 1 && editor.sourced.size() == 1 && editor.unsupported.size() == 1);
+    CHECK(parse_notices("", "", answer("{\"clock\":{\"synchronised\":true}}")).clock.empty());
 }
 
 static void an_arming_is_shown_only_whole() {

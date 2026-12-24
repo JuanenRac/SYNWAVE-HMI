@@ -1102,7 +1102,8 @@ void Ui::build_notices() {
     const Palette& colors = theme(model_.settings.theme);
     const Notices& n = model_.notices;
     const bool programme = n.programme && (!n.override_by.empty() || !n.next_change.empty() || !n.skipped.empty());
-    const bool rds = n.rds && (!n.traffic.empty() || !n.altered.empty() || !n.encoder_connected);
+    const bool rds = n.rds && (!n.traffic.empty() || !n.altered.empty() || !n.encoder_connected || !n.preset.empty() ||
+                               !n.scheduled.empty() || !n.sourced.empty() || !n.unsupported.empty() || !n.clock.empty());
     // the streaming stations of which something is to be noticed
     bool streams = !model_.streams.alarms.empty();
     for (const StreamStation& station : model_.streams.stations) {
@@ -1130,6 +1131,32 @@ void Ui::build_notices() {
     }
     for (const std::string& altered : n.altered) {
         said(Text::nt_altered, altered, colors.warning);
+    }
+    if (!n.preset.empty()) {
+        const std::string why = n.preset_reason == Text::count ? std::string() : std::string(tr(as_int(n.preset_reason)));
+        said(Text::nt_preset, n.preset + (why.empty() ? "" : "  -  " + why), colors.text);
+        // the reason is a word of the screen: it needs the letters of its language
+        lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+    }
+    const auto fields = [this](const std::vector<std::string>& names) {
+        std::string joined;
+        for (const std::string& name : names) {
+            const std::string word = name == "ps" ? std::string("PS") : name == "radiotext" ? std::string("RT") : name;
+            joined += (joined.empty() ? "" : ", ") + word;
+        }
+        return joined;
+    };
+    if (!n.scheduled.empty()) {
+        said(Text::nt_scheduled, fields(n.scheduled), colors.text);
+    }
+    if (!n.sourced.empty()) {
+        said(Text::nt_sourced, fields(n.sourced), colors.text);
+    }
+    for (const std::string& missing : n.unsupported) {
+        said(Text::nt_unsupported, missing, colors.warning);
+    }
+    if (!n.clock.empty()) {
+        said(Text::nt_clock, n.clock, colors.warning);
     }
     for (const StationAlarm& alarm : model_.streams.alarms) {
         said(Text::tab_streaming, station_alarm_words(alarm), alarm.critical ? colors.danger : colors.warning);

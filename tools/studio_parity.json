@@ -25,6 +25,9 @@
     "help": "Studio has its help; the screen says what is missing on each page"
   },
   "routes_left_out": {
+    "/api/rds/sources": "Data sources carry addresses and passwords and are set up in Studio",
+    "/api/rds/sources/test": "A data source is tried in Studio, where it is set up",
+    "/api/v1/preferences": "Language and theme are settings of the screen itself, kept on the panel",
     "/api/stations/monitor": "Listening to a station, here or on the server computer, is done in Studio; the screen has no audio output and only shows the levels",
     "/api/stations/{}": "The screen builds this route from /api/stations/ and the number of the station",
     "/api/stations/{}/delete": "The screen builds this route from /api/stations/ and the number of the station",
@@ -206,7 +209,8 @@
         "effective.radiotext": "RDS on air is on the FM page, from the FM snapshot",
         "effective.ta": "A running traffic announcement is listed by who started it",
         "effective.ta_source": "A running traffic announcement is listed by who started it",
-        "encoder_settings": "What would be handed to an encoder is shown in Studio"
+        "encoder_settings": "What would be handed to an encoder is shown in Studio",
+        "frequency_mhz": "The frequency on air is on the FM page, from the FM snapshot"
       }
     },
     "Alarm": {
@@ -241,6 +245,16 @@
     }
   },
   "types_left_out": {
+    "RdsExtra": "Name modes, radio text rotation, timetable and presets are edited in the RDS editor of Studio; the screen shows what is on air",
+    "RdsFrame": "A frame of the station name, edited in the RDS editor of Studio",
+    "RdsMessage": "A rotating radio text, edited in the RDS editor of Studio",
+    "RdsTimed": "A timed RDS text, edited in the RDS editor of Studio",
+    "RdsSlot": "A slot of the RDS timetable, edited in the RDS editor of Studio",
+    "RdsTimetable": "The RDS timetable is edited in Studio; the screen shows the preset on air",
+    "RdsSource": "Data sources carry addresses and passwords and are set up in Studio",
+    "RdsShown": "What a data source would show is tried in Studio",
+    "RdsSourceTest": "A data source is tried in Studio, where it is set up",
+    "RdsSourcesView": "Data sources are set up in Studio; the screen says when an RDS text comes from one",
     "LevelCeiling": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "SupervisorService": "The figures of the supervisor service are not shown on the screen yet",
     "DabChain": "The statistics of the DAB chain service are not shown on the screen yet",

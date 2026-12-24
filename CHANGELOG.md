@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### What the RDS editor of the server has on air
+
+- **The alarms page says, with the programme and RDS notices**, the RDS preset on air and why, the texts taken from the timetable or from a data source, what of the RDS settings the server does not do and a server clock that is not synchronised, in the eight languages. Read only: the editor and the data sources stay in SYNWAVE-STUDIO, and the parity list says so. Fonts generated again. Host tests and simulator pictures only.
+- The parity check reads types that extend a generic one again (`RdsSettings` was silently skipped).
+
 ### Disk used by the history
 
 - **The equipment settings say what the history takes on the disk**, under the days of history kept: the space used, the space a day and the days the disk has room for, in the eight languages, as SYNWAVE-STUDIO does. Read only, shown only when the server reports it. Fonts generated again, no new glyph. The catalog of settings follows SYNWAVE-CORE: from the factory the history is kept 24 hours. Host tests and simulator pictures only.
