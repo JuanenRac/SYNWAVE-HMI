@@ -48,7 +48,7 @@ struct LimitSpec {
     std::array<std::string_view, 7> factory;
 };
 
-inline constexpr std::array<QuantityName, 55> kQuantityNames{{
+inline constexpr std::array<QuantityName, 59> kQuantityNames{{
     {"pa.forward_power", {"Forward power", "Potencia directa", "Vorlaufleistung", "Puissance directe", "Potenza diretta", "進行波電力", "正向功率", "Potência direta"}},
     {"pa.reflected_power", {"Reflected power", "Potencia reflejada", "Rücklaufleistung", "Puissance réfléchie", "Potenza riflessa", "反射波電力", "反射功率", "Potência refletida"}},
     {"pa.vswr", {"Standing wave ratio (VSWR)", "ROE (relación de onda estacionaria)", "Stehwellenverhältnis (VSWR)", "Rapport d'onde stationnaire (ROS)", "Rapporto d'onda stazionaria (ROS)", "定在波比 (VSWR)", "驻波比 (VSWR)", "ROE (relação de onda estacionária)"}},
@@ -73,19 +73,23 @@ inline constexpr std::array<QuantityName, 55> kQuantityNames{{
     {"supply.rail_voltage", {"Internal rail voltage", "Tensión de raíl interno", "Spannung der internen Schiene", "Tension du rail interne", "Tensione della linea interna", "内部電源ライン電圧", "内部供电轨电压", "Tensão da linha interna"}},
     {"supply.rail_current", {"Internal rail current", "Corriente de raíl interno", "Strom der internen Schiene", "Courant du rail interne", "Corrente della linea interna", "内部電源ライン電流", "内部供电轨电流", "Corrente da linha interna"}},
     {"supply.rail_power", {"Internal rail power", "Potencia de raíl interno", "Leistung der internen Schiene", "Puissance du rail interne", "Potenza della linea interna", "内部電源ライン電力", "内部供电轨功率", "Potência da linha interna"}},
+    {"supply.load_shed", {"Loads switched off to save power", "Cargas apagadas para ahorrar potencia", "Zur Leistungseinsparung abgeschaltete Verbraucher", "Charges coupées pour économiser la puissance", "Carichi spenti per risparmiare potenza", "電力節約のため停止した負荷", "为节省功率而关闭的负载", "Cargas desligadas para poupar potência"}},
     {"thermal.board_temperature", {"Main board temperature", "Temperatura de la placa base", "Temperatur der Hauptplatine", "Température de la carte mère", "Temperatura della scheda principale", "メイン基板温度", "主板温度", "Temperatura da placa principal"}},
     {"thermal.compute_temperature", {"Processor temperature", "Temperatura del procesador", "Prozessortemperatur", "Température du processeur", "Temperatura del processore", "プロセッサー温度", "处理器温度", "Temperatura do processador"}},
     {"thermal.fpga_temperature", {"FPGA temperature", "Temperatura de la FPGA", "FPGA-Temperatur", "Température du FPGA", "Temperatura della FPGA", "FPGA温度", "FPGA温度", "Temperatura da FPGA"}},
     {"thermal.dac_temperature", {"DAC module temperature", "Temperatura del módulo DAC", "Temperatur des DAC-Moduls", "Température du module DAC", "Temperatura del modulo DAC", "DACモジュール温度", "DAC模块温度", "Temperatura do módulo DAC"}},
     {"thermal.clock_temperature", {"Reference oscillator temperature", "Temperatura del oscilador de referencia", "Temperatur des Referenzoszillators", "Température de l'oscillateur de référence", "Temperatura dell'oscillatore di riferimento", "基準発振器の温度", "参考振荡器温度", "Temperatura do oscilador de referência"}},
+    {"thermal.heatsink_base_temperature", {"Heatsink base temperature", "Temperatura de la base del disipador", "Temperatur an der Kühlkörperbasis", "Température de la base du dissipateur", "Temperatura della base del dissipatore", "ヒートシンク基部の温度", "散热器底座温度", "Temperatura da base do dissipador"}},
     {"thermal.inlet_temperature", {"Inlet air temperature", "Temperatura del aire de entrada", "Zulufttemperatur", "Température de l'air d'entrée", "Temperatura dell'aria in ingresso", "吸気温度", "进风温度", "Temperatura do ar de entrada"}},
     {"thermal.outlet_temperature", {"Outlet air temperature", "Temperatura del aire de salida", "Ablufttemperatur", "Température de l'air de sortie", "Temperatura dell'aria in uscita", "排気温度", "出风温度", "Temperatura do ar de saída"}},
     {"fans.speed", {"Fan speed", "Velocidad del ventilador", "Lüfterdrehzahl", "Vitesse du ventilateur", "Velocità della ventola", "ファン回転数", "风扇转速", "Velocidade da ventoinha"}},
     {"fans.command", {"Fan speed command", "Orden de velocidad del ventilador", "Solldrehzahl des Lüfters", "Consigne de vitesse du ventilateur", "Comando di velocità della ventola", "ファン回転指令", "风扇转速指令", "Comando de velocidade da ventoinha"}},
     {"fans.current", {"Fan current", "Corriente del ventilador", "Lüfterstrom", "Courant du ventilateur", "Corrente della ventola", "ファン電流", "风扇电流", "Corrente da ventoinha"}},
+    {"fans.running_hours", {"Fan running hours", "Horas de marcha del ventilador", "Betriebsstunden des Lüfters", "Heures de fonctionnement du ventilateur", "Ore di funzionamento della ventola", "ファンの稼働時間", "风扇运行小时数", "Horas de funcionamento da ventoinha"}},
     {"frequency.carrier", {"Carrier frequency", "Frecuencia de la portadora", "Trägerfrequenz", "Fréquence porteuse", "Frequenza della portante", "搬送波周波数", "载波频率", "Frequência da portadora"}},
     {"frequency.carrier_error", {"Carrier frequency error", "Error de frecuencia de la portadora", "Frequenzfehler des Trägers", "Erreur de fréquence porteuse", "Errore di frequenza della portante", "搬送波周波数偏差", "载波频率误差", "Erro de frequência da portadora"}},
     {"frequency.output_level", {"RF output level (exciter)", "Nivel de salida de RF (excitador)", "HF-Ausgangspegel (Steuersender)", "Niveau de sortie RF (excitateur)", "Livello di uscita RF (eccitatore)", "RF出力レベル（エキサイター）", "射频输出电平（激励器）", "Nível de saída de RF (excitador)"}},
+    {"frequency.level_ceiling", {"Stored output level ceiling", "Tope de nivel de salida guardado", "Gespeicherte Obergrenze des Ausgangspegels", "Plafond de niveau de sortie enregistré", "Limite di livello di uscita memorizzato", "保存された出力レベル上限", "已保存的输出电平上限", "Limite de nível de saída guardado"}},
     {"frequency.reference_source", {"Reference source", "Fuente de referencia", "Referenzquelle", "Source de référence", "Sorgente di riferimento", "基準信号源", "参考源", "Fonte de referência"}},
     {"frequency.reference_locked", {"Reference locked", "Referencia enganchada", "Referenz eingerastet", "Référence verrouillée", "Riferimento agganciato", "基準信号ロック", "参考已锁定", "Referência sincronizada"}},
     {"frequency.reference_error", {"Reference oscillator error", "Error del oscilador de referencia", "Fehler des Referenzoszillators", "Erreur de l'oscillateur de référence", "Errore dell'oscillatore di riferimento", "基準発振器の偏差", "参考振荡器误差", "Erro do oscilador de referência"}},
@@ -226,7 +230,7 @@ inline constexpr std::array<QuantityName, 7> kSettingGroups{{
     {"system", {"System", "Sistema", "System", "Système", "Sistema", "システム", "系统", "Sistema"}},
 }};
 
-inline constexpr std::array<LimitSpec, 52> kLimits{{
+inline constexpr std::array<LimitSpec, 55> kLimits{{
   {"pa.forward_power", "W", {"", "", "", "", "0", "0", "0"}},
   {"pa.reflected_power", "W", {"", "", "", "", "0", "0", "0"}},
   {"pa.vswr", "ratio", {"", "", "1.5", "2", "0.1", "500", "5000"}},
@@ -255,14 +259,17 @@ inline constexpr std::array<LimitSpec, 52> kLimits{{
   {"thermal.fpga_temperature", "degC", {"", "", "75", "90", "3", "5000", "10000"}},
   {"thermal.dac_temperature", "degC", {"", "", "60", "75", "3", "5000", "10000"}},
   {"thermal.clock_temperature", "degC", {"", "", "", "", "3", "5000", "10000"}},
+  {"thermal.heatsink_base_temperature", "degC", {"", "", "", "", "3", "5000", "10000"}},
   {"thermal.inlet_temperature", "degC", {"", "", "40", "50", "3", "5000", "10000"}},
   {"thermal.outlet_temperature", "degC", {"", "", "55", "65", "3", "5000", "10000"}},
   {"fans.speed", "rpm", {"300", "800", "", "", "100", "5000", "5000"}},
   {"fans.command", "%", {"", "", "", "", "0", "0", "0"}},
   {"fans.current", "A", {"", "", "", "", "0", "0", "0"}},
+  {"fans.running_hours", "h", {"", "", "", "", "0", "0", "0"}},
   {"frequency.carrier", "Hz", {"", "", "", "", "0", "0", "0"}},
   {"frequency.carrier_error", "Hz", {"-2000", "-200", "200", "2000", "20", "2000", "5000"}},
   {"frequency.output_level", "dBm", {"", "", "", "", "0", "0", "0"}},
+  {"frequency.level_ceiling", "dBm", {"", "", "", "", "0", "0", "0"}},
   {"frequency.reference_error", "ppb", {"", "-100", "100", "", "10", "10000", "30000"}},
   {"frequency.holdover_age", "s", {"", "", "", "", "0", "0", "0"}},
   {"frequency.gnss_satellites", "count", {"", "", "", "", "0", "0", "0"}},

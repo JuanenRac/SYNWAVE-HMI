@@ -102,17 +102,17 @@ static int test_current_estimate() {
 static int test_default_is_conservative() {
     const LedConfig c;
     CHECK(c.led_count == 56);
-    CHECK(c.max_current_ma == 500);
+    CHECK(c.max_current_ma == 400);
     CHECK(c.brightness == 64);
     CHECK(c.data_gpio == 4);
     CHECK(c.enabled);
-    // Full white on all 56 LEDs at the default brightness would exceed 0.5 A: the limit has to act.
+    // Full white on all 56 LEDs at the default brightness would exceed 0.4 A: the limit has to act.
     const RenderResult r = render_frame(EquipmentState::Transmitting, 0, c);
     CHECK(r.frame.size() == 56);
     CHECK(r.limited);
     CHECK(!r.over_budget);
-    CHECK(r.current_ma <= 500);
-    CHECK(r.current_ma > 400);  // the limiter keeps as much light as it may, it does not switch off
+    CHECK(r.current_ma <= 400);
+    CHECK(r.current_ma > 300);  // the limiter keeps as much light as it may, it does not switch off
     return 0;
 }
 
@@ -120,7 +120,7 @@ static int test_current_limit_always_holds() {
     const std::uint8_t levels[] = {0, 1, 64, 128, 254, 255};
     const EquipmentState states[] = {EquipmentState::Unknown, EquipmentState::Standby, EquipmentState::Transmitting,
                                      EquipmentState::RfMuted, EquipmentState::Alarm};
-    const std::uint16_t limits[] = {100, 300, 500, 1000};
+    const std::uint16_t limits[] = {100, 200, 300, 400};
     for (std::uint8_t b : levels) {
         for (std::uint16_t lim : limits) {
             LedConfig c;
@@ -185,23 +185,23 @@ static int test_config_parse() {
     CHECK(parse_led_config("led.brightness=7").config.brightness == 7);
     // Empty text keeps every default.
     const LedConfigResult e = parse_led_config("");
-    CHECK(e.applied == 0 && e.rejected == 0 && e.config.max_current_ma == 500);
+    CHECK(e.applied == 0 && e.rejected == 0 && e.config.max_current_ma == 400);
     return 0;
 }
 
 static int test_config_rejects() {
     // Unknown key, no equal sign, not a number, negative, above the ceiling, zero LEDs, pin out of range.
     const char* bad[] = {"led.unknown=1", "led.brightness", "led.brightness=abc", "led.brightness=-1",
-                         "led.brightness=256", "led.max_current_ma=1001", "led.count=0", "led.count=257",
+                         "led.brightness=256", "led.max_current_ma=401", "led.max_current_ma=500", "led.count=0", "led.count=257",
                          "led.data_gpio=55", "led.enabled=2", "led.count=", "led.count=1234567"};
     for (const char* line : bad) {
         const LedConfigResult r = parse_led_config(line);
         CHECK(r.rejected == 1);
         CHECK(r.applied == 0);
-        CHECK(r.config.led_count == 56 && r.config.brightness == 64 && r.config.max_current_ma == 500);
+        CHECK(r.config.led_count == 56 && r.config.brightness == 64 && r.config.max_current_ma == 400);
     }
     // The ceiling itself is accepted.
-    CHECK(parse_led_config("led.max_current_ma=1000").config.max_current_ma == 1000);
+    CHECK(parse_led_config("led.max_current_ma=400").applied == 1);
     // A bad line does not stop the good ones.
     const LedConfigResult m = parse_led_config("led.count=oops\nled.brightness=9\n");
     CHECK(m.rejected == 1 && m.applied == 1 && m.config.brightness == 9);
@@ -253,7 +253,7 @@ static int test_controller() {
 // ---- Coverage gaps: tiny strips, zero limit, disabled strip, controller flags, time wrap, config keys ----
 
 static bool is_default_config(const LedConfig& c) {
-    return c.enabled && c.led_count == 56 && c.brightness == 64 && c.max_current_ma == 500 && c.data_gpio == 4;
+    return c.enabled && c.led_count == 56 && c.brightness == 64 && c.max_current_ma == 400 && c.data_gpio == 4;
 }
 
 static const EquipmentState kAllStates[] = {EquipmentState::Unknown, EquipmentState::Standby,
@@ -305,8 +305,8 @@ static int test_gap_tiny_strips() {
 static int test_config_rejects_zero_current() {
     // 0 mA would switch every LED off and report the strip over budget: it is refused, the default stays.
     const LedConfigResult z = parse_led_config("led.max_current_ma=0");
-    CHECK(z.applied == 0 && z.rejected == 1 && z.config.max_current_ma == 500);
-    CHECK(z.first_error != nullptr && std::string(z.first_error).find("between 1 and 1000") != std::string::npos);
+    CHECK(z.applied == 0 && z.rejected == 1 && z.config.max_current_ma == 400);
+    CHECK(z.first_error != nullptr && std::string(z.first_error).find("between 1 and 400") != std::string::npos);
     CHECK(parse_led_config("led.count=7").first_error == nullptr);
     // A rejected 0 does not undo an earlier valid value, and 1 mA is the smallest accepted limit.
     const LedConfigResult after = parse_led_config("led.max_current_ma=300\nled.max_current_ma=0\n");
@@ -365,7 +365,7 @@ static int test_gap_zero_current_limit() {
     CHECK(render_frame(EquipmentState::Transmitting, 0, edge).over_budget);
     // The configuration file cannot ask for 0 mA: the parser rejects it and keeps the default.
     const LedConfigResult p = parse_led_config("led.max_current_ma=0");
-    CHECK(p.applied == 0 && p.rejected == 1 && p.config.max_current_ma == 500);
+    CHECK(p.applied == 0 && p.rejected == 1 && p.config.max_current_ma == 400);
     // The controller reports it too.
     LedSimulator sim;
     LedController ctl(sim, c);
