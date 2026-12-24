@@ -9,10 +9,12 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 
 #include "config_form.hpp"
 #include "detail.hpp"
+#include "editing.hpp"
 #include "led_effects.hpp"
 #include "lists.hpp"
 #include "monitor.hpp"
@@ -29,6 +31,7 @@ struct Snapshot {
     bool may_mute = false;
     bool audit_only = false;  // the token reads the audit and nothing else
     bool may_configure = false;
+    bool may_change = false;  // the permission to configure itself (RDS, timetables, multiplex, tuner)
     bool may_programme = false;
     bool may_arm = false;       // to renew the time without a reference
     bool may_air = false;       // the person signed in may arm and transmit
@@ -44,6 +47,11 @@ struct Snapshot {
     AnalyzerView analyzer;  // while its tab is open
     Notices notices;        // while the alarms page is open
     PowerView power;        // while the amplifier page is open
+    std::shared_ptr<const edit::RdsDoc> rds;          // while the RDS page is open
+    std::shared_ptr<const edit::SourcesDoc> sources;  // with it
+    std::shared_ptr<const edit::LevelDoc> level;      // while the RDS or the level page is open
+    int edit_write = 0;  // of the last change of RDS or of the level timetable: as write
+    edit::Answer edit_answer;
     StreamsView streams;    // while the streaming tab or the alarms page is open
     int streams_write = 0;  // of the last order that changes the multiplex: as write
     std::string streams_code, streams_field;
@@ -71,7 +79,8 @@ void touch();
 // Renews the time without a reference, FM only; called only once a person confirmed it.
 void renew_holdover();
 // What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones, 3 the settings,
-// 4 the history, 5 the analyzer (FM), 6 the analyzer (DAB), 7 programme and RDS.
+// 4 the history, 5 the analyzer (FM), 6 the analyzer (DAB), 7 programme and RDS, 8 the streaming stations, 9 the output
+// level, 10 the RDS to change, 11 the level timetable to change (with the settings).
 void watch(int what);
 // Which chart the history page shows.
 void history(const HistoryAsk& ask);
@@ -80,6 +89,8 @@ void history(const HistoryAsk& ask);
 void write(const std::string& key, const std::string& literal, long long generation, bool confirm);
 // Changes the multiplex of streaming stations; called only once a person confirmed it. The server checks who asks.
 void stations(const std::string& path, const std::string& body);
+// Changes RDS or the level timetable; called only once a person confirmed it. The server checks who asks.
+void change(const edit::Change& change);
 // Where the receiver of the analyzer listens; called only once a person confirmed it.
 void tune(const std::string& body);
 // The list the open page shows, from which row; ListKind::None closes it.

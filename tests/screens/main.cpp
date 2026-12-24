@@ -10,10 +10,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "catalog_data.hpp"
+#include "editing.hpp"
 #include "readings_view.hpp"
 #include "screen_text.hpp"
 #include "streams.hpp"
@@ -185,6 +187,7 @@ Model sample() {
 "history_space":{"bytes_per_day":3100000,"used_bytes":21700000,"days_max":412},"values":{"fm.1.enabled":true,
 "fm.1.frequency_hz":100500000,"fm.1.rds_ps":"SYNWAVE","dab.1.block":"5A"}}})json");
     m.may_configure = true;
+    m.may_change = true;
     m.may_programme = true;
     m.can_sign_in = true;
     return m;
@@ -205,8 +208,9 @@ ListPage sample_list(ListKind kind) {
 // Made-up streaming stations in the shape of the server, one in each state.
 StreamsView sample_streams() {
     return parse_streams(R"json({"status":"ok","data":{"enabled":true,"report":{"on_air_rf":false,"channel":"5A","encoder":"odr","ensemble":{"id":"4FFF","label":"Simulated","short_label":"Simul","ecc":"E2"},
-"capacity":{"used":288,"total":864},"output":true,"setup":{"name":"Sunday","modified":true},"setups":[{"name":"Sunday","stations":4,"used_cu":288},{"name":"Laboratory","stations":10,"used_cu":720}],"chain":{"state":"running","frames":1000},"alarms":[],"stations":[
-{"id":0,"name":"Station One","on_air":"main","label":"Station One","short_label":"Station","sid":"E501","url":"http://radio.example/one","bitrate_kbps":96,"codec":"dab+","protection":3,"language":10,"genre":10,"title":"Simulated artist - Simulated song","enabled":true,"capacity_units":72,"levels":{"peak_l":-7.5,"peak_r":-8.1,"rms_l":-18.2,"rms_r":-19.0,"hold_l":-5.0,"hold_r":-6.5,"clip_l":false,"clip_r":false},"alarms":[]},
+"capacity":{"used":288,"total":864},"output":true,"setup":{"name":"Sunday","modified":true},"setups":[{"name":"Sunday","stations":4,"used_cu":288},{"name":"Laboratory","stations":10,"used_cu":720}],"chain":{"state":"running","frames":1000},"alarms":[],
+"channel_modes":{"dab+":["stereo","mono","parametric_stereo"],"dab":["stereo","joint_stereo","dual_mono","mono"]},"outputs":{"eti_file":"","eti_tcp_listen":"0.0.0.0:9200","edi_file":"","edi_tcp_listen":"","edi_udp":"239.0.0.1:12000"},"stations":[
+{"id":0,"name":"Station One","on_air":"main","label":"Station One","short_label":"Station","sid":"E501","url":"http://radio.example/one","bitrate_kbps":96,"codec":"dab+","channel_mode":"mono","mux_input":"ok","protection":3,"language":10,"genre":10,"title":"Simulated artist - Simulated song","enabled":true,"capacity_units":72,"levels":{"peak_l":-7.5,"peak_r":-8.1,"rms_l":-18.2,"rms_r":-19.0,"hold_l":-5.0,"hold_r":-6.5,"clip_l":false,"clip_r":false},"alarms":[]},
 {"id":1,"name":"Station Two","on_air":"backup","title":"","enabled":true,"capacity_units":72,"levels":{"peak_l":-0.4,"peak_r":-3.0,"rms_l":-9.0,"rms_r":-12.0,"hold_l":0.0,"hold_r":-2.0,"clip_l":true,"clip_r":false},"alarms":[{"code":"BACKUP","severity":"warning"},{"code":"MUX_INPUT","severity":"warning"}]},
 {"id":2,"name":"Station Three","on_air":"silence","title":"","enabled":true,"capacity_units":72,"levels":{"peak_l":null,"peak_r":null,"rms_l":null,"rms_r":null},"alarms":[{"code":"SILENCE","severity":"critical"},{"code":"DEAD_AIR","severity":"warning"},{"code":"ENCODER","severity":"critical"}]},
 {"id":3,"name":"Station Four","on_air":"off","title":"","enabled":false,"levels":null,"alarms":[]}]}}})json");
@@ -225,6 +229,87 @@ Waterfall sample_waterfall() {
         body += R"(],"center_hz":100500000,"simulated":true})";
     }
     return parse_waterfall(body + "]}}}");
+}
+
+// Made-up answers in the shape of the server for what the screen changes.
+void sample_editing(Model& m) {
+    m.rds = std::make_shared<const edit::RdsDoc>(edit::parse_rds(
+        R"json({"status":"ok","data":{"revision":4,"effective":{"ps":"SYNWAVE","radiotext":"Laboratory test signal"},"active":{"preset":"Night","reason":"week"},
+"encoder_connected":false,"unsupported":["ps_modes","rt_messages"],"settings":{"enabled":true,"pi":"2C01","ps":"SYNWAVE","radiotext":"Laboratory test signal","pty":10,
+"tp":false,"music":true,"clock_time":false,"af":[100.5],"follow_programme":true,"other_stations":[],"ps_mode":"frames","ps_align":"left","ps_text":"SYNWAVE laboratory","ps_step":1,"ps_seconds":2,
+"ps_frames":[{"text":"SYNWAVE","seconds":3,"repeats":1,"enabled":true},{"text":"{time}","seconds":2,"repeats":1,"enabled":false}],
+"switches":{"ps_modes":true,"rt_messages":true,"schedule":false,"timetable":true,"sources":true},"rt_clear":true,
+"rt_messages":[{"text":"Laboratory test signal","by":"time","seconds":30,"enabled":true},{"text":"Call us on 000 000 000","by":"count","count":3,"seconds":30,"enabled":false}],
+"timetable":{"week":[{"enabled":true,"preset":"Night","from":"22:00","to":"06:00","priority":0,"days":[1,2,3,4,5,6,7]}],"dates":[{"enabled":true,"preset":"Night","from":"00:00","to":"23:59","priority":1,"date":"2030-12-25"}],
+"default_preset":"","override_preset":"Night","override_until":"2030-01-02T18:00","change_pi":false},"schedule":[],
+"presets":[{"name":"Night","settings":{}},{"name":"Weekend","settings":{}}]}}})json"));
+    m.sources = std::make_shared<const edit::SourcesDoc>(edit::parse_sources(
+        R"({"status":"ok","data":{"revision":2,"sources":[{"id":"playout","name":"Playout","type":"http","enabled":true,"url":"https://playout.example/now","status":"ok","has_password":false,"shown":{"ps":"SONG","radiotext":"Simulated artist - Simulated song"}},
+{"id":"broker","name":"Studio broker","type":"mqtt","enabled":false,"url":"mqtts://broker.example","username":"","has_password":false,"status":"off","error":""}]}})"));
+    m.level = std::make_shared<const edit::LevelDoc>(edit::parse_level(
+        R"({"status":"ok","data":{"revision":3,"level_db":-6,"configured_level_db":-3,"max_level_db":-1,"reason":"week","on_air":false,"simulated":true,
+"clock":{"local":"2030-01-02 10:15","time_zone":"UTC","synchronised":true},"timetable":{"enabled":true,"default_level_db":null,"override_level_db":-9,"override_until":"2030-01-02T18:00","ramp_seconds":30,
+"week":[{"enabled":true,"level_db":-6,"from":"22:00","to":"06:00","priority":0,"days":[6,7]}],"dates":[{"enabled":false,"level_db":-12,"from":"00:00","to":"23:59","priority":0,"date":"2030-12-25"}]}}})"));
+}
+
+// Every page of what the screen changes, its windows and why nothing can be changed.
+void draw_editing(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    sample_editing(m);
+    m.code_set = true;
+    m.edit_write = WritePhase::Done;
+    const auto scrolled = [](int y) { lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), y, LV_ANIM_OFF); };
+    const char* const tabs[] = {"data", "name", "messages", "schedule", "sources"};
+    for (std::size_t tab = 0; tab < 5; ++tab) {
+        ui.show_rds(tab);
+        ui.update(m);
+        save(out, head + "rds-" + tabs[tab]);
+        scrolled(330);
+        save(out, head + "rds-" + tabs[tab] + "-more");
+        scrolled(10000);
+        save(out, head + "rds-" + tabs[tab] + "-end");
+    }
+    ui.show_rds(3);
+    ui.update(m);
+    ui.ask(Question::Edit);
+    save(out, head + "rds-question");
+    Model refused = m;
+    refused.edit_write = WritePhase::Refused;
+    refused.edit_answer = edit::parse_answer(R"({"status":"error","error":{"code":"PERMISSION_DENIED"}})");
+    ui.show_rds(0);
+    ui.update(refused);
+    save(out, head + "rds-refused");
+    Model pin = m;
+    pin.pin_mode = true;
+    pin.user = "maria";
+    pin.may_change = false;
+    ui.update(pin);
+    save(out, head + "rds-pin");
+    ui.show(Page::Level);
+    m.edit_write = WritePhase::Idle;
+    ui.update(m);
+    save(out, head + "level");
+    scrolled(330);
+    save(out, head + "level-more");
+    scrolled(10000);
+    save(out, head + "level-end");
+    Model high = m;
+    high.write = WritePhase::Refused;
+    high.write_why = "INVALID_STATE: above_licensed_limit";
+    high.edit_write = WritePhase::Refused;
+    high.edit_answer = edit::parse_answer(
+        R"({"status":"error","error":{"code":"INVALID_SCHEMA","details":{"problems":[{"field":"override_level_db","problem":"must not be above the licensed limit of -1 dB"}]}}})");
+    scrolled(0);
+    ui.update(high);
+    save(out, head + "level-refused");
+    Model off = m;
+    off.settings.edit_rds = off.settings.edit_level = off.settings.edit_timetable = off.settings.edit_equipment = false;
+    ui.update(off);
+    save(out, head + "level-switched-off");
+    ui.show(Page::Settings);
+    ui.update(off);
+    scrolled(250);
+    save(out, head + "settings-editing");
 }
 
 // Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.
@@ -572,6 +657,16 @@ int main(int argc, char** argv) {
         save(out, head + "multiplex-station");
         ui.ensemble_window();
         save(out, head + "multiplex-name");
+        ui.switches_window();
+        save(out, head + "multiplex-functions");
+        Model off = editing;
+        off.streams.switches = {false, false, false, false, false, false, false};
+        off.streams_write = WritePhase::Refused;
+        off.streams_code = "feature_off";
+        ui.show_streams();
+        ui.update(off);
+        save(out, head + "multiplex-off");
+        ui.update(editing);
         ui.saved_window();
         save(out, head + "multiplex-saved");
         ui.show_streams();
@@ -590,6 +685,7 @@ int main(int argc, char** argv) {
         ui.update(noticed);
         save(out, head + "alarms-notices");
         // equipment never set up: the assistant opens by itself from the first page, once
+        draw_editing(ui, m, out, head);
         Model fresh = m;
         fresh.commissioned = 0;
         ui.show(Page::Status);

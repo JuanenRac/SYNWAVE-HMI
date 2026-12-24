@@ -9,12 +9,14 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "config_form.hpp"
 #include "detail.hpp"
+#include "editing.hpp"
 #include "led_effects.hpp"
 #include "lists.hpp"
 #include "lvgl.h"
@@ -27,12 +29,12 @@
 
 namespace synwave::hmi {
 
-enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup, History };
+enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup, History, Rds, Level };
 
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, Tune };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, Tune, Edit, EnableEdit };
 
 struct Network {
     std::string ssid;
@@ -104,6 +106,12 @@ struct Model {
     WritePhase tune_write = WritePhase::Idle;     // of the last order to tune the analyzer
     Notices notices;        // while the alarms page is open
     PowerView power;        // output level, while the amplifier page is open
+    bool may_change = false;  // the permission to configure itself: RDS, timetables, multiplex, tuner
+    std::shared_ptr<const edit::RdsDoc> rds;  // while its page is open
+    std::shared_ptr<const edit::SourcesDoc> sources;
+    std::shared_ptr<const edit::LevelDoc> level;
+    WritePhase edit_write = WritePhase::Idle;  // of the last change of RDS or of the level timetable
+    edit::Answer edit_answer;
     ListState list_state = ListState::Idle;  // of the list the open page shows
     ListPage list;
     bool list_usb = false;  // it comes over the USB link, where nothing is changed
@@ -145,6 +153,9 @@ struct Actions {
     std::function<void(const std::string& path, const std::string& body)> stations;
     // Where the receiver of the analyzer listens; once confirmed, and as write. Reception only.
     std::function<void(const std::string& body)> tune;
+    // A change of RDS or of the level timetable; once confirmed, and as write.
+    std::function<void(const edit::Change&)> edit;
+    std::function<void(int what, bool on)> set_editing;  // what may be changed from the screen (Editing)
     std::function<void(const std::string& user, const std::string& pin)> sign_in;
     std::function<void()> sign_out;
     // `code` is the one-time code of a person with two-step sign in; empty for the others.
@@ -175,9 +186,12 @@ public:
     void show_stations(bool inputs);
     // The multiplex of streaming stations, the third tab of that page.
     void show_streams();
+    // A part of the RDS page (data, station name, messages, timetable, sources).
+    void show_rds(std::size_t tab);
     // The windows of the multiplex: a station (id below 0 adds one), its name and the saved ones.
     void station_window(int id);
     void ensemble_window();
+    void switches_window();
     void saved_window();
     // The window that signs a person in, or sets their PIN.
     void account_window(bool set);
@@ -218,6 +232,42 @@ private:
     void build_alarms();
     void build_stations();
     void build_streams();
+    // RDS, the output level and their editors (ui_edit.cpp).
+    void build_rds();
+    void build_level();
+    void build_editing_switches();
+    void rds_data(const std::shared_ptr<const edit::RdsDoc>& doc);
+    void rds_name(const std::shared_ptr<const edit::RdsDoc>& doc);
+    void rds_messages(const std::shared_ptr<const edit::RdsDoc>& doc);
+    void rds_schedule(const std::shared_ptr<const edit::RdsDoc>& doc);
+    void rds_sources(const std::shared_ptr<const edit::RdsDoc>& doc);
+    void rds_change(const std::shared_ptr<const edit::RdsDoc>& doc, const std::function<void(edit::Value&)>& alter);
+    void rds_text(lv_obj_t* parent, const std::shared_ptr<const edit::RdsDoc>& doc, Text name, const char* key, std::size_t limit);
+    void rds_number(lv_obj_t* parent, const std::shared_ptr<const edit::RdsDoc>& doc, Text name, const char* key);
+    void rds_flag(lv_obj_t* parent, const std::shared_ptr<const edit::RdsDoc>& doc, Text name, const char* key);
+    void rds_feature(lv_obj_t* parent, const std::shared_ptr<const edit::RdsDoc>& doc, Text name, const char* key, bool without);
+    void frame_window(const std::shared_ptr<const edit::RdsDoc>& doc, std::size_t at);
+    void message_window(const std::shared_ptr<const edit::RdsDoc>& doc, std::size_t at);
+    void preset_chips(lv_obj_t* parent, const std::shared_ptr<const edit::RdsDoc>& doc, const std::string& now, bool may,
+                      std::function<void(const std::string&)> choose);
+    void slot_rows(const edit::Value& table, bool dated, bool level, bool may,
+                   std::function<void(std::size_t, const edit::Slot*)> change, std::function<void(std::size_t)> open);
+    void slot_window(const edit::Slot& start, bool level, const std::vector<std::string>& values,
+                     std::function<void(const edit::Slot&)> accept);
+    void level_change(const std::shared_ptr<const edit::LevelDoc>& doc, const std::function<void(edit::Value&)>& alter);
+    void send_change(edit::Target target, long long revision, const edit::Value& value);
+    void value_window(const std::string& title, const std::string& value, std::size_t limit, bool number,
+                      std::function<void(const std::string&)> accept);
+    void edit_note();
+    void edit_reason(Editing what);
+    bool may_edit(Editing what) const;
+    std::string refusal_words(const edit::Answer& answer) const;
+    std::string write_words(const std::optional<double>& limit) const;
+    void data_text(lv_obj_t* object);
+    lv_obj_t* wrapped(lv_obj_t* parent, const std::string& value, std::uint32_t color);
+    lv_obj_t* edit_button(lv_obj_t* parent, const std::string& words, bool on, std::function<void()> run, bool chosen = false);
+    lv_obj_t* edit_row(lv_obj_t* parent, const std::string& name, const std::string& value, bool is_data = false);
+    void switch_row(lv_obj_t* parent, const std::string& name, bool on, bool may, std::function<void(bool)> change);
     void meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool right,
                std::vector<std::function<void()>>& into, int width);
     bool streams_writable() const;
@@ -229,7 +279,8 @@ private:
     void editor_keys(lv_obj_t* body, lv_obj_t* input, bool number);
     void hide_editor_keys(lv_obj_t* body);
     void submit_station();
-    void stream_check(lv_obj_t* body);
+    void stream_check(lv_obj_t* body, int lower);
+    void fill_modes(const StreamStation& was);
     void waterfall();
     std::string station_alarm_words(const StationAlarm& alarm) const;
     void build_setup();
@@ -320,6 +371,8 @@ private:
     lv_obj_t* station_fields_[8] = {};
     lv_obj_t* station_choices_[4] = {};
     lv_obj_t* station_enabled_ = nullptr;
+    lv_obj_t* station_modes_ = nullptr;  // the channel mode, when the service takes one
+    std::vector<std::string> mode_list_;
     lv_obj_t* dialog_keys_ = nullptr;
     std::vector<std::uint16_t> waterfall_pixels_;  // of the canvas of the analyzer
     long long waterfall_drawn_ = -1;
@@ -331,7 +384,10 @@ private:
     std::size_t config_quantity_ = 0;  // whose alarm limits are shown
     std::size_t history_quantity_ = 0;
     std::size_t history_span_ = 0;
+    std::size_t rds_tab_ = 0;
     // What waits for the technician code and the confirmation.
+    edit::Change pending_change_;
+    int pending_editing_ = 0;
     std::string pending_key_;
     std::string pending_literal_;
     Apply pending_apply_ = Apply::Live;

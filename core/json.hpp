@@ -275,4 +275,36 @@ inline std::string quote(std::string_view text) {
     return out;
 }
 
+// A value written back as JSON, to send to the server what was read from it with a change. Numbers keep their value.
+inline std::string write(const Value& value) {
+    switch (value.kind) {
+        case Value::Kind::Null: return "null";
+        case Value::Kind::Boolean: return value.boolean ? "true" : "false";
+        case Value::Kind::Number: {
+            char text[40];
+            std::snprintf(text, sizeof text, "%.15g", value.number);
+            if (std::strtod(text, nullptr) != value.number) {
+                std::snprintf(text, sizeof text, "%.17g", value.number);
+            }
+            return text;
+        }
+        case Value::Kind::String: return quote(value.text);
+        case Value::Kind::Array: {
+            std::string out = "[";
+            for (std::size_t i = 0; i < value.items.size(); ++i) {
+                out += (i == 0 ? "" : ",") + write(value.items[i]);
+            }
+            return out + "]";
+        }
+        case Value::Kind::Object: {
+            std::string out = "{";
+            for (std::size_t i = 0; i < value.members.size(); ++i) {
+                out += (i == 0 ? "" : ",") + quote(value.members[i].first) + ":" + write(value.members[i].second);
+            }
+            return out + "}";
+        }
+    }
+    return "null";
+}
+
 }  // namespace synwave::hmi::json

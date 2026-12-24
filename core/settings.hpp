@@ -41,7 +41,46 @@ struct Settings {
     bool update_package = false;
     int setup_step = 0;  // where the setup assistant was left
     bool setup_offered = false;  // it was opened by itself once, on equipment never set up
+    // What may be changed from this screen, each switchable. On as shipped: every change still needs the permission of
+    // the server, a person signed in or the technician code (none is set from the factory), and a confirmation.
+    bool edit_equipment = true;  // the settings of the equipment and the alarm limits
+    bool edit_rds = true;        // RDS and its data sources
+    bool edit_level = true;      // the output level set by hand
+    bool edit_timetable = true;  // the output level timetable
+    bool edit_multiplex = true;  // the DAB multiplex of streaming stations
 };
+
+enum class Editing : std::uint8_t { Equipment = 0, Rds, Level, Timetable, Multiplex };
+constexpr int kEditings = 5;
+
+inline bool editing(const Settings& s, Editing what) {
+    switch (what) {
+        case Editing::Equipment: return s.edit_equipment;
+        case Editing::Rds: return s.edit_rds;
+        case Editing::Level: return s.edit_level;
+        case Editing::Timetable: return s.edit_timetable;
+        case Editing::Multiplex: return s.edit_multiplex;
+    }
+    return false;
+}
+
+// Which switch a setting of the catalog ("fm.1.rds_ps") falls under.
+inline Editing editing_of(std::string_view key) {
+    if (key.find(".rds_") != std::string_view::npos) {
+        return Editing::Rds;
+    }
+    return key.find(".level_db") != std::string_view::npos ? Editing::Level : Editing::Equipment;
+}
+
+inline void set_editing(Settings& s, Editing what, bool on) {
+    switch (what) {
+        case Editing::Equipment: s.edit_equipment = on; break;
+        case Editing::Rds: s.edit_rds = on; break;
+        case Editing::Level: s.edit_level = on; break;
+        case Editing::Timetable: s.edit_timetable = on; break;
+        case Editing::Multiplex: s.edit_multiplex = on; break;
+    }
+}
 
 constexpr int clamp_brightness(int value) {
     return value < kMinBrightness ? kMinBrightness : (value > kMaxBrightness ? kMaxBrightness : value);

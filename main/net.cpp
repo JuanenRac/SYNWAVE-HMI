@@ -38,6 +38,7 @@ constexpr std::uint32_t kAnalyzerMs = 2000;
 constexpr std::uint64_t kWaterfallAgainMs = 60000;  // after an answer too large, before it is asked again
 constexpr std::uint32_t kNoticesMs = 5000;
 constexpr std::uint32_t kStreamsMs = 1000;  // the streaming stations
+constexpr std::uint32_t kEditMs = 3000;     // what is being changed: RDS and the level timetable
 constexpr std::uint32_t kLevelsMs = 200;    // and their meters
 constexpr std::uint32_t kPanelMs = 10000;       // how often the settings of the server for the screen are asked
 constexpr std::uint32_t kOrderShownMs = 15000;  // what was said about an order is forgotten after
@@ -66,6 +67,12 @@ HistoryView g_history;
 AnalyzerView g_analyzer;
 Notices g_notices;
 PowerView g_power;
+std::shared_ptr<const edit::RdsDoc> g_rds;
+std::shared_ptr<const edit::SourcesDoc> g_sources;
+std::shared_ptr<const edit::LevelDoc> g_level;
+std::optional<edit::Change> g_edit_order;
+int g_edit_write = 0;
+edit::Answer g_edit_answer;
 StreamsView g_streams;
 std::optional<std::pair<std::string, std::string>> g_streams_order;  // path and body, waiting
 int g_streams_write = 0;
@@ -281,7 +288,7 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::lock_guard<std::mutex> lock(g_lock);
         ask_for = g_history_ask;
     }
-    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 || watched == 9 ? kNoticesMs : (watched == 8 ? kStreamsMs : kAnalyzerMs));
+    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 || watched == 9 ? kNoticesMs : (watched == 8 ? kStreamsMs : (watched >= 10 ? kEditMs : kAnalyzerMs)));
     const std::uint64_t now = now_ms();
     if (watched < 4 || (watched == last.watched && generation == last.generation && (watched != 4 || ask_for == last.asked) &&
                         now - last.at < every)) {
@@ -314,6 +321,22 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         if (generation == g_generation) {
             g_notices = std::move(notices);
             g_streams = std::move(streams);
+        }
+    } else if (watched == 10 || watched == 11) {
+        auto level = std::make_shared<const edit::LevelDoc>(edit::parse_level(ask(s, "/api/power/timetable", nullptr, 200)));
+        std::shared_ptr<const edit::RdsDoc> rds;
+        std::shared_ptr<const edit::SourcesDoc> sources;
+        if (watched == 10) {
+            rds = std::make_shared<const edit::RdsDoc>(edit::parse_rds(ask(s, "/api/v1/rds", nullptr, 200)));
+            sources = std::make_shared<const edit::SourcesDoc>(edit::parse_sources(ask(s, "/api/rds/sources", nullptr, 200)));
+        }
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            g_level = std::move(level);
+            if (watched == 10) {
+                g_rds = std::move(rds);
+                g_sources = std::move(sources);
+            }
         }
     } else if (watched == 8) {
         StreamsView streams = parse_streams(ask(s, "/api/stations", nullptr, 200));
@@ -489,6 +512,25 @@ void run(void*) {
             extra.at = 0;  // the multiplex is read again at once
             continue;
         }
+        std::optional<edit::Change> edited;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            edited.swap(g_edit_order);
+        }
+        if (edited) {
+            edit::Answer result;
+            if (!need_person && !actor.empty()) {
+                const std::string body = edit::body_of(*edited, new_command_id(), actor, server_time);
+                result = edit::parse_answer(ask(writer, edit::path_of(edited->target), &body, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_edit_write = result.done ? 2 : 3;
+                g_edit_answer = result;
+            }
+            extra.at = 0;  // what was changed is read again at once
+            continue;
+        }
         std::optional<std::string> tuning;
         {
             const std::lock_guard<std::mutex> lock(g_lock);
@@ -561,7 +603,12 @@ void run(void*) {
         if (!who.actor.empty() && !who.audit_only()) {
             read_extra(s, generation, watched, server_time, extra);
             // the meters, much faster than the rest
-            if (watched == 8 && asked - levels_at >= kLevelsMs) {
+            bool meters = false;
+            {
+                const std::lock_guard<std::mutex> lock(g_lock);
+                meters = g_streams.switches.levels;  // the server may have turned the fast meters off
+            }
+            if (watched == 8 && meters && asked - levels_at >= kLevelsMs) {
                 levels_at = asked;
                 const std::string body = ask(s, "/api/stations/levels", nullptr, 200);
                 const std::lock_guard<std::mutex> lock(g_lock);
@@ -639,7 +686,7 @@ void run(void*) {
         const std::string fm = watched == 1 && !alarms.empty() ? ask(s, "/api/v1/telemetry/fm", nullptr, 200) : std::string();
         const std::string dab = watched == 2 && !alarms.empty() ? ask(s, "/api/v1/telemetry/dab", nullptr, 200) : std::string();
         Details detail = parse_details(system, telemetry, alarms, fm, dab);
-        if (watched == 3 && !alarms.empty()) {
+        if ((watched == 3 || watched == 11) && !alarms.empty()) {
             detail.equipment = parse_settings(ask(s, "/api/v1/settings", nullptr, 200));
         }
         detail.server_version = version;
@@ -687,6 +734,12 @@ void configure(const Settings& settings) {
         g_analyzer = AnalyzerView();
         g_notices = Notices();
         g_power = PowerView();
+        g_rds.reset();
+        g_sources.reset();
+        g_level.reset();
+        g_edit_order.reset();
+        g_edit_write = 0;
+        g_edit_answer = edit::Answer();
         g_streams = StreamsView();
         g_streams_order.reset();
         g_streams_write = 0;
@@ -717,6 +770,16 @@ void open_list(ListKind kind, std::size_t offset) {
     g_list = ListPage();
     g_list_state = kind == ListKind::None ? ListState::Idle : ListState::Waiting;
     ++g_list_turn;
+}
+
+void change(const edit::Change& wanted) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_edit_write == 1) {
+        return;
+    }
+    g_edit_order = wanted;
+    g_edit_write = 1;
+    g_edit_answer = edit::Answer();
 }
 
 void stations(const std::string& path, const std::string& body) {
@@ -855,6 +918,7 @@ Snapshot snapshot(std::uint64_t now) {
     out.may_mute = server_usable(g_settings) && g_identity.may_mute;
     out.audit_only = server_usable(g_settings) && g_identity.audit_only();
     out.may_configure = server_usable(g_settings) && g_identity.may_configure;
+    out.may_change = server_usable(g_settings) && g_identity.may_change;
     out.may_programme = server_usable(g_settings) && g_identity.may_programme;
     out.may_arm = server_usable(g_settings) && g_identity.may_arm;
     out.renew_note = g_renew_note;
@@ -865,12 +929,14 @@ Snapshot snapshot(std::uint64_t now) {
     out.commissioned = set_up ? g_panel.commissioned : -1;
     if (out.pin_mode) {
         out.may_configure = false;
+        out.may_change = false;
         out.may_programme = false;
         out.may_arm = false;
     }
     if (!g_session.token.empty()) {
         out.user = g_session_who.actor;
         out.may_configure = g_session_who.may_configure;
+        out.may_change = g_session_who.may_change;
         out.may_programme = g_session_who.may_programme;
         out.may_arm = g_session_who.may_arm;
         out.may_air = g_session_who.may_arm && g_session_who.may_transmit;
@@ -885,6 +951,8 @@ Snapshot snapshot(std::uint64_t now) {
     out.write = g_write_state;
     out.streams_write = g_streams_write;
     out.tune_write = g_tune_write;
+    out.edit_write = g_edit_write;
+    out.edit_answer = g_edit_answer;
     out.streams_code = g_streams_refusal.code;
     out.streams_field = g_streams_refusal.field;
     out.write_why = g_write_why;
@@ -894,6 +962,9 @@ Snapshot snapshot(std::uint64_t now) {
         out.analyzer = g_analyzer;
         out.notices = g_notices;
         out.power = g_power;
+        out.rds = g_rds;
+        out.sources = g_sources;
+        out.level = g_level;
         out.streams = g_streams;
     }
     return out;

@@ -23,7 +23,8 @@ struct Identity {
     bool may_read = false;
     bool may_mute = false;
     bool may_audit = false;
-    bool may_configure = false;
+    bool may_configure = false;  // to write the settings of the equipment
+    bool may_change = false;     // the permission to configure itself: multiplex, RDS, timetables, tuner
     bool may_programme = false;
     bool may_arm = false;       // to arm and to renew the time without a reference
     bool may_transmit = false;  // to confirm an arming
@@ -60,7 +61,8 @@ inline Identity parse_identity(std::string_view body) {
         who.may_ack = who.may_ack || item.text == "acknowledge";
         who.may_clear = who.may_clear || item.text == "clear_fault";
     }
-    // A PIN session has no configure, and still writes the settings of the equipment that need it; the only use here.
+    // A PIN session has no configure, and still writes the settings of the equipment that need it, and nothing else.
+    who.may_change = who.may_configure;
     const json::Value* equipment = data->find("equipment_settings");
     who.may_configure = who.may_configure || (equipment != nullptr && equipment->kind == json::Value::Kind::Boolean && equipment->boolean);
     return who;

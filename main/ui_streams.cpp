@@ -114,7 +114,7 @@ void Ui::meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool 
 }
 
 bool Ui::streams_writable() const {
-    return model_.may_configure && (!model_.user.empty() || !model_.pin_mode);
+    return model_.may_change && editing(model_.settings, Editing::Multiplex) && (!model_.user.empty() || !model_.pin_mode);
 }
 
 // An order waits here while the technician code and the confirmation are asked.
@@ -148,7 +148,8 @@ void Ui::build_streams() {
     };
     if (model_.streams_write == WritePhase::Refused) {
         const std::string& code = model_.streams_code;
-        const Text why = code == "capacity" ? Text::mx_e_capacity
+        const Text why = code == "feature_off" ? Text::mx_e_off
+                         : code == "capacity" ? Text::mx_e_capacity
                          : (code == "duplicate_sid" || code == "setup_exists") ? Text::mx_e_taken : Text::mx_e_value;
         std::string said = std::string(tr(as_int(Text::mx_refused))) + ". " + tr(as_int(why));
         if (why == Text::mx_e_value && !model_.streams_field.empty()) {
@@ -200,17 +201,37 @@ void Ui::build_streams() {
     for (const StationAlarm& alarm : s.alarms) {
         label(head, station_alarm_words(alarm), 0, alarm.critical ? colors.danger : colors.warning);
     }
+    for (const std::string& where : s.outputs) {
+        lv_obj_t* said = label(head, where, 0, colors.muted);
+        as_data(said);
+        lv_label_set_long_mode(said, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(said, LV_PCT(100));
+    }
     label(head, tr(as_int(Text::stream_software)), 0, colors.muted);
     if (write) {
+        // what the server has turned off is not offered; stopping is never refused
+        const StationSwitches& on = s.switches;
+        if (!(on.edit && on.ensemble && on.order && on.setups && on.output && on.preview && on.levels)) {
+            label(head, tr(as_int(Text::mx_some_off)), 0, colors.warning);
+        }
         lv_obj_t* orders = row(head);
-        action(orders, tr(as_int(Text::mx_add)), [this] { station_window(-1); }, true);
-        action(orders, tr(as_int(Text::mx_edit_name)), [this] { ensemble_window(); }, false);
-        action(orders, tr(as_int(Text::mx_saved_list)), [this] { saved_window(); }, false);
+        action(orders, tr(as_int(Text::mx_functions)), [this] { switches_window(); }, false);
+        if (on.edit) {
+            action(orders, tr(as_int(Text::mx_add)), [this] { station_window(-1); }, true);
+        }
+        if (on.ensemble) {
+            action(orders, tr(as_int(Text::mx_edit_name)), [this] { ensemble_window(); }, false);
+        }
+        if (on.setups) {
+            action(orders, tr(as_int(Text::mx_saved_list)), [this] { saved_window(); }, false);
+        }
         const bool running = s.output;
-        action(orders, tr(as_int(running ? Text::mx_stop : Text::mx_start)), [this, running] {
-            stations_order("/api/stations/output", running ? "{\"running\":false}" : "{\"running\":true}",
-                           running ? Text::mx_q_stop : Text::mx_q_start);
-        }, false);
+        if (running || on.output) {
+            action(orders, tr(as_int(running ? Text::mx_stop : Text::mx_start)), [this, running] {
+                stations_order("/api/stations/output", running ? "{\"running\":false}" : "{\"running\":true}",
+                               running ? Text::mx_q_stop : Text::mx_q_start);
+            }, false);
+        }
     } else if (s.editable) {
         lv_obj_t* why = label(head, tr(as_int(Text::mx_no_right)), 0, colors.warning);
         lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
@@ -238,6 +259,16 @@ void Ui::build_streams() {
         if (station.bitrate > 0) {
             as_data(label(top, std::string(station.codec == "dab" ? "DAB" : "DAB+") + " " + std::to_string(station.bitrate) + " kbit/s", 0, colors.muted));
         }
+        if (!station.mux_input.empty()) {
+            const Text input = mux_input_text(station.mux_input);
+            lv_obj_t* line = row(box);
+            label(line, tr(as_int(Text::al_mux_input)), 0, colors.muted);
+            lv_obj_t* said = label(line, input == Text::count ? station.mux_input : std::string(tr(as_int(input))), 0,
+                                   station.mux_input == "ok" ? colors.ok : colors.warning);
+            if (input == Text::count) {
+                as_data(said);
+            }
+        }
         if (!station.title.empty()) {
             lv_obj_t* said = label(box, station.title, 0, colors.muted);
             as_data(said);
@@ -258,8 +289,13 @@ void Ui::build_streams() {
         if (write) {
             lv_obj_t* orders = row(box);
             const int id = station.id;
-            action(orders, tr(as_int(Text::mx_edit)), [this, id] { station_window(id); }, false);
+            if (s.switches.edit) {
+                action(orders, tr(as_int(Text::mx_edit)), [this, id] { station_window(id); }, false);
+            }
             for (const int step : {-1, 1}) {
+                if (!s.switches.order) {
+                    break;
+                }
                 lv_obj_t* move = action(orders, step < 0 ? LV_SYMBOL_UP : LV_SYMBOL_DOWN, [this, at, step] { move_station(at, step); }, false);
                 lv_obj_set_style_text_font(lv_obj_get_child(move, 0), &lv_font_montserrat_24, 0);
                 lv_obj_set_width(move, 72);
@@ -267,9 +303,11 @@ void Ui::build_streams() {
                     lv_obj_add_state(move, LV_STATE_DISABLED);
                 }
             }
-            action(orders, tr(as_int(Text::mx_remove)), [this, id] {
-                stations_order("/api/stations/" + std::to_string(id) + "/delete", "{}", Text::mx_q_remove);
-            }, false);
+            if (s.switches.edit) {
+                action(orders, tr(as_int(Text::mx_remove)), [this, id] {
+                    stations_order("/api/stations/" + std::to_string(id) + "/delete", "{}", Text::mx_q_remove);
+                }, false);
+            }
         }
     }
 }
@@ -430,21 +468,30 @@ void Ui::station_window(int id) {
     station_fields_[5] = editor_field(body, 9, words(Text::mx_f_sid), start.sid, 4, false);
     station_fields_[6] = editor_field(body, 10, words(Text::mx_f_genre), std::to_string(start.genre < 0 ? 0 : start.genre), 2, true);
     station_fields_[7] = editor_field(body, 11, words(Text::mx_f_backup), start.backup_url, 500, false);
+    const StreamsView& s = model_.streams;
+    const bool modes = !s.modes_dabplus.empty() || !s.modes_dab.empty();
+    const int lower = modes ? 56 : 0;  // the room of the extra row
+    station_modes_ = nullptr;
+    if (modes) {
+        station_modes_ = editor_choice(body, 12, words(Text::mx_f_channels), "", 0);
+        fill_modes(start);
+        bind(station_choices_[0], LV_EVENT_VALUE_CHANGED, [this](lv_obj_t*) { fill_modes(editing_); });
+    }
     station_enabled_ = lv_switch_create(body);
     lv_obj_set_size(station_enabled_, 72, 36);
     lv_obj_set_style_bg_color(station_enabled_, lv_color_hex(theme(model_.settings.theme).accent), LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_set_pos(station_enabled_, 174, 344);
+    lv_obj_set_pos(station_enabled_, 174, 344 + lower);
     if (start.enabled) {
         lv_obj_add_state(station_enabled_, LV_STATE_CHECKED);
     }
     lv_obj_t* said = label(body, words(Text::mx_f_enabled), 0, theme(model_.settings.theme).muted);
-    lv_obj_set_pos(said, 260, 350);
-    stream_check(body);
+    lv_obj_set_pos(said, 260, 350 + lower);
+    stream_check(body, lower);
 }
 
 // The address typed is listened to by the server and measured before it is part of the multiplex: meters in the window
 // of the station, with the words of where the audio comes from. It ends by itself.
-void Ui::stream_check(lv_obj_t* body) {
+void Ui::stream_check(lv_obj_t* body, int lower) {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* check = button(body, tr(as_int(Text::mx_check)), [this, body] {
         hide_editor_keys(body);
@@ -456,7 +503,10 @@ void Ui::stream_check(lv_obj_t* body) {
     }, colors.surface, colors.text);
     lv_obj_set_style_border_color(check, lv_color_hex(colors.accent), 0);
     lv_obj_set_style_border_width(check, 2, 0);
-    lv_obj_set_pos(check, 670, 338);
+    lv_obj_set_pos(check, 670, 338 + lower);
+    if (!model_.streams.switches.preview) {
+        lv_obj_add_flag(check, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_set_size(check, 310, 52);
     const auto heard = [this]() -> const StreamStation* {
         const std::optional<StreamStation>& preview = model_.streams.preview;
@@ -465,11 +515,11 @@ void Ui::stream_check(lv_obj_t* body) {
     lv_obj_t* box = lv_obj_create(body);
     lv_obj_remove_style_all(box);
     lv_obj_set_size(box, 976, LV_SIZE_CONTENT);
-    lv_obj_set_pos(box, 4, 396);
+    lv_obj_set_pos(box, 4, 396 + lower);
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(box, 4, 0);
     lv_obj_t* state = label(body, "", 0, colors.muted);
-    lv_obj_set_pos(state, 420, 350);
+    lv_obj_set_pos(state, 420, 350 + lower);
     lv_obj_set_width(state, 240);
     lv_label_set_long_mode(state, LV_LABEL_LONG_DOT);
     meter(box, heard, false, dialog_live_, 720);
@@ -496,6 +546,26 @@ void Ui::stream_check(lv_obj_t* body) {
         lv_obj_set_style_text_color(state, lv_color_hex(found != nullptr && found->on_air == "main" ? colors.ok : colors.warning), 0);
     });
     dialog_live_.back()();
+}
+
+// The channel modes of the codec chosen. The first line leaves it as it is (or to the service, for a new station): it
+// sends nothing. A mode is chosen by the person, parametric stereo included.
+void Ui::fill_modes(const StreamStation& was) {
+    if (station_modes_ == nullptr) {
+        return;
+    }
+    const bool dab = lv_dropdown_get_selected(station_choices_[0]) == 1;
+    mode_list_ = dab ? model_.streams.modes_dab : model_.streams.modes_dabplus;
+    std::string options = tr(as_int(Text::mx_cm_asis));
+    std::uint32_t chosen = 0;
+    for (std::size_t i = 0; i < mode_list_.size(); ++i) {
+        options += "\n" + std::string(tr(as_int(channel_mode_text(mode_list_[i]))));
+        if (mode_list_[i] == was.channel_mode) {
+            chosen = static_cast<std::uint32_t>(i + 1);
+        }
+    }
+    lv_dropdown_set_options(station_modes_, options.c_str());
+    lv_dropdown_set_selected(station_modes_, chosen);
 }
 
 void Ui::submit_station() {
@@ -527,6 +597,12 @@ void Ui::submit_station() {
     if (adding || codec != was.codec) {
         put("codec", json::quote(codec));
     }
+    if (station_modes_ != nullptr) {
+        const std::size_t mode = lv_dropdown_get_selected(station_modes_);
+        if (mode > 0 && mode <= mode_list_.size() && (adding || mode_list_[mode - 1] != was.channel_mode)) {
+            put("channel_mode", json::quote(mode_list_[mode - 1]));
+        }
+    }
     if (adding || bitrate != was.bitrate) {
         put("bitrate_kbps", std::to_string(bitrate));
     }
@@ -544,6 +620,29 @@ void Ui::submit_station() {
         return;
     }
     stations_order(adding ? std::string("/api/stations") : "/api/stations/" + std::to_string(was.id), body + "}", Text::mx_q_apply);
+}
+
+// The functions of the editor the server keeps on or off, for everybody who edits this multiplex.
+void Ui::switches_window() {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* body = editor_window(tr(as_int(Text::mx_functions)), {});
+    lv_obj_t* note = label(body, tr(as_int(Text::mx_functions_note)), 0, colors.muted);
+    lv_obj_set_pos(note, 4, 4);
+    lv_obj_set_width(note, 976);
+    lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+    int cell = 0;
+    for (const StationSwitch& one : kStationSwitches) {
+        const bool on = model_.streams.switches.*one.on;
+        const std::string words = std::string(tr(as_int(one.name))) + ": " + tr(as_int(on ? Text::mx_fn_on : Text::mx_fn_off));
+        lv_obj_t* key = button(body, words, [this, name = one.key, on] {
+            stations_order("/api/stations/switches", "{\"" + std::string(name) + "\":" + (on ? "false}" : "true}"), Text::mx_q_apply);
+        }, on ? colors.accent : colors.surface, on ? colors.on_accent : colors.text);
+        lv_obj_set_style_border_color(key, lv_color_hex(colors.accent), 0);
+        lv_obj_set_style_border_width(key, 2, 0);
+        lv_obj_set_size(key, 484, 56);
+        lv_obj_set_pos(key, cell % 2 == 0 ? 4 : 496, 64 + cell / 2 * 66);
+        ++cell;
+    }
 }
 
 void Ui::ensemble_window() {
