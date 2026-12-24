@@ -32,7 +32,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**État réel:** Ce dépôt est une ossature. Rien n'est implémenté au-delà de ce qui est indiqué ci-dessous, et rien n'a fonctionné sur du matériel SYNWAVE réel.
+**État réel:** Ce dépôt en est à ses débuts. Seul ce qui est indiqué ci-dessous est implémenté, et rien n'a fonctionné sur du matériel SYNWAVE réel.
 
 ---
 
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 | | |
 |---|---|
 | Version | `0.0.3` |
-| Maturité | Ossature |
+| Maturité | Phase initiale |
 | Technologies | C++17, ESP-IDF 5.5 |
 | Cible | Écran tactile ESP32-P4 |
 | Licence | GPL-3.0-or-later |
@@ -172,7 +172,7 @@ Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `
 
 | Élément | État |
 |---|---|
-| Ossature, tests et CI | 🟡 |
+| Structure, tests et CI | 🟡 |
 | Fonctions | 🟡 |
 | Validation sur matériel réel | 🔴 |
 

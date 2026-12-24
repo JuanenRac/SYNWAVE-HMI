@@ -13,6 +13,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The project manifest and the texts of the README files (eight languages) describe what the repository does today in place of calling it a skeleton.
 - README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
 - The picture of the former About page is removed: that page is now part of the System page.
 

@@ -19,5 +19,5 @@
   "parent": "SYNWAVE-CORE",
   "native_version": "0.0.3",
   "build": "cmake -S tests -B build && cmake --build build && ctest --test-dir build",
-  "notes": "Repository skeleton. Host-tested freshness rule and a minimal ESP-IDF application for ESP32-P4 that only starts and logs. Nothing has run on SYNWAVE hardware."
+  "notes": "Firmware for a 7 inch ESP32-P4 display with pages in eight languages, freshness rule, LED control and USB link with the compute module; compiled in CI and drawn by a simulator, not tried on a display. Nothing has run on SYNWAVE hardware."
 }
