@@ -25,12 +25,21 @@ namespace synwave::hmi {
 
 constexpr std::size_t kMaxValues = 1024;
 
+// What the history of readings takes on the disk of the server. Only reported: nothing here is written.
+struct HistorySpace {
+    bool valid = false;
+    double bytes_per_day = 0;
+    double used_bytes = 0;
+    long long days_max = 0;  // days the disk has room for
+};
+
 // The settings in force. `valid` only with an answer of the server.
 struct SettingsView {
     bool valid = false;
     long long generation = -1;
     bool rf_off = false;  // true only when the server says so: unknown blocks
     bool can_rollback = false;
+    HistorySpace history_space;
     // key and value as JSON writes it: true, 100500000, "text"
     std::vector<std::pair<std::string, std::string>> values;
 
@@ -78,6 +87,19 @@ inline SettingsView parse_settings(std::string_view body) {
     out.rf_off = rf_off != nullptr && rf_off->kind == Kind::Boolean && rf_off->boolean;
     const json::Value* rollback = data->find("can_rollback");
     out.can_rollback = rollback != nullptr && rollback->kind == Kind::Boolean && rollback->boolean;
+    const json::Value* space = data->find("history_space");
+    if (space != nullptr && space->kind == Kind::Object) {
+        const auto amount = [space](std::string_view name) {
+            const json::Value* v = space->find(name);
+            return v != nullptr && v->kind == Kind::Number && v->number >= 0 && v->number <= 9e15 ? v->number : -1.0;
+        };
+        const double per_day = amount("bytes_per_day");
+        const double used = amount("used_bytes");
+        const double days = amount("days_max");
+        if (per_day >= 0 && used >= 0 && days >= 0) {
+            out.history_space = {true, per_day, used, static_cast<long long>(days)};
+        }
+    }
     for (const auto& member : values->members) {
         if (out.values.size() >= kMaxValues || member.first.size() > 96) {
             break;
@@ -176,6 +198,36 @@ inline std::vector<Field> limit_fields(std::size_t quantity, int language) {
         out.push_back(std::move(f));
     }
     return out;
+}
+
+// A size as a person reads it, in decimal units.
+inline std::string size_words(double bytes) {
+    constexpr const char* kUnits[] = {"B", "kB", "MB", "GB", "TB"};
+    std::size_t unit = 0;
+    while (bytes >= 999.5 && unit + 1 < 5) {
+        bytes /= 1000.0;
+        ++unit;
+    }
+    char out[32];
+    std::snprintf(out, sizeof out, unit > 0 && bytes < 9.95 ? "%.1f %s" : "%.0f %s", bytes, kUnits[unit]);
+    return out;
+}
+
+// The line under the days of history kept; empty when the server does not report the space.
+inline std::string history_space_line(const HistorySpace& space, int language) {
+    if (!space.valid) {
+        return {};
+    }
+    std::string line = text(Text::cfg_history_space, language);
+    const std::pair<std::string_view, std::string> parts[] = {
+        {"{0}", size_words(space.used_bytes)}, {"{1}", size_words(space.bytes_per_day)}, {"{2}", std::to_string(space.days_max)}};
+    for (const auto& part : parts) {
+        const std::size_t at = line.find(part.first);
+        if (at != std::string::npos) {
+            line.replace(at, part.first.size(), part.second);
+        }
+    }
+    return line;
 }
 
 // The value in force as a person reads it; "-" when there is none.

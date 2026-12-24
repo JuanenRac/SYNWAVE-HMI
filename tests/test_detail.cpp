@@ -116,7 +116,14 @@ static void history_analyzer_and_notices() {
     CHECK(n.programme && n.rds && n.override_by == "maria" && n.override_until.empty() && n.next_change == "2030-01-02 08:00");
     CHECK(n.skipped.size() == 1 && n.traffic.size() == 1 && n.altered.size() == 1 && !n.encoder_connected);
     const Notices none = parse_notices("", "", "");
-    CHECK(!none.programme && !none.rds);
+    CHECK(!none.programme && !none.rds && none.preset.empty() && none.preset_reason == Text::count);
+    const Notices editor = parse_notices("", "", answer(
+        "{\"effective\":{\"scheduled\":[\"ps\"],\"sourced\":[\"radiotext\"]},\"unsupported\":[\"rt_messages\"],"
+        "\"active\":{\"preset\":\"Night\",\"reason\":\"week\"},"
+        "\"clock\":{\"now\":\"2030-01-02T10:15:00Z\",\"time_zone\":\"UTC\",\"synchronised\":false}}"));
+    CHECK(editor.preset == "Night" && editor.preset_reason == Text::nt_by_week && !editor.clock.empty());
+    CHECK(editor.scheduled.size() == 1 && editor.sourced.size() == 1 && editor.unsupported.size() == 1);
+    CHECK(parse_notices("", "", answer("{\"clock\":{\"synchronised\":true}}")).clock.empty());
 }
 
 static void an_arming_is_shown_only_whole() {
@@ -235,6 +242,14 @@ static void settings_in_force_and_what_may_be_typed() {
         "\"fm.2.rds_ps\":\"A\\\"B\",\"fm.2.enabled\":false,\"odd\":[]}}"));
     CHECK(view.valid && view.generation == 7 && !view.rf_off && view.can_rollback && view.values.size() == 3);
     CHECK(!parse_settings("").valid && !parse_settings(answer("{}")).valid);
+    CHECK(!view.history_space.valid && history_space_line(view.history_space, 0).empty());
+    const SettingsView kept = parse_settings(answer(
+        "{\"generation\":1,\"values\":{},\"history_space\":{\"bytes_per_day\":3000000,\"used_bytes\":2000,\"days_max\":40}}"));
+    CHECK(kept.history_space.valid && kept.history_space.days_max == 40);
+    CHECK(history_space_line(kept.history_space, 0) == "History: 2.0 kB on disk, 3.0 MB a day. Room for up to 40 days.");
+    CHECK(!parse_settings(answer("{\"generation\":1,\"values\":{},\"history_space\":null}")).history_space.valid);
+    CHECK(!parse_settings(answer("{\"generation\":1,\"values\":{},\"history_space\":{\"used_bytes\":-1}}")).history_space.valid);
+    CHECK(size_words(0) == "0 B" && size_words(999999) == "1.0 MB" && size_words(32e9) == "32 GB");
     CHECK(channelled("fm") && !channelled("system"));
     const std::vector<Field> fm = fields_of("fm", 2, 1);
     const Field& frequency = fm[1];

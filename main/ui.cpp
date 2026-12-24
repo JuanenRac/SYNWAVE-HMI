@@ -773,6 +773,7 @@ std::string Ui::page_key() const {
                 std::to_string(m.detail.simulated));
             add(std::to_string(config_group_) + "," + std::to_string(config_channel_) + "," + std::to_string(config_quantity_));
             add(std::to_string(e.valid) + std::to_string(e.rf_off) + std::to_string(e.can_rollback) +
+                std::to_string(e.history_space.valid) +
                 std::to_string(m.may_configure) + std::to_string(m.may_programme) + std::to_string(m.code_set));
             add(std::to_string(static_cast<int>(m.write)) + m.write_why + m.user + std::to_string(m.pin_mode));
             break;
@@ -824,7 +825,8 @@ std::string Ui::page_key() const {
             const Notices& n = m.notices;
             add(std::to_string(n.programme) + std::to_string(n.rds) + std::to_string(n.encoder_connected) + n.override_by +
                 n.override_until + n.next_change);
-            for (const auto* list : {&n.skipped, &n.traffic, &n.altered}) {
+            add(n.preset + std::to_string(static_cast<int>(n.preset_reason)) + n.clock);
+            for (const auto* list : {&n.skipped, &n.traffic, &n.altered, &n.scheduled, &n.sourced, &n.unsupported}) {
                 add(std::to_string(list->size()));
                 for (const std::string& item : *list) {
                     add(item);

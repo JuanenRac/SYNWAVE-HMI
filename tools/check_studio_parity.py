@@ -73,7 +73,7 @@ def studio_types(text: str) -> dict:
     """The object types of src/api/types.ts, each with the paths of its fields: {"Name": ["a", "a.b", ...]}."""
     text = without_comments(text)
     types = {}
-    for start in re.finditer(r"export (?:interface (\w+)(?:<\w+>)?(?:\s+extends [\w, ]+)?|type (\w+)\s*=)\s*\{", text):
+    for start in re.finditer(r"export (?:interface (\w+)(?:<\w+>)?(?:\s+extends [\w, <>]+)?|type (\w+)\s*=)\s*\{", text):
         name = start.group(1) or start.group(2)
         fields, stack, pending, depth, at = [], [], None, 1, start.end()
         token = re.compile(r'"(?:\\.|[^"\\])*"|(\w+)\??\s*:|\{|\}')

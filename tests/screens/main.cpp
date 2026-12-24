@@ -181,7 +181,8 @@ Model sample() {
     }
     m.detail.server_version = "0.0.0";
     m.detail.equipment = parse_settings(
-        R"json({"status":"ok","data":{"generation":7,"rf_off":false,"can_rollback":true,"values":{"fm.1.enabled":true,
+        R"json({"status":"ok","data":{"generation":7,"rf_off":false,"can_rollback":true,
+"history_space":{"bytes_per_day":3100000,"used_bytes":21700000,"days_max":412},"values":{"fm.1.enabled":true,
 "fm.1.frequency_hz":100500000,"fm.1.rds_ps":"SYNWAVE","dab.1.block":"5A"}}})json");
     m.may_configure = true;
     m.may_programme = true;
@@ -430,7 +431,7 @@ int main(int argc, char** argv) {
         ui.show_dab(0);
         Model keyed = m;
         keyed.code_set = true;
-        const std::pair<std::size_t, const char*> groups[] = {{1, "rds"}, {3, "dab"}, {kSettingGroups.size(), "limits"}};
+        const std::pair<std::size_t, const char*> groups[] = {{1, "rds"}, {3, "dab"}, {6, "system"}, {kSettingGroups.size(), "limits"}};
         for (const auto& group : groups) {
             ui.show_config(group.first);
             ui.update(keyed);
@@ -577,7 +578,7 @@ int main(int argc, char** argv) {
         noticed.notices = parse_notices(
             R"({"status":"ok","data":{"override":{"actor":"maria","until":"2030-01-02T11:00:00Z"},"next":{"local":"2030-01-02 12:00"}}})",
             R"({"status":"ok","data":{"skipped":[{"name":"Night","at_utc":"2030-03-31T01:00:00Z"}]}})",
-            R"({"status":"ok","data":{"encoder_connected":false,"announcements":[{"station":null,"actor":"eva","until":"2030-01-02T10:30:00Z"}],"effective":{"altered":["radiotext"]}}})");
+            R"({"status":"ok","data":{"encoder_connected":false,"announcements":[{"station":null,"actor":"eva","until":"2030-01-02T10:30:00Z"}],"effective":{"altered":["radiotext"],"scheduled":["ps"],"sourced":["radiotext"]},"unsupported":["rt_messages"],"active":{"preset":"Night","reason":"week"},"clock":{"now":"2030-01-02T10:15:00Z","time_zone":"UTC","synchronised":false}}})");
         noticed.detail.alarms.clear();
         ui.show(Page::Alarms);
         ui.update(noticed);

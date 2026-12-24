@@ -496,11 +496,17 @@ struct Notices {
     std::vector<std::string> traffic;  // "who  until"
     std::vector<std::string> altered;  // what of the RDS on air differs from what is set
     bool encoder_connected = false;
+    std::string preset;                    // RDS preset on air; empty: the settings themselves
+    Text preset_reason = Text::count;      // why it is on air; count: not said
+    std::vector<std::string> scheduled;    // "ps", "radiotext" taken from the timetable
+    std::vector<std::string> sourced;      // the same, taken from a data source
+    std::vector<std::string> unsupported;  // what of the RDS settings this server does not do
+    std::string clock;                     // "time  zone" of a server clock that says it is not synchronised
 };
 
 inline Notices parse_notices(std::string_view programme, std::string_view preview, std::string_view rds) {
     using Kind = json::Value::Kind;
-    constexpr std::size_t kMaxRows = 5;
+    static constexpr std::size_t kMaxRows = 5;
     Notices out;
     const auto programme_doc = json::parse(programme);
     if (const json::Value* data = detail::data_of(programme_doc)) {
@@ -538,12 +544,32 @@ inline Notices parse_notices(std::string_view programme, std::string_view previe
             }
         }
         const json::Value* effective = detail::member(data, "effective", Kind::Object);
-        if (const json::Value* list = detail::member(effective, "altered", Kind::Array)) {
+        const auto words = [](const json::Value* list, std::vector<std::string>& into) {
+            if (list == nullptr) {
+                return;
+            }
             for (const json::Value& item : list->items) {
-                if (item.kind == Kind::String && out.altered.size() < kMaxRows) {
-                    out.altered.push_back(shown_text(item.text, 32));
+                if (item.kind == json::Value::Kind::String && into.size() < kMaxRows) {
+                    into.push_back(shown_text(item.text, 32));
                 }
             }
+        };
+        words(detail::member(effective, "altered", Kind::Array), out.altered);
+        words(detail::member(effective, "scheduled", Kind::Array), out.scheduled);
+        words(detail::member(effective, "sourced", Kind::Array), out.sourced);
+        words(detail::member(data, "unsupported", Kind::Array), out.unsupported);
+        if (const json::Value* active = detail::member(data, "active", Kind::Object)) {
+            out.preset = shown_text(active->string_at("preset"), 48);
+            const std::string why = shown_text(active->string_at("reason"), 16);
+            out.preset_reason = why == "override" ? Text::nt_by_override
+                                : why == "date"   ? Text::nt_by_date
+                                : why == "week"   ? Text::nt_by_week
+                                : why == "default" ? Text::nt_by_default
+                                                   : Text::count;
+        }
+        const json::Value* clock = detail::member(data, "clock", Kind::Object);
+        if (clock != nullptr && detail::flag_of(clock, "synchronised") == Flag::No) {
+            out.clock = shown_time(clock->string_at("now")) + "  " + shown_text(clock->string_at("time_zone"), 40);
         }
     }
     return out;
