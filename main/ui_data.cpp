@@ -137,10 +137,10 @@ void Ui::build_tiles() {
         std::array<std::pair<const char*, Text>, 4> readings;
     };
     const Area areas[] = {
-        {group_name("pa", language), {{"pa.forward_power", Text::tile_fwd}, {"pa.reflected_power", Text::tile_ref}, {"pa.vswr", Text::tile_vswr}, {"pa.module_temperature", Text::tile_temp}}},
-        {group_name("psu", language), {{"supply.input_voltage", Text::tile_vin}, {"supply.input_current", Text::tile_iin}, {"supply.total_power", Text::tile_load}, {"pa.drain_voltage", Text::tile_drain}}},
-        {"FM", {{"frequency.carrier", Text::tile_carrier}, {"frequency.reference_error", Text::tile_referr}, {"fm.deviation_peak", Text::tile_peak}, {"fm.pilot_deviation", Text::tile_pilot}}},
-        {"DAB \xC2\xB7 ETI \xC2\xB7 EDI", {{"dab.capacity_used", Text::tile_cu}, {"dab.lost_frames", Text::tile_eti}, {"dab.edi_lost_packets", Text::tile_edi}, {"dab.mer", Text::tile_mer}}},
+        {group_name("pa", language), {{{"pa.forward_power", Text::tile_fwd}, {"pa.reflected_power", Text::tile_ref}, {"pa.vswr", Text::tile_vswr}, {"pa.module_temperature", Text::tile_temp}}}},
+        {group_name("psu", language), {{{"supply.input_voltage", Text::tile_vin}, {"supply.input_current", Text::tile_iin}, {"supply.total_power", Text::tile_load}, {"pa.drain_voltage", Text::tile_drain}}}},
+        {"FM", {{{"frequency.carrier", Text::tile_carrier}, {"frequency.reference_error", Text::tile_referr}, {"fm.deviation_peak", Text::tile_peak}, {"fm.pilot_deviation", Text::tile_pilot}}}},
+        {"DAB \xC2\xB7 ETI \xC2\xB7 EDI", {{{"dab.capacity_used", Text::tile_cu}, {"dab.lost_frames", Text::tile_eti}, {"dab.edi_lost_packets", Text::tile_edi}, {"dab.mer", Text::tile_mer}}}},
     };
     lv_obj_t* grid = row(content_);
     lv_obj_set_style_pad_column(grid, 8, 0);
