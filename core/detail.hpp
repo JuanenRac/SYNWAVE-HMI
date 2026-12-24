@@ -24,14 +24,18 @@
 namespace synwave::hmi {
 
 constexpr std::size_t kMaxShownText = 96;
-constexpr std::size_t kMaxReadings = 16;
+constexpr std::size_t kMaxReadings = 256;
+constexpr std::size_t kMaxBlockers = 16;
 constexpr std::size_t kMaxAlarmRows = 20;
 constexpr std::size_t kMaxSettingRows = 64;
 
 struct Reading {
     std::string id;
-    std::string value;  // with its unit; empty: no value
+    std::string instance;  // module, supply, fan, rail or channel; empty when there is only one
+    std::string value;     // with its unit; empty: no value, which is never shown as 0
     std::string quality;
+    bool flag = false;       // a yes or no quantity: the value is "true" or "false"
+    bool hardware = false;   // only a reading of origin HARDWARE is real; any other is marked as simulated
 };
 
 struct AlarmRow {
@@ -143,6 +147,34 @@ inline std::string value_text(const json::Value& value) {
     }
 }
 
+// A value with its unit, as it is shown.
+inline std::string reading_text(std::string_view id, std::string_view unit, const json::Value& value) {
+    if (value.kind != json::Value::Kind::Number) {
+        return value_text(value);
+    }
+    const double number = value.number;
+    if (unit == "bool") {
+        return number != 0 ? "true" : "false";
+    }
+    if (id == "frequency.reference_source") {
+        constexpr const char* kSources[] = {"NONE", "GNSS", "EXTERNAL_10MHZ", "EXTERNAL_1PPS"};
+        const bool known = number == 0 || number == 1 || number == 2 || number == 3;
+        return known ? kSources[static_cast<int>(number)] : shown_number(number);
+    }
+    if (unit == "Hz" && number >= 1e6 && number <= 1e12) {
+        char text[32];
+        std::snprintf(text, sizeof text, "%.2f MHz", number / 1e6);
+        return text;
+    }
+    std::string out = shown_number(number);
+    if (unit == "degC") {
+        out += " \xC2\xB0" "C";
+    } else if (!unit.empty() && unit != "ratio" && unit != "count" && unit != "enum") {
+        out += " " + shown_text(unit, 16);
+    }
+    return out;
+}
+
 }  // namespace detail
 
 // Each answer is read on its own: one that is missing or not understood leaves its part empty. Without the system
@@ -171,7 +203,7 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
         d.transmit = shown_text(tx->string_at("transmit"));
         if (const json::Value* list = detail::member(tx, "blockers", Kind::Array)) {
             for (const json::Value& item : list->items) {
-                if (item.kind == Kind::String && d.blockers.size() < kMaxReadings) {
+                if (item.kind == Kind::String && d.blockers.size() < kMaxBlockers) {
                     d.blockers.push_back(shown_text(item.text));
                 }
             }
@@ -197,12 +229,12 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
             if (r.id.empty()) {
                 continue;
             }
-            if (const json::Value* value = item.find("value")) {
-                r.value = detail::value_text(*value);
-            }
+            r.instance = shown_text(item.string_at("instance"), 24);
+            r.hardware = item.string_at("origin") == "HARDWARE";
             const std::string_view unit = item.string_at("unit");
-            if (!r.value.empty() && !unit.empty()) {
-                r.value += " " + (unit == "degC" ? std::string("\xC2\xB0" "C") : shown_text(unit, 16));
+            r.flag = unit == "bool";
+            if (const json::Value* value = item.find("value")) {
+                r.value = detail::reading_text(r.id, unit, *value);
             }
             d.readings.push_back(std::move(r));
         }
@@ -247,6 +279,17 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
         std::sort(d.settings.begin(), d.settings.end());
     }
     return d;
+}
+
+// The readings of one quantity, in the order of the server.
+inline std::vector<const Reading*> readings_of(const Details& d, std::string_view id) {
+    std::vector<const Reading*> out;
+    for (const Reading& r : d.readings) {
+        if (r.id == id) {
+            out.push_back(&r);
+        }
+    }
+    return out;
 }
 
 // What changes when the configuration of the server can have changed: its start and the generation in the answer of

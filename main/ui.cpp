@@ -357,6 +357,7 @@ void Ui::show(Page page) {
 void Ui::rebuild() {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* screen = lv_screen_active();
+    live_.clear();
     lv_obj_clean(screen);
     keyboard_ = nullptr;
     dialog_ = nullptr;
@@ -433,6 +434,7 @@ std::string Ui::page_key() const {
         case Page::Status:
             add(std::to_string(static_cast<int>(m.state)) + std::to_string(static_cast<int>(m.mute)));
             add(std::to_string(m.linked) + std::to_string(m.can_mute) + std::to_string(static_cast<int>(m.settings.source)));
+            add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(m.detail.valid));
             break;
         case Page::Network:
             add(m.wifi_address);
@@ -478,7 +480,7 @@ std::string Ui::page_key() const {
                 add(blocker);
             }
             for (const Reading& r : d.readings) {
-                add(r.id + r.value + r.quality);
+                add(r.id + r.instance);
             }
             for (const AlarmRow& a : d.alarms) {
                 add(a.code + a.severity + a.updated + a.acknowledged_by + std::to_string(a.active) + std::to_string(a.latched));
@@ -502,6 +504,7 @@ void Ui::update(const Model& model) {
     show_link();
     // never under a person who is typing
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
+    refresh_live();
     // nor under a question: its buttons belong to the page
     if (!typing && dialog_ == nullptr && page_key() != key_) {
         build_page();
@@ -514,6 +517,7 @@ void Ui::build_page() {
                                       ? 0
                                       : lv_obj_get_scroll_y(content_);
     free_handlers(handlers_);
+    live_.clear();
     lv_obj_clean(content_);
     url_field_ = nullptr;
     token_field_ = nullptr;
@@ -545,6 +549,24 @@ void Ui::build_page() {
     lv_obj_scroll_to_y(content_, scrolled, LV_ANIM_OFF);
 }
 
+void Ui::live(lv_obj_t* object, std::function<std::pair<std::string, std::uint32_t>()> read) {
+    live_.emplace_back(object, std::move(read));
+    const auto now = live_.back().second();
+    lv_label_set_text(object, now.first.c_str());
+    lv_obj_set_style_text_color(object, lv_color_hex(now.second), 0);
+}
+
+void Ui::refresh_live() {
+    for (const auto& entry : live_) {
+        const auto now = entry.second();
+        // LVGL draws again whatever is set, so only what changed is set
+        if (now.first != lv_label_get_text(entry.first)) {
+            lv_label_set_text(entry.first, now.first.c_str());
+        }
+        lv_obj_set_style_text_color(entry.first, lv_color_hex(now.second), 0);
+    }
+}
+
 void Ui::build_status() {
     const Palette& colors = theme(model_.settings.theme);
     Text word = Text::st_unknown;
@@ -558,7 +580,8 @@ void Ui::build_status() {
         case EquipmentState::Unknown: break;
     }
     lv_obj_t* banner = lv_obj_create(content_);
-    lv_obj_set_size(banner, LV_PCT(100), 220);
+    const bool readings = model_.server_set && !model_.audit_only && model_.detail.valid;
+    lv_obj_set_size(banner, LV_PCT(100), readings ? 90 : 200);
     lv_obj_set_style_bg_color(banner, lv_color_hex(fill), 0);
     lv_obj_set_style_border_color(banner, lv_color_hex(colors.border), 0);
     lv_obj_set_style_border_width(banner, 2, 0);
@@ -580,9 +603,14 @@ void Ui::build_status() {
         }
         label(content_, tr(as_int(note)), 1, color);
     }
+    if (readings) {
+        build_tiles();
+    } else {
+        server_page();  // says why there are no readings
+    }
     // the only order of this panel: it silences, it never starts anything
     lv_obj_t* mute = button(content_, tr(as_int(Text::mute_btn)), [this] { ask(Question::Mute); }, colors.accent, colors.on_accent);
-    lv_obj_set_size(mute, LV_PCT(100), 90);
+    lv_obj_set_size(mute, LV_PCT(100), 70);
     if (!model_.can_mute) {
         lv_obj_add_state(mute, LV_STATE_DISABLED);
     }

@@ -5,7 +5,7 @@
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 """Writes main/fonts/*.c: Inter for the Latin text and, for Japanese and Chinese, only the glyphs that
-core/screen_text.hpp uses. Needs node with lv_font_conv, @fontsource/inter, @fontsource/noto-sans-jp and
+core/screen_text.hpp and core/catalog_data.hpp use. Needs node with lv_font_conv, @fontsource/inter, @fontsource/noto-sans-jp and
 @fontsource/noto-sans-sc installed in the folder SYNWAVE_FONT_MODULES names (their node_modules), and fontTools."""
 import glob
 import os
@@ -57,8 +57,10 @@ def convert(name: str, size: int, sources: list) -> None:
 
 
 def main() -> int:
-    with open(os.path.join(ROOT, "core", "screen_text.hpp"), encoding="utf-8") as handle:
-        text = handle.read()
+    text = ""
+    for name in ("screen_text.hpp", "catalog_data.hpp"):
+        with open(os.path.join(ROOT, "core", name), encoding="utf-8") as handle:
+            text += handle.read() + "\n"
     literal = re.compile(r'"((?:[^"\\]|\\.)*)"')
     rows = [literal.findall(line) for line in text.splitlines() if line.startswith('    {"')]
     rows = [row for row in rows if len(row) == 1 + LANGS]
