@@ -30,6 +30,8 @@ struct Snapshot {
 void start(const Settings& settings);
 void configure(const Settings& settings);
 void mute();
+// What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones.
+void watch(int what);
 // Pairing: the SHA-256 fingerprint of the certificate the server at this HTTPS address presents, empty when there is
 // none to read. No token is sent. It blocks, and nothing is trusted until a person confirms it.
 std::string read_fingerprint(const std::string& server_url);

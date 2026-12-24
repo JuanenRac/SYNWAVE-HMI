@@ -22,7 +22,7 @@
 
 namespace synwave::hmi {
 
-enum class Page { Status, Transmitter, Power, Audio, Dab, Rds, Alarms, Network, System, Update, Settings };
+enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Network, System, Update, Settings };
 
 // What is asked before it is done. All but the mute also need the technician code first.
 enum class Question { Mute, Install, Restart, Reset, PlainHttp };
@@ -70,6 +70,7 @@ struct Model {
 
 struct Actions {
     std::function<void()> mute;
+    std::function<void(int)> watch;  // what the open page needs read: 0 nothing more, 1 FM, 2 DAB
     std::function<void(int)> set_language;
     std::function<void(int)> set_theme;
     std::function<void(int)> set_brightness;
@@ -105,6 +106,9 @@ public:
     void show_server(bool server);
     // A part of the page of the amplifier and the power.
     void show_power(std::size_t part);
+    // A part of the FM page (signal, audio, RDS) and of the DAB page (multiplex, services, outputs).
+    void show_fm(std::size_t tab);
+    void show_dab(std::size_t tab);
     // The question shown before an order.
     void ask(Question question);
     // The keypad that authorises a protected order.
@@ -120,9 +124,13 @@ private:
     void build_status();
     void build_transmitter();
     void build_power();
-    void build_audio();
+    void build_fm();
     void build_dab();
-    void build_rds();
+    void wave_tabs(const std::vector<Text>& names, std::size_t shown, std::function<void(std::size_t)> open);
+    std::size_t channel_tabs(const std::vector<int>& numbers);
+    void wave_head(bool fm, std::size_t at);
+    void wave_cards(bool fm, std::size_t at, std::size_t tab);
+    void spectrum(std::size_t at);
     void build_alarms();
     void build_network();
     void build_wifi();
@@ -142,7 +150,6 @@ private:
     void reading_line(lv_obj_t* parent, const Reading& reading);
     lv_obj_t* card(const std::string& title, std::uint32_t edge);
     void line(lv_obj_t* parent, const std::string& name, const std::string& value, std::uint32_t color);
-    void setting_line(lv_obj_t* parent, const std::string& name, const char* key);
     void note(const std::string& value, std::uint32_t color);
     lv_obj_t* label(lv_obj_t* parent, const std::string& text, int size, std::uint32_t color);
     lv_obj_t* button(lv_obj_t* parent, const std::string& text, std::function<void()> action, std::uint32_t fill,
@@ -164,7 +171,7 @@ private:
     Actions actions_;
     Page page_ = Page::Status;
     std::string key_;  // what the page shown was built from
-    std::vector<std::pair<lv_obj_t*, std::function<std::pair<std::string, std::uint32_t>()>>> live_;
+    std::vector<std::function<void()>> live_;
     lv_obj_t* content_ = nullptr;
     lv_obj_t* link_label_ = nullptr;
     lv_obj_t* keyboard_ = nullptr;
@@ -176,6 +183,9 @@ private:
     lv_obj_t* http_switch_ = nullptr;
     bool server_tab_ = false;
     std::size_t power_part_ = 0;
+    std::size_t fm_tab_ = 0;
+    std::size_t dab_tab_ = 0;
+    std::size_t channel_ = 0;  // of the FM and DAB pages
     std::vector<std::function<void(lv_obj_t*)>*> handlers_;
     std::vector<std::function<void(lv_obj_t*)>*> fixed_handlers_;
     bool building_fixed_ = false;

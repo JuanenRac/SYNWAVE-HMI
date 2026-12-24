@@ -178,6 +178,7 @@ Actions actions() {
             net::mute();
         }
     };
+    a.watch = [](int what) { net::watch(what); };
     a.set_language = [](int v) { change([v](Settings& s) { s.language = v; }); };
     a.set_theme = [](int v) { change([v](Settings& s) { s.theme = v; }); };
     a.set_brightness = [](int v) { change([v](Settings& s) { s.brightness = clamp_brightness(v); }); };
