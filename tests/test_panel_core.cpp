@@ -188,6 +188,9 @@ static void server_answers() {
     const auto doc = json::parse(command);
     CHECK(doc.has_value());
     CHECK(doc && doc->string_at("action") == "rf.inhibit" && doc->string_at("target") == "rf" && doc->members.size() == 5);
+    const auto stop = json::parse(stop_command("hmi-2", "maria", ""));
+    CHECK(stop && stop->string_at("action") == "transmitter.stop" && stop->string_at("target") == "transmitter" &&
+          stop->members.size() == 5);
 }
 
 // A signature made by another implementation (Node.js) with a throwaway key whose private half was not kept.

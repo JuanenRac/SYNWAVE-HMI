@@ -178,6 +178,7 @@ Actions actions() {
             net::mute();
         }
     };
+    a.stop = [] { net::stop(); };
     a.watch = [](int what) { net::watch(what); };
     a.write = [](const std::string& key, const std::string& literal, long long generation, bool confirm) {
         if (code_allows()) {
@@ -346,6 +347,8 @@ Model model_of(const PanelView& usb, unsigned dropped) {
         m.server_set = server_usable(g_settings);
     }
     m.detail = std::move(s.detail);
+    m.can_stop = s.may_mute;
+    m.stop_failed = s.mute == NetMute::Failed;
     m.audit_only = s.audit_only;
     m.may_configure = s.may_configure;
     m.may_programme = s.may_programme;

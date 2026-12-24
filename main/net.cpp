@@ -42,6 +42,7 @@ std::uint64_t g_report_ms = 0;
 NetMute g_mute = NetMute::None;
 Identity g_identity;
 std::atomic<bool> g_mute_asked{false};
+std::atomic<bool> g_stop_asked{false};
 std::atomic<int> g_watch{0};
 struct Write {
     std::string key;
@@ -155,6 +156,16 @@ void run(void*) {
         }
         if (!server_usable(s)) {
             g_mute_asked = false;
+            g_stop_asked = false;
+            continue;
+        }
+        // stopping only takes away, so it is sent whatever the data source of the state
+        if (g_stop_asked.exchange(false)) {
+            const std::string body = stop_command(new_command_id(), who.actor, server_time);
+            const bool taken = !who.actor.empty() && !ask(s, "/api/v1/transmitter/stop", &body, 202).empty();
+            const std::lock_guard<std::mutex> lock(g_lock);
+            g_mute = taken ? NetMute::Pending : NetMute::Failed;
+            last_poll = 0;
             continue;
         }
         if (g_mute_asked.exchange(false) && s.source == Source::Network) {
@@ -278,6 +289,8 @@ void start(const Settings& settings) {
 }
 
 void mute() { g_mute_asked = true; }
+
+void stop() { g_stop_asked = true; }
 
 void watch(int what) {
     if (g_watch.exchange(what) != what) {

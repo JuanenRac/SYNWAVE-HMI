@@ -34,6 +34,8 @@ struct Snapshot {
 void start(const Settings& settings);
 void configure(const Settings& settings);
 void mute();
+// Asks the server to stop and disarm. There is no order to arm or to activate.
+void stop();
 // What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones, 3 the settings.
 void watch(int what);
 // Writes one setting (`literal` is its value as JSON writes it) or, with an empty key, goes back to the values before the

@@ -4,8 +4,8 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 
 ## Pages
 
-- **Status**: the state of the equipment (unknown without fresh data) and the main readings (forward and reflected power, VSWR, amplifier temperature, total consumption and carrier frequency) as the server reports them, each marked when it is simulated or not valid and shown as a dash, never as 0, without a value; and the request to mute, after a question. It is the only order the screen sends to the equipment: nothing on it arms or transmits.
-- **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them), the local only lock, the time left without a reference once it is lost and the three mute readings.
+- **Status**: the state of the equipment (unknown without fresh data) and the main readings (forward and reflected power, VSWR, amplifier temperature, total consumption and carrier frequency) as the server reports them, each marked when it is simulated or not valid and shown as a dash, never as 0, without a value; and the request to mute, after a question. Besides the settings, the only orders the screen sends to the equipment are this one and the stop of the transmitter page: nothing on it arms or transmits.
+- **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them), the state of the equipment as the server says it, the last order to arm or activate (given elsewhere), a button to stop and disarm after a question, the local only lock, the time left without a reference once it is lost and the three mute readings.
 - **PA / Power**: every reading of the amplifier, the power supplies and consumption, the temperatures and fans, and the frequency and reference, by instance.
 - **FM**: by channel, the signal (frequency, on air, deviations, MPX power and the multiplex spectrum), the audio input (source, levels, silence) and the RDS on air.
 - **DAB**: by channel, the multiplex (block, ensemble, capacity and errors), its services with their sub-channels, levels and programme text, and the ETI, EDI and TIST outputs.

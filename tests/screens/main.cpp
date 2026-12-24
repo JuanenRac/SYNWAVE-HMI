@@ -121,6 +121,7 @@ Model sample() {
     m.linked = true;
     m.state = EquipmentState::Transmitting;
     m.can_mute = true;
+    m.can_stop = true;
     m.wifi_address = "192.168.0.50";
     m.networks = {{"Studio", -48, true}, {"Workshop", -67, true}, {"Guest", -80, false}};
     m.update = UpdatePhase::Available;
@@ -134,7 +135,8 @@ Model sample() {
     // made-up answers in the shape of the server, read by the same code as the real ones
     m.detail = parse_details(
         R"({"status":"ok","data":{"health":"ONLINE","simulated":true,"config_generation":7,"transmitter":{"state":"TX_ACTIVE",
-"rf_condition":"ACTIVE","transmit":"inhibited","blockers":["REFERENCE_OK"],
+"rf_condition":"ACTIVE","transmit":"inhibited","blockers":["REFERENCE_OK"],"canonical_state":"TX_ACTIVE",
+"tx_request":{"kind":"activate","status":"CONFIRMED"},
 "mute_feedback":{"command_mute":false,"rf_permit":true,"rf_silent":null},
 "reference":{"source":"NONE","lost_at":"2030-01-02T10:00:00Z","remaining_s":{"fm":3540,"dab":1740}},
 "local_only":{"locked":false,"readable":true}}}})",
@@ -351,6 +353,7 @@ int main(int argc, char** argv) {
         Model alone = m;
         alone.linked = false;
         alone.can_mute = false;
+        alone.can_stop = false;
         alone.state = EquipmentState::Unknown;
         ui.update(alone);
         save(out, head + "status-unknown");
