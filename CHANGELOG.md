@@ -6,7 +6,7 @@ All notable changes to this project are documented here.
 
 ### Disk used by the history
 
-- **The equipment settings say what the history takes on the disk**, under the days of history kept: the space used, the space a day and the days the disk has room for, in the eight languages, as SYNWAVE-STUDIO does. Read only, shown only when the server reports it. Fonts generated again, no new glyph. Host tests and simulator pictures only.
+- **The equipment settings say what the history takes on the disk**, under the days of history kept: the space used, the space a day and the days the disk has room for, in the eight languages, as SYNWAVE-STUDIO does. Read only, shown only when the server reports it. Fonts generated again, no new glyph. The catalog of settings follows SYNWAVE-CORE: from the factory the history is kept 24 hours. Host tests and simulator pictures only.
 
 ### A clearer screen at a glance
 

@@ -167,7 +167,7 @@ inline constexpr std::array<SettingSpec, 46> kSettingSpecs{{
   {"system.name", "system", SettingType::Text, "", NAN, NAN, NAN, "", 40, "\"SYNWAVE\"", false, Apply::Live},
   {"system.language", "system", SettingType::Enum, "", NAN, NAN, NAN, "en,es,de,fr,it,ja,zh,pt", 0, "\"en\"", false, Apply::Live},
   {"system.telemetry_rate_hz", "system", SettingType::Integer, "Hz", 1.0, 10.0, 1.0, "", 0, "1", false, Apply::Live},
-  {"system.history_days", "system", SettingType::Integer, "d", 1.0, 365.0, 1.0, "", 0, "30", false, Apply::Live},
+  {"system.history_days", "system", SettingType::Integer, "d", 1.0, 365.0, 1.0, "", 0, "1", false, Apply::Live},
   {"system.display_timeout_s", "system", SettingType::Integer, "s", 60.0, 1800.0, 10.0, "", 0, "300", false, Apply::Live},
 }};
 
