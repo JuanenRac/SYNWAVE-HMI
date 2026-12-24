@@ -16,13 +16,13 @@ struct LedConfig {
     bool enabled = true;                   // enabled=0 keeps every LED off
     std::uint16_t led_count = 56;          // LEDs on both strips together
     std::uint8_t brightness = 64;          // global brightness, 0..255 (conservative default)
-    std::uint16_t max_current_ma = 500;    // hard limit of the estimated strip current
+    std::uint16_t max_current_ma = 400;    // hard limit of the estimated strip current
     std::uint8_t data_gpio = 4;            // data pin (level shifter 3.3 V -> 5 V in front of the strips)
 };
 
 // Hard limits that the configuration file cannot exceed.
 constexpr std::uint16_t kLedCountMax = 256;
-constexpr std::uint16_t kLedCurrentCeilingMa = 1000;
+constexpr std::uint16_t kLedCurrentCeilingMa = 400;
 constexpr std::uint8_t kLedGpioMax = 54;
 // GPIO24 and GPIO25 are the native USB port of the display, its only link with the compute module.
 constexpr std::uint8_t kUsbGpioFirst = 24;
@@ -115,7 +115,7 @@ inline LedConfigResult parse_led_config(std::string_view text) {
                 // 0 mA can never be met: every LED would be off and the strip always over budget.
                 ok = false;
                 if (result.first_error == nullptr) {
-                    result.first_error = "led.max_current_ma must be between 1 and 1000 (0 mA would keep every LED off)";
+                    result.first_error = "led.max_current_ma must be between 1 and 400 (0 mA would keep every LED off)";
                 }
             }
             if (ok) {
