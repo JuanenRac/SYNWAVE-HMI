@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
+- CI: a push starts the workflow only on `main`, so a pull request is checked once.
+
 ### Changes from the screen
 
 - **RDS is changed from the screen**, on its own page: the data, the name (PS) modes, the RadioText rotation, the sources on or off, the timetable and the saved set in use, sent whole to SYNWAVE-SERVER after a question. A change made elsewhere meanwhile is refused.
