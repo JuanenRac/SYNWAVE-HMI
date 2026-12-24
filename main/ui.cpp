@@ -205,11 +205,12 @@ void Ui::close_dialog() {
 
 void Ui::ask_code(Question next) { keypad(false, next); }
 
-// A person signed in only confirms; otherwise the technician code comes first.
+// A person signed in only confirms. Without one, the technician code comes first, and only where the server has no PIN
+// sign in: with it, nothing is offered.
 void Ui::protect(Question next) {
     if (!model_.user.empty()) {
         ask(next);
-    } else {
+    } else if (!model_.pin_mode) {
         ask_code(next);
     }
 }
@@ -329,6 +330,8 @@ void Ui::ask(Question question) {
         case Question::Restart: words = Text::restart_q; break;
         case Question::Reset: words = Text::reset_q; break;
         case Question::Source: words = Text::source_q; break;
+        case Question::Arm: words = Text::arm_q; break;
+        case Question::ClearFault: words = Text::clear_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
         case Question::Write:
             words = pending_key_.empty()                ? Text::cfg_rollback_q
@@ -336,7 +339,11 @@ void Ui::ask(Question question) {
                                                        : Text::cfg_apply_q;
             break;
     }
-    lv_obj_t* asked = label(dialog_, tr(as_int(words)), 1, colors.text);
+    std::string asked_words = tr(as_int(words));
+    if (question == Question::ClearFault || question == Question::Arm) {
+        asked_words += "\n" + pending_literal_;  // the alarm that would be cleared, or where it would go
+    }
+    lv_obj_t* asked = label(dialog_, asked_words, 1, colors.text);
     lv_label_set_long_mode(asked, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(asked, LV_PCT(95));
     lv_obj_set_style_text_align(asked, LV_TEXT_ALIGN_CENTER, 0);
@@ -357,6 +364,16 @@ void Ui::ask(Question question) {
                 case Question::Source:
                     if (actions_.select_source) {
                         actions_.select_source(pending_key_, pending_literal_);
+                    }
+                    break;
+                case Question::Arm:
+                    if (actions_.order) {
+                        actions_.order({OrderKind::Arm, model_.detail.boot_id, pending_key_, model_.detail.generation});
+                    }
+                    break;
+                case Question::ClearFault:
+                    if (actions_.order) {
+                        actions_.order({OrderKind::ClearFault, pending_key_, {}, -1});
                     }
                     break;
                 case Question::PlainHttp: actions_.set_allow_http(true); break;
@@ -400,6 +417,7 @@ void Ui::show(Page page) {
         actions_.receive(false);
     }
     page_ = page;
+    holding_ = false;
     list_offset_ = 0;
     open_list(0);
     rebuild();
@@ -434,6 +452,7 @@ void Ui::rebuild() {
     lv_obj_clean(screen);
     keyboard_ = nullptr;
     dialog_ = nullptr;
+    holding_ = false;
     // on_event calls a copy, so the handler that asked for this can be freed now
     free_handlers(fixed_handlers_);
     free_handlers(handlers_);
@@ -548,6 +567,7 @@ std::string Ui::page_key() const {
                 std::to_string(m.detail.valid) + std::to_string(m.detail.simulated) + std::to_string(m.audit_only));
             add(m.detail.health + std::to_string(m.detail.generation) + m.detail.server_version);
             add(m.user + std::to_string(static_cast<int>(m.account)) + std::to_string(m.can_sign_in));
+            add(std::to_string(m.pin_mode) + std::to_string(m.idle_s));
             break;
         case Page::Settings:
             break;
@@ -573,7 +593,7 @@ std::string Ui::page_key() const {
             add(std::to_string(config_group_) + "," + std::to_string(config_channel_) + "," + std::to_string(config_quantity_));
             add(std::to_string(e.valid) + std::to_string(e.rf_off) + std::to_string(e.can_rollback) +
                 std::to_string(m.may_configure) + std::to_string(m.may_programme) + std::to_string(m.code_set));
-            add(std::to_string(static_cast<int>(m.write)) + m.write_why + m.user);
+            add(std::to_string(static_cast<int>(m.write)) + m.write_why + m.user + std::to_string(m.pin_mode));
             break;
         }
         case Page::Power:
@@ -609,6 +629,12 @@ std::string Ui::page_key() const {
             add(d.unit_state + d.order_kind + d.order_status + d.order_detail);
             add(std::to_string(m.can_stop) + std::to_string(m.stop_failed));
             add(std::to_string(m.can_renew) + std::to_string(static_cast<int>(m.renew_note)));
+            add(std::to_string(m.pin_mode) + std::to_string(m.air_on) + std::to_string(m.may_air) + std::to_string(m.may_ack) +
+                std::to_string(m.may_clear) + std::to_string(static_cast<int>(m.order)) + m.order_why);
+            add(d.arm.id + d.arm.destination + std::to_string(d.boot_id.empty()) + std::to_string(d.generation < 0));
+            for (const std::string& warning : d.arm.warnings) {
+                add(warning);
+            }
             add(std::to_string(static_cast<int>(d.local_lock)) + std::to_string(d.holdover.empty()));
             add(std::to_string(static_cast<int>(d.command_mute)) + std::to_string(static_cast<int>(d.rf_permit)) +
                 std::to_string(static_cast<int>(d.rf_silent)) + std::to_string(d.total_alarms));
@@ -639,13 +665,27 @@ void Ui::update(const Model& model) {
         return;
     }
     show_link();
+    offer_setup();
     // never under a person who is typing
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
     refresh_live();
     // nor under a question: its buttons belong to the page
-    if (!typing && dialog_ == nullptr && page_key() != key_) {
+    if (!typing && !holding_ && dialog_ == nullptr && page_key() != key_) {
         build_page();
     }
+}
+
+// The setup assistant opens by itself once, when the server says the equipment was never set up, and only from the first
+// page with nothing open on it.
+void Ui::offer_setup() {
+    if (model_.commissioned != 0 || model_.settings.setup_offered || page_ != Page::Status || dialog_ != nullptr) {
+        return;
+    }
+    model_.settings.setup_offered = true;
+    if (actions_.set_setup_offered) {
+        actions_.set_setup_offered();
+    }
+    show(Page::Setup);
 }
 
 void Ui::build_page() {
@@ -754,7 +794,9 @@ void Ui::build_status() {
     if (!model_.can_mute) {
         lv_obj_add_state(mute, LV_STATE_DISABLED);
     }
-    label(content_, tr(as_int(Text::no_transmit)), 0, colors.muted);
+    lv_obj_t* only = label(content_, tr(as_int(Text::no_transmit)), 0, colors.muted);
+    lv_label_set_long_mode(only, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(only, LV_PCT(100));
 }
 
 void Ui::build_network() {

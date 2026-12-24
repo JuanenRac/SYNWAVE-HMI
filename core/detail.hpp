@@ -37,6 +37,7 @@ struct Reading {
 };
 
 struct AlarmRow {
+    std::string id;  // of the server; empty: it cannot be acknowledged or cleared
     std::string code;
     std::string severity;
     std::string source;
@@ -45,6 +46,15 @@ struct AlarmRow {
     std::string acknowledged_by;
     bool active = false;
     bool latched = false;
+};
+
+// An arming waiting to be confirmed: what the server says would go on air.
+struct ArmView {
+    std::string id;  // empty: there is none
+    std::string digest;
+    std::string destination;
+    std::vector<std::string> warnings;  // codes of the active alarms
+    bool simulated = false;
 };
 
 // A reading of the mute circuit: none, no or yes.
@@ -72,6 +82,8 @@ struct Details {
     std::string holdover;     // "FM 1:00:00  DAB 0:30:00" left without a reference; empty while there is one
     LocalLock local_lock = LocalLock::Unsaid;
     long long generation = -1;
+    std::string boot_id;  // of the server, needed to ask for an arming
+    ArmView arm;
     std::string server_version;
     std::vector<Reading> readings;
     std::vector<AlarmRow> alarms;  // active first, newest first
@@ -196,6 +208,7 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
         return d;
     }
     d.valid = true;
+    d.boot_id = shown_text(system->string_at("system_boot_id"));
     d.health = shown_text(sys->string_at("health"));
     const json::Value* simulated = detail::member(sys, "simulated", Kind::Boolean);
     d.simulated = simulated != nullptr && simulated->boolean;
@@ -227,6 +240,25 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
             d.order_kind = shown_text(order->string_at("kind"), 24);
             d.order_status = shown_text(order->string_at("status"), 24);
             d.order_detail = shown_text(order->string_at("detail"));
+        }
+        if (const json::Value* arm = detail::member(tx, "arm", Kind::Object)) {
+            const json::Value* summary = detail::member(arm, "summary", Kind::Object);
+            // cut texts would not be what the server said: then there is no arming to confirm
+            const std::string_view id = arm->string_at("arm_id");
+            const std::string_view digest = arm->string_at("summary_digest");
+            if (summary != nullptr && !id.empty() && id.size() <= kMaxShownText && !digest.empty() && digest.size() <= kMaxShownText) {
+                d.arm.id = id;
+                d.arm.digest = digest;
+                d.arm.destination = shown_text(summary->string_at("destination"), 16);
+                d.arm.simulated = detail::flag_of(summary, "simulated") != Flag::No;
+                if (const json::Value* list = detail::member(summary, "warnings", Kind::Array)) {
+                    for (const json::Value& item : list->items) {
+                        if (item.kind == Kind::String && d.arm.warnings.size() < kMaxBlockers) {
+                            d.arm.warnings.push_back(shown_text(item.text));
+                        }
+                    }
+                }
+            }
         }
         const json::Value* reference = detail::member(tx, "reference", Kind::Object);
         const json::Value* left = detail::member(reference, "remaining_s", Kind::Object);
@@ -278,6 +310,7 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
             a.active = active->boolean;
             const json::Value* latched = detail::member(&item, "latched", Kind::Boolean);
             a.latched = latched != nullptr && latched->boolean;
+            a.id = shown_text(item.string_at("alarm_id"), 64);
             a.code = shown_text(item.string_at("code"));
             a.severity = shown_text(item.string_at("severity"));
             a.source = shown_text(item.string_at("source"));

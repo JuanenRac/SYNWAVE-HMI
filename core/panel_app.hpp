@@ -29,7 +29,10 @@ struct PanelView {
     bool linked = false;
     EquipmentState state = EquipmentState::Unknown;
     MuteStatus mute = MuteStatus::None;
-    bool operator==(const PanelView& o) const { return linked == o.linked && state == o.state && mute == o.mute; }
+    int commissioned = -1;
+    bool operator==(const PanelView& o) const {
+        return linked == o.linked && state == o.state && mute == o.mute && commissioned == o.commissioned;
+    }
     bool operator!=(const PanelView& o) const { return !(*this == o); }
 };
 
@@ -79,7 +82,7 @@ public:
         if (!out.empty() && !port_.write(out)) {
             ++dropped_writes_;
         }
-        return {link_.linked(now), link_.led_state(now), link_.mute_status()};
+        return {link_.linked(now), link_.led_state(now), link_.mute_status(), link_.commissioned(now)};
     }
 
     PanelLink& link() { return link_; }

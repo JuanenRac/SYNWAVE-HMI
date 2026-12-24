@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Arm and transmit from the screen.** For a person signed in with a PIN that the server allows (`SYNWAVE_PANEL_ARM=1`, off from the factory): antenna or dummy load after a question, then the summary of the server and a button held for two seconds. Stopping is unchanged.
+- **Acknowledge alarms and clear latched faults** from the alarms page, for a person signed in whose role allows it.
+- **Idle lock.** The session ends after the time the server sets (5 minutes, 1 to 30) without a touch, and the Status page is shown.
+- **No technician code for the equipment with PIN sign in on.** Settings, station sources and the renewal of the time without a reference need a person signed in; the code stays for the screen itself.
+- **One-time code** when a person with two-step sign in sets their PIN.
+- **The setup assistant opens by itself once** on equipment never set up, as the server or the compute module says.
+- Fonts generated again. Host tests and simulator pictures only; nothing has run on a display or against equipment.
+
 - Parity with SYNWAVE-STUDIO: the ceiling of the output level is listed as left out of the screen, with the reason.
 - **Stations and audio inputs on the screen.** A new page lists the stations with the source each one uses, to choose after a question (the server decides who may), and the audio inputs with their state, a page at a time.
 - **Lists over the USB link.** `VIEW`, `PAGE_REQ` and `PAGE` in the display and in `synwave-hmi-link`: stations, audio inputs and alarms, only shown; a list without an answer is said to be not available, never empty.

@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // What the screen asks SYNWAVE-SERVER over the network and how it reads the answers (docs/API.md of the server).
-// Besides the request to mute it writes the settings (core/config_form.hpp): nothing of it arms or transmits.
+// Arming and transmitting are orders of a person signed in with a PIN, who confirms them; the server has the last word.
 #pragma once
 
 #include <cstdint>
@@ -25,7 +25,10 @@ struct Identity {
     bool may_audit = false;
     bool may_configure = false;
     bool may_programme = false;
-    bool may_arm = false;  // to renew the time without a reference
+    bool may_arm = false;       // to arm and to renew the time without a reference
+    bool may_transmit = false;  // to confirm an arming
+    bool may_ack = false;       // to acknowledge an alarm
+    bool may_clear = false;     // to clear a latched fault
 
     // A role that reads the audit and nothing else: the state is closed to it, so it is not asked for.
     bool audit_only() const { return may_audit && !may_read; }
@@ -53,8 +56,58 @@ inline Identity parse_identity(std::string_view body) {
         who.may_configure = who.may_configure || item.text == "configure";
         who.may_programme = who.may_programme || item.text == "programme";
         who.may_arm = who.may_arm || item.text == "arm";
+        who.may_transmit = who.may_transmit || item.text == "transmit";
+        who.may_ack = who.may_ack || item.text == "acknowledge";
+        who.may_clear = who.may_clear || item.text == "clear_fault";
     }
     return who;
+}
+
+// How long without anybody at the screen ends a session, when the server does not say it.
+constexpr std::uint32_t kIdleSeconds = 300;
+
+// The answer of GET /api/auth/panel.
+struct PanelInfo {
+    bool known = false;  // the server answered, or has no such route
+    bool pin = false;    // changes need a person signed in with a PIN
+    bool arm = false;    // such a person may arm and transmit
+    std::uint32_t idle_s = kIdleSeconds;
+    int commissioned = -1;  // -1 not said, 0 never set up, 1 set up
+
+    // Unless the server said that PINs are off, the technician code changes nothing on the equipment.
+    bool needs_person() const { return !known || pin; }
+};
+
+inline PanelInfo parse_panel_info(std::string_view body) {
+    PanelInfo out;
+    const auto doc = json::parse(body);
+    if (!doc) {
+        return out;
+    }
+    if (const json::Value* error = doc->find("error")) {
+        out.known = error->string_at("code") == "NOT_FOUND";  // a server from before PIN sign in
+        return out;
+    }
+    const json::Value* data = doc->string_at("status") == "ok" ? doc->find("data") : nullptr;
+    if (data == nullptr) {
+        return out;
+    }
+    const auto yes = [data](const char* key) {
+        const json::Value* value = data->find(key);
+        return value != nullptr && value->kind == json::Value::Kind::Boolean ? static_cast<int>(value->boolean) : -1;
+    };
+    if (yes("pin") < 0) {
+        return out;
+    }
+    out.known = true;
+    out.pin = yes("pin") == 1;
+    out.arm = yes("arm") == 1;
+    out.commissioned = yes("commissioned");
+    const json::Value* idle = data->find("idle_s");
+    if (idle != nullptr && idle->kind == json::Value::Kind::Number && idle->number >= 60 && idle->number <= 1800) {
+        out.idle_s = static_cast<std::uint32_t>(idle->number);
+    }
+    return out;
 }
 
 // The request to mute as GET /api/v1/system tells it. The RF is shown as silenced only on CONFIRMED.
@@ -92,8 +145,7 @@ inline std::string mute_command(std::string_view command_id, std::string_view ac
            json::quote(time.empty() ? std::string_view("1970-01-01T00:00:00Z") : time) + "}";
 }
 
-// The body of POST /api/v1/transmitter/stop: it takes the RF off and cancels any arming. The screen has no order that arms
-// or activates.
+// The body of POST /api/v1/transmitter/stop: it takes the RF off and cancels any arming.
 inline std::string stop_command(std::string_view command_id, std::string_view actor, std::string_view time) {
     return "{\"command_id\":" + json::quote(command_id) + ",\"actor\":" + json::quote(actor) +
            ",\"target\":\"transmitter\",\"action\":\"transmitter.stop\",\"timestamp_utc\":" +
@@ -159,8 +211,10 @@ inline std::string pin_login_body(std::string_view user, std::string_view pin) {
     return "{\"user\":" + json::quote(user) + ",\"pin\":" + json::quote(pin) + "}";
 }
 
-inline std::string password_login_body(std::string_view user, std::string_view password) {
-    return "{\"user\":" + json::quote(user) + ",\"password\":" + json::quote(password) + "}";
+// `code` is the one-time code of a person with two-step sign in; empty for the others.
+inline std::string password_login_body(std::string_view user, std::string_view password, std::string_view code = {}) {
+    return "{\"user\":" + json::quote(user) + ",\"password\":" + json::quote(password) +
+           (code.empty() ? std::string() : ",\"code\":" + json::quote(code)) + "}";
 }
 
 inline std::string set_pin_body(std::string_view password, std::string_view pin) {
@@ -180,6 +234,69 @@ inline std::string source_command(std::string_view command_id, std::string_view 
 inline bool path_word(std::string_view id) {
     return !id.empty() && id.size() <= 64 &&
            id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") == std::string_view::npos;
+}
+
+// The alarm takes the place of {}.
+constexpr const char* kAcknowledgeRoute = "/api/v1/alarms/{}/acknowledge";
+
+// An order of a person signed in, sent only after they asked for it on the screen.
+enum class OrderKind { Arm, Activate, Acknowledge, ClearFault };
+
+struct Order {
+    OrderKind kind = OrderKind::Arm;
+    std::string id;     // Arm: the start of the server; Activate: the arming; the others: the alarm
+    std::string extra;  // Arm: ANTENNA or LOAD; Activate: the digest of the summary that was shown
+    long long generation = -1;  // Arm: the configuration the person saw
+};
+
+// Where it is sent; empty when the order is not whole, and nothing is sent then.
+inline std::string order_path(const Order& order) {
+    switch (order.kind) {
+        case OrderKind::Arm:
+            return !order.id.empty() && order.generation >= 0 && (order.extra == "ANTENNA" || order.extra == "LOAD")
+                       ? "/api/v1/transmitter/arm-request"
+                       : "";
+        case OrderKind::Activate:
+            return !order.id.empty() && !order.extra.empty() ? "/api/v1/transmitter/activate-request" : "";
+        case OrderKind::Acknowledge: {
+            if (!path_word(order.id)) {
+                return {};
+            }
+            std::string path = kAcknowledgeRoute;
+            return path.replace(path.find("{}"), 2, order.id);
+        }
+        case OrderKind::ClearFault: return path_word(order.id) ? "/api/v1/maintenance/clear-fault" : "";
+    }
+    return {};
+}
+
+inline std::string order_body(const Order& order, std::string_view command_id, std::string_view actor, std::string_view time) {
+    std::string target = "transmitter";
+    std::string action = "transmitter.arm";
+    std::string parameters;
+    switch (order.kind) {
+        case OrderKind::Arm:
+            parameters = "{\"config_generation\":" + std::to_string(order.generation) + ",\"boot_id\":" + json::quote(order.id) +
+                         ",\"destination\":" + json::quote(order.extra) + "}";
+            break;
+        case OrderKind::Activate:
+            action = "transmitter.activate";
+            parameters = "{\"arm_id\":" + json::quote(order.id) + ",\"summary_digest\":" + json::quote(order.extra) + "}";
+            break;
+        case OrderKind::Acknowledge:
+            target = order.id;
+            action = "alarm.acknowledge";
+            break;
+        case OrderKind::ClearFault:
+            target = order.id;
+            action = "fault.clear";
+            parameters = "{\"alarm_id\":" + json::quote(order.id) + "}";
+            break;
+    }
+    return "{\"command_id\":" + json::quote(command_id) + ",\"actor\":" + json::quote(actor) + ",\"target\":" +
+           json::quote(target) + ",\"action\":" + json::quote(action) + ",\"timestamp_utc\":" +
+           json::quote(time.empty() ? std::string_view("1970-01-01T00:00:00Z") : time) +
+           (parameters.empty() ? std::string() : ",\"parameters\":" + parameters) + "}";
 }
 
 }  // namespace synwave::hmi

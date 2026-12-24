@@ -97,7 +97,7 @@ std::size_t g_open_offset = 0;
 bool g_list_asked = false;
 ListPage g_usb_list;
 ListState g_usb_list_state = ListState::Idle;
-constexpr std::uint32_t kSignOutIdleMs = 5 * 60 * 1000;
+constexpr std::uint32_t kTouchEveryMs = 20000;  // while somebody is at the screen, the session is kept open
 QueueHandle_t g_jobs = nullptr;  // slow work, one at a time, away from the drawing
 
 void later(std::function<void()> job) {
@@ -139,6 +139,13 @@ void change(const std::function<void(Settings&)>& edit) {
 bool code_allows() {
     const std::lock_guard<std::mutex> lock(g_code_lock);
     return g_code.take(now_ms());
+}
+
+// What changes the equipment: a person signed in, or, only where the server has no PIN sign in, the technician code
+// just before. The server has the last word.
+bool may_write() {
+    const net::Snapshot s = net::snapshot(now_ms());
+    return !s.user.empty() || (!s.pin_mode && code_allows());
 }
 
 void join_saved() {
@@ -193,22 +200,23 @@ Actions actions() {
         g_open_offset = offset;
         g_list_asked = true;
     };
-    // as write: a person signed in, or the technician code just before; the server has the last word
     a.select_source = [](const std::string& program, const std::string& source) {
-        if (!net::snapshot(now_ms()).user.empty() || code_allows()) {
+        if (may_write()) {
             net::select_source(program, source);
         }
     };
     a.sign_in = [](const std::string& user, const std::string& pin) { net::sign_in(user, pin); };
     a.sign_out = [] { net::sign_out(); };
-    a.set_pin = [](const std::string& user, const std::string& password, const std::string& pin) {
-        net::set_pin(user, password, pin);
+    a.set_pin = [](const std::string& user, const std::string& password, const std::string& pin, const std::string& code) {
+        net::set_pin(user, password, pin, code);
     };
+    a.order = [](const Order& order) { net::order(order); };
+    a.set_setup_offered = [] { change([](Settings& s) { s.setup_offered = true; }); };
     a.set_setup_step = [](int step) {
         change([step](Settings& s) { s.setup_step = step < 0 ? 0 : (step >= kSetupSteps ? kSetupSteps - 1 : step); });
     };
     a.write = [](const std::string& key, const std::string& literal, long long generation, bool confirm) {
-        if (!net::snapshot(now_ms()).user.empty() || code_allows()) {
+        if (may_write()) {
             net::write(key, literal, generation, confirm);
         }
     };
@@ -381,6 +389,15 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.audit_only = s.audit_only;
     m.may_configure = s.may_configure;
     m.may_programme = s.may_programme;
+    m.may_air = s.may_air;
+    m.may_ack = s.may_ack;
+    m.may_clear = s.may_clear;
+    m.pin_mode = s.pin_mode;
+    m.air_on = s.air_on;
+    m.idle_s = s.idle_s;
+    m.order = static_cast<WritePhase>(s.order);
+    m.order_why = std::move(s.order_why);
+    m.commissioned = m.server_set ? s.commissioned : usb.commissioned;
     m.write = static_cast<WritePhase>(s.write);
     m.write_why = std::move(s.write_why);
     m.user = std::move(s.user);
@@ -485,6 +502,7 @@ extern "C" void app_main(void) {
     ESP_LOGI(TAG, "SYNWAVE-HMI %s started", esp_app_get_description()->version);
 
     std::uint64_t drawn = 0;
+    std::uint64_t touched = 0;
     PanelView view;
     bool confirmed = false;
     for (;;) {
@@ -521,9 +539,18 @@ extern "C" void app_main(void) {
         }
         if (ui != nullptr && now - drawn >= kDrawEveryMs && lvgl_port_lock(50)) {
             drawn = now;
-            // nobody at the screen: whoever signed in is signed out
-            if (lv_display_get_inactive_time(nullptr) > kSignOutIdleMs && !net::snapshot(now).user.empty()) {
-                net::sign_out();
+            // nobody at the screen: whoever signed in is signed out and the summary is shown; otherwise the server is told
+            // that the person is still there
+            const net::Snapshot session = net::snapshot(now);
+            if (!session.user.empty()) {
+                const std::uint32_t idle = lv_display_get_inactive_time(nullptr);
+                if (idle > session.idle_s * 1000) {
+                    net::sign_out();
+                    ui->show(Page::Status);
+                } else if (idle < kTouchEveryMs && now - touched >= kTouchEveryMs) {
+                    touched = now;
+                    net::touch();
+                }
             }
             ui->update(model_of(view, app.link().dropped_frames()));
             lvgl_port_unlock();

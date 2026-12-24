@@ -168,6 +168,14 @@ int data_older_than_3_s() {
     CHECK(!parse_state_report("{\"state\":\"TX_ACTIVE\",\"rf\":\"ACTIVE\",\"alarm\":\"NONE\"}"));
     CHECK(!parse_state_report("{\"state\":\"TX_ACTIVE\",\"rf\":\"ACTIVE\",\"alarm\":\"NONE\",\"age_ms\":-1}"));
     CHECK(parse_state_report(to_json(report("TX_ACTIVE", "ACTIVE", "NONE", 5, true)))->mute_requested);
+    // whether the equipment was ever set up travels too, and is not invented when nobody said it
+    StateReport fresh = report("DISARMED_READY", "MUTED");
+    CHECK(parse_state_report(to_json(fresh))->commissioned == -1);
+    CHECK(to_json(fresh).find("commissioned") == std::string::npos);
+    fresh.commissioned = 0;
+    CHECK(parse_state_report(to_json(fresh))->commissioned == 0);
+    fresh.commissioned = 1;
+    CHECK(parse_state_report(to_json(fresh))->commissioned == 1);
     return 0;
 }
 

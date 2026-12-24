@@ -32,6 +32,8 @@ namespace {
 constexpr const char* TAG = "net";
 constexpr std::size_t kMaxAnswer = 128 * 1024;  // one reading for each quantity and instance
 constexpr std::uint32_t kPollMs = 1000;
+constexpr std::uint32_t kPanelMs = 10000;       // how often the settings of the server for the screen are asked
+constexpr std::uint32_t kOrderShownMs = 15000;  // what was said about an order is forgotten after
 
 std::mutex g_lock;  // guards everything below it
 Settings g_settings;
@@ -44,6 +46,12 @@ Identity g_identity;
 std::atomic<bool> g_mute_asked{false};
 std::atomic<bool> g_stop_asked{false};
 std::atomic<bool> g_renew_asked{false};
+std::atomic<bool> g_touch_asked{false};
+PanelInfo g_panel;
+std::optional<Order> g_order;  // waiting to be sent
+int g_order_state = 0;
+std::string g_order_why;
+std::uint64_t g_order_ms = 0;
 RenewNote g_renew_note = RenewNote::None;
 std::atomic<int> g_watch{0};
 struct Write {
@@ -60,6 +68,7 @@ struct Account {
     std::string user;
     std::string password;
     std::string pin;
+    std::string code;  // of two-step sign in, only to set the PIN
 };
 std::optional<Account> g_account;  // waiting to be sent; wiped once it was
 AccountNote g_account_note = AccountNote::None;
@@ -174,7 +183,7 @@ void drop_session_locked() {
     g_session_who = Identity();
 }
 
-// Signing in, out, and setting a PIN. A password or a PIN stays in memory only until it is sent.
+// Signing in, out, and setting a PIN (with the one-time code of a person with two-step sign in). A password or a PIN stays in memory only until it is sent.
 void account(const Settings& s, Account& order, unsigned generation) {
     AccountNote note = AccountNote::Failed;
     Session session;
@@ -202,7 +211,7 @@ void account(const Settings& s, Account& order, unsigned generation) {
             note = account_note(answer);
         }
     } else {
-        std::string body = password_login_body(order.user, order.password);
+        std::string body = password_login_body(order.user, order.password, order.code);
         const std::string answer = ask(s, "/api/auth/login", &body, 0);
         wipe(body);
         const Session once = parse_session(answer);
@@ -220,6 +229,7 @@ void account(const Settings& s, Account& order, unsigned generation) {
     }
     wipe(order.password);
     wipe(order.pin);
+    wipe(order.code);
     const std::lock_guard<std::mutex> lock(g_lock);
     if (generation != g_generation) {
         return;
@@ -243,6 +253,8 @@ void run(void*) {
     std::string version_of;
     std::uint64_t last_poll = 0;
     int watched_last = 0;
+    unsigned panel_of = 0;
+    std::uint64_t panel_ms = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(50));
         Settings s;
@@ -279,9 +291,20 @@ void run(void*) {
         }
         if (g_renew_asked.exchange(false) && s.source == Source::Network) {
             RenewNote note = RenewNote::Refused;
-            if (!who.actor.empty()) {
-                const std::string body = holdover_command(new_command_id(), who.actor, server_time);
-                note = renew_note(ask(s, "/api/v1/clock/holdover/renew", &body, 0));
+            Session session;
+            std::string actor = who.actor;
+            bool allowed = false;
+            {
+                const std::lock_guard<std::mutex> lock(g_lock);
+                session = g_session;
+                if (!session.token.empty()) {
+                    actor = g_session_who.actor;
+                }
+                allowed = !session.token.empty() || !g_panel.needs_person();
+            }
+            if (allowed && !actor.empty()) {
+                const std::string body = holdover_command(new_command_id(), actor, server_time);
+                note = renew_note(ask(as_person(s, session), "/api/v1/clock/holdover/renew", &body, 0));
             }
             const std::lock_guard<std::mutex> lock(g_lock);
             if (generation == g_generation) {
@@ -290,12 +313,14 @@ void run(void*) {
             last_poll = 0;
             continue;
         }
+        std::optional<Order> air;
         std::optional<Account> login;
         std::optional<std::pair<std::string, std::string>> source;
         Session session;
         Identity person;
         {
             const std::lock_guard<std::mutex> lock(g_lock);
+            air.swap(g_order);
             login.swap(g_account);
             source.swap(g_source);
             session = g_session;
@@ -304,6 +329,32 @@ void run(void*) {
         // what a person changes is sent as that person, so that the server decides what they may
         const Settings writer = as_person(s, session);
         const std::string& actor = session.token.empty() ? who.actor : person.actor;
+        if (g_touch_asked.exchange(false) && !session.token.empty()) {
+            const std::string none = "{}";
+            ask(writer, "/api/auth/pin-touch", &none, 0);
+        }
+        if (air) {
+            WriteResult result;
+            const std::string path = order_path(*air);
+            if (!session.token.empty() && !path.empty()) {
+                const std::string body = order_body(*air, new_command_id(), actor, server_time);
+                result = parse_write(ask(writer, path.c_str(), &body, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_order_state = result.done ? 2 : 3;
+                g_order_why = result.why;
+                g_order_ms = now_ms();
+            }
+            last_poll = 0;
+            continue;
+        }
+        // what a person changes needs that person when the server says so
+        bool need_person = false;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            need_person = g_panel.needs_person() && session.token.empty();
+        }
         if (login) {
             account(s, *login, generation);
             last_poll = 0;
@@ -311,7 +362,7 @@ void run(void*) {
         }
         if (source) {
             WriteResult result;
-            if (!actor.empty() && path_word(source->first) && path_word(source->second)) {
+            if (!need_person && !actor.empty() && path_word(source->first) && path_word(source->second)) {
                 const std::string body = source_command(new_command_id(), actor, server_time, source->first, source->second);
                 const std::string path = "/api/v1/programs/" + source->first + "/source";
                 result = parse_write(ask(writer, path.c_str(), &body, 0));
@@ -331,7 +382,7 @@ void run(void*) {
         }
         if (order) {
             WriteResult result;
-            if (!actor.empty()) {
+            if (!need_person && !actor.empty()) {
                 const std::string body = settings_command(new_command_id(), actor, server_time, order->generation,
                                                           order->key, order->literal, order->confirm);
                 const char* path = order->key.empty() ? "/api/v1/settings/rollback" : "/api/v1/settings";
@@ -385,6 +436,18 @@ void run(void*) {
         last_poll = asked;
         if (who.actor.empty()) {
             who = parse_identity(ask(s, "/api/v1/me", nullptr, 200));
+        }
+        if (generation != panel_of || asked - panel_ms >= kPanelMs) {
+            const PanelInfo panel = parse_panel_info(ask(s, "/api/auth/panel", nullptr, 0));
+            // without an answer what was known stays, and it is asked again at once
+            if (panel.known) {
+                panel_of = generation;
+                panel_ms = asked;
+                const std::lock_guard<std::mutex> lock(g_lock);
+                if (generation == g_generation) {
+                    g_panel = panel;
+                }
+            }
         }
         if (who.audit_only()) {
             const std::lock_guard<std::mutex> lock(g_lock);
@@ -456,6 +519,10 @@ void configure(const Settings& settings) {
         g_detail = Details();
         g_mute = NetMute::None;
         g_renew_note = RenewNote::None;
+        g_panel = PanelInfo();
+        g_order.reset();
+        g_order_state = 0;
+        g_order_why.clear();
         g_write.reset();
         g_write_state = 0;
         g_write_why.clear();
@@ -503,13 +570,13 @@ void queue_account(Account order) {
 
 }  // namespace
 
-void sign_in(const std::string& user, const std::string& pin) { queue_account({1, user, {}, pin}); }
+void sign_in(const std::string& user, const std::string& pin) { queue_account({1, user, {}, pin, {}}); }
 
-void set_pin(const std::string& user, const std::string& password, const std::string& pin) {
-    queue_account({2, user, password, pin});
+void set_pin(const std::string& user, const std::string& password, const std::string& pin, const std::string& code) {
+    queue_account({2, user, password, pin, code});
 }
 
-void sign_out() { queue_account({3, {}, {}, {}}); }
+void sign_out() { queue_account({3, {}, {}, {}, {}}); }
 
 void start(const Settings& settings) {
     configure(settings);
@@ -519,6 +586,18 @@ void start(const Settings& settings) {
 void mute() { g_mute_asked = true; }
 
 void stop() { g_stop_asked = true; }
+
+void order(const Order& order) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_session.token.empty() || g_order_state == 1) {
+        return;
+    }
+    g_order = order;
+    g_order_state = 1;
+    g_order_why.clear();
+}
+
+void touch() { g_touch_asked = true; }
 
 void renew_holdover() {
     g_renew_asked = true;
@@ -582,11 +661,27 @@ Snapshot snapshot(std::uint64_t now) {
     out.may_programme = server_usable(g_settings) && g_identity.may_programme;
     out.may_arm = server_usable(g_settings) && g_identity.may_arm;
     out.renew_note = g_renew_note;
+    const bool set_up = server_usable(g_settings);
+    out.pin_mode = set_up && g_panel.needs_person();
+    out.air_on = set_up && g_panel.arm;
+    out.idle_s = g_panel.idle_s;
+    out.commissioned = set_up ? g_panel.commissioned : -1;
+    if (out.pin_mode) {
+        out.may_configure = false;
+        out.may_programme = false;
+        out.may_arm = false;
+    }
     if (!g_session.token.empty()) {
         out.user = g_session_who.actor;
         out.may_configure = g_session_who.may_configure;
         out.may_programme = g_session_who.may_programme;
+        out.may_arm = g_session_who.may_arm;
+        out.may_air = g_session_who.may_arm && g_session_who.may_transmit;
+        out.may_ack = g_session_who.may_ack;
+        out.may_clear = g_session_who.may_clear;
     }
+    out.order = g_order_state == 1 || now - g_order_ms < kOrderShownMs ? g_order_state : 0;
+    out.order_why = g_order_why;
     out.account = g_account_note;
     out.list_state = g_list_state;
     out.list = g_list;

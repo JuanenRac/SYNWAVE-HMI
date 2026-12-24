@@ -31,6 +31,7 @@
 
 #include "link_config.hpp"
 #include "link_service.hpp"
+#include "server_client.hpp"
 #include "server_state.hpp"
 #include "supervisor_socket_linux.hpp"
 
@@ -133,6 +134,8 @@ private:
             if (!token.empty() && token.find_first_of("\r\n ") == std::string::npos) {
                 report = report_from_server(http_get(cfg_, token, "/api/v1/system"), http_get(cfg_, token, "/api/v1/telemetry"),
                                             http_get(cfg_, token, "/api/v1/alarms"));
+                // so that the screen can offer its setup assistant; a server that does not say it leaves it closed
+                report.commissioned = parse_panel_info(http_get(cfg_, token, "/api/auth/panel")).commissioned;
             }
             {
                 const std::lock_guard<std::mutex> lock(mutex_);

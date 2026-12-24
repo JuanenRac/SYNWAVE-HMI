@@ -26,11 +26,13 @@ struct StateReport {
     std::string alarm = "UNKNOWN";  // highest active severity: NONE, INFO, WARNING, ERROR, CRITICAL or UNKNOWN
     bool mute_requested = false;    // a mute was asked for and accepted, and the equipment has not left service
     std::uint32_t age_ms = 0;       // age of the data when the message was sent
+    int commissioned = -1;          // whether the equipment was ever set up: -1 not said, 0 no, 1 yes
 };
 
 inline std::string to_json(const StateReport& r) {
     return "{\"state\":" + json::quote(r.state) + ",\"rf\":" + json::quote(r.rf) + ",\"alarm\":" + json::quote(r.alarm) +
-           ",\"mute_requested\":" + (r.mute_requested ? "true" : "false") + ",\"age_ms\":" + std::to_string(r.age_ms) + "}";
+           ",\"mute_requested\":" + (r.mute_requested ? "true" : "false") + ",\"age_ms\":" + std::to_string(r.age_ms) +
+           (r.commissioned < 0 ? std::string() : std::string(",\"commissioned\":") + (r.commissioned != 0 ? "true" : "false")) + "}";
 }
 
 // nullopt unless state, rf, alarm and age_ms are all there with the right type.
@@ -51,6 +53,10 @@ inline std::optional<StateReport> parse_state_report(std::string_view payload) {
     r.age_ms = static_cast<std::uint32_t>(age->number);
     const json::Value* mute = doc->find("mute_requested");
     r.mute_requested = mute != nullptr && mute->kind == json::Value::Kind::Boolean && mute->boolean;
+    const json::Value* set_up = doc->find("commissioned");
+    if (set_up != nullptr && set_up->kind == json::Value::Kind::Boolean) {
+        r.commissioned = set_up->boolean ? 1 : 0;
+    }
     return r;
 }
 

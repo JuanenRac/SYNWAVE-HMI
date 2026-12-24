@@ -26,9 +26,10 @@ namespace synwave::hmi {
 
 enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup };
 
-// What is asked before it is done. All but the mute, the stop and the renewal also need the technician code first, or,
-// for Write and Source, a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source };
+// What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
+// Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
+// only offered to a person signed in.
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault };
 
 struct Network {
     std::string ssid;
@@ -83,6 +84,15 @@ struct Model {
     std::string user;       // signed in with a PIN; empty: nobody
     bool can_sign_in = false;  // a server over HTTPS is set up
     AccountNote account = AccountNote::None;
+    bool pin_mode = false;  // the server asks for a person signed in to change anything
+    bool air_on = false;    // and lets such a person arm from the screen
+    bool may_air = false;   // the person signed in may arm and transmit
+    bool may_ack = false;
+    bool may_clear = false;
+    std::uint32_t idle_s = kIdleSeconds;  // without anybody at the screen ends the session
+    WritePhase order = WritePhase::Idle;  // of the last order to arm, confirm, acknowledge or clear
+    std::string order_why;
+    int commissioned = -1;  // -1 not said, 0 never set up, 1 set up
     ListState list_state = ListState::Idle;  // of the list the open page shows
     ListPage list;
     bool list_usb = false;  // it comes over the USB link, where nothing is changed
@@ -122,7 +132,11 @@ struct Actions {
     std::function<void(const std::string& program, const std::string& source)> select_source;
     std::function<void(const std::string& user, const std::string& pin)> sign_in;
     std::function<void()> sign_out;
-    std::function<void(const std::string& user, const std::string& password, const std::string& pin)> set_pin;
+    // `code` is the one-time code of a person with two-step sign in; empty for the others.
+    std::function<void(const std::string& user, const std::string& password, const std::string& pin, const std::string& code)> set_pin;
+    // Once a person signed in asked for it (and confirmed it, to arm or to clear; held the button, to transmit).
+    std::function<void(const Order&)> order;
+    std::function<void()> set_setup_offered;  // the setup assistant opened by itself
     std::function<void(int)> set_setup_step;
 };
 
@@ -178,6 +192,10 @@ private:
     void build_stations();
     void build_setup();
     void build_account();
+    void build_air();
+    void order_note();
+    void hold_button(lv_obj_t* parent, const std::string& text, std::function<void()> action);
+    void offer_setup();
     void list_rows(ListKind kind);
     void open_list(std::size_t offset);
     ListKind page_list() const;
@@ -242,7 +260,8 @@ private:
     bool inputs_tab_ = false;
     std::size_t list_offset_ = 0;
     lv_obj_t* mute_bar_ = nullptr;
-    lv_obj_t* account_fields_[3] = {nullptr, nullptr, nullptr};  // user, password, PIN
+    lv_obj_t* account_fields_[4] = {nullptr, nullptr, nullptr, nullptr};  // user, password, PIN, one-time code
+    bool holding_ = false;  // a finger is on the button that is held to transmit: the page is not rebuilt
     lv_obj_t* account_note_ = nullptr;
     std::size_t config_quantity_ = 0;  // whose alarm limits are shown
     // What waits for the technician code and the confirmation.
