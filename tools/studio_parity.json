@@ -78,11 +78,7 @@
     "/api/v1/config-transactions/{}/{}": "The screen writes the settings of the catalog, not free configuration"
   },
   "screen_routes_alone": {
-    "/api/health": "Check of the server after an update of the screen",
-    "/api/v1/settings": "The settings of the catalog",
-    "/api/v1/settings/rollback": "Undoing the last change of settings",
-    "/api/v1/telemetry/fm": "The FM page",
-    "/api/v1/telemetry/dab": "The DAB page"
+    "/api/health": "Check of the server after an update of the screen"
   },
   "types": {
     "Reading": {
