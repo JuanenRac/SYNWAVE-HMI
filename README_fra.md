@@ -63,10 +63,10 @@ Elle atteint le module de calcul par une liaison USB dédiée, choisie par défa
 
 ### L'écran
 
-- Le seul ordre de l'écran est la demande de coupure, après une question ; rien n'y arme ni n'émet. La RF n'est affichée coupée que lorsque c'est confirmé.
+- Sans personne connectée, l'écran ne fait que couper, arrêter et lire. Une personne connectée avec son PIN modifie les réglages et, seulement si le serveur l'autorise (désactivé d'usine), arme puis émet en maintenant un bouton. La RF n'est montrée coupée qu'une fois confirmée.
 - Par le réseau, il utilise le jeton d'un utilisateur autorisé à lire et à couper, jamais d'un administrateur ; le HTTP non chiffré est refusé tant qu'il n'est pas activé. Le mot de passe Wi-Fi et le jeton sont gardés dans une mémoire non chiffrée.
 - Les mises à jour depuis GitHub ou depuis un paquet envoyé à l'écran sont désactivées par défaut, exigent qu'une personne appuie sur Installer et n'acceptent qu'une image signée et plus récente de ce projet, avec retour arrière.
-- Ses pages : état, émetteur, entrée audio, multiplex DAB, RDS, alarmes et historique, réseau et serveur, système, mise à jour et réglages. Les pages du serveur disent ce qu'il n'indique pas, et rien n'est inventé. Installer, redémarrer, réinitialiser les réglages et autoriser le HTTP non chiffré demandent un code technicien et une confirmation.
+- Ses pages : état, historique, émetteur, puissance, FM et DAB avec l'analyseur RF, stations, alarmes avec les avis de programme et de RDS, réglages de l'équipement, réseau, système avec un assistant de mise en service, mise à jour et réglages. Les pages du serveur disent ce qu'il ne fournit pas et n'inventent rien. Installer, redémarrer, réinitialiser et autoriser le HTTP non chiffré demandent un code technicien et une confirmation.
 
 `docs/PANEL.md`
 
@@ -100,6 +100,18 @@ Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `
   <img src="docs/screenshots/screen-transmitter.png" alt="Émetteur" width="70%">
   <br>
   <sub>Émetteur</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-arm.png" alt="Armé, encore muet : maintenir pour émettre" width="70%">
+  <br>
+  <sub>Armé, encore muet : maintenir pour émettre</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-history.png" alt="Historique d’une mesure" width="70%">
+  <br>
+  <sub>Historique d’une mesure</sub>
 </p>
 
 <p align="center">
@@ -154,6 +166,18 @@ Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `
   <img src="docs/screenshots/screen-alarms.png" alt="Alarmes et historique" width="70%">
   <br>
   <sub>Alarmes et historique</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms-orders.png" alt="Acquitter et effacer, connecté" width="70%">
+  <br>
+  <sub>Acquitter et effacer, connecté</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-analyzer.png" alt="Analyseur RF (simulé)" width="70%">
+  <br>
+  <sub>Analyseur RF (simulé)</sub>
 </p>
 
 <p align="center">

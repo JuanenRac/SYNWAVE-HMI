@@ -63,10 +63,10 @@ It reaches the compute module over a dedicated USB link, the default, or reads S
 
 ### The screen
 
-- The only order on the screen is the request to mute, after a question; nothing on it arms or transmits. The RF is shown as silenced only when that is confirmed.
+- Without a person signed in, the screen only silences, stops and reads. A person signed in with a PIN changes settings and, only where the server is set for it (off from the factory), arms and then transmits by holding a button. The RF is shown as silenced only when that is confirmed.
 - Over the network it uses the token of a user that may read and mute, never an administrator; plain HTTP is refused unless switched on. Wi-Fi password and token are kept in memory that is not encrypted.
 - Updates from GitHub or from a package sent to the screen are both off by default, need a person to press Install and accept only a signed, newer image of this project, with rollback.
-- Its pages: status, transmitter, audio input, DAB multiplex, RDS, alarms and history, network and server, system, update and settings. The pages that show the server say what it does not report, and nothing is filled in. Installing, restarting, resetting the settings and switching plain HTTP on need a technician code and a confirmation.
+- Its pages: status, history, transmitter, power, FM and DAB with the RF analyzer, stations, alarms with programme and RDS notices, equipment settings, network, system with a setup assistant, update and settings. The pages that show the server say what it does not report, and nothing is filled in. Installing, restarting, resetting the settings and switching plain HTTP on need a technician code and a confirmation.
 
 `docs/PANEL.md`
 
@@ -100,6 +100,18 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
   <img src="docs/screenshots/screen-transmitter.png" alt="Transmitter" width="70%">
   <br>
   <sub>Transmitter</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-arm.png" alt="Armed, still muted: hold to transmit" width="70%">
+  <br>
+  <sub>Armed, still muted: hold to transmit</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-history.png" alt="History of a reading" width="70%">
+  <br>
+  <sub>History of a reading</sub>
 </p>
 
 <p align="center">
@@ -154,6 +166,18 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
   <img src="docs/screenshots/screen-alarms.png" alt="Alarms and history" width="70%">
   <br>
   <sub>Alarms and history</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms-orders.png" alt="Acknowledging and clearing, signed in" width="70%">
+  <br>
+  <sub>Acknowledging and clearing, signed in</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-analyzer.png" alt="RF analyzer (simulated)" width="70%">
+  <br>
+  <sub>RF analyzer (simulated)</sub>
 </p>
 
 <p align="center">

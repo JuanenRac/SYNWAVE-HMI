@@ -63,10 +63,10 @@ Es erreicht das Rechenmodul über eine eigene USB-Verbindung, die Voreinstellung
 
 ### Der Bildschirm
 
-- Der einzige Befehl des Bildschirms ist die Anforderung zum Stummschalten, nach einer Rückfrage; nichts darauf schaltet scharf oder sendet. Die HF erscheint nur dann als stumm, wenn das bestätigt ist.
+- Ohne angemeldete Person kann der Bildschirm nur stummschalten, stoppen und lesen. Wer sich mit PIN anmeldet, ändert Einstellungen und kann, nur wenn der Server es erlaubt (ab Werk aus), scharfschalten und dann durch Gedrückthalten senden. Die HF gilt erst nach Bestätigung als stumm.
 - Über das Netzwerk verwendet er das Token eines Benutzers, der lesen und stummschalten darf, nie eines Administrators; unverschlüsseltes HTTP wird abgelehnt, solange es nicht eingeschaltet ist. WLAN-Passwort und Token liegen in einem unverschlüsselten Speicher.
 - Updates aus GitHub oder aus einem an den Bildschirm gesendeten Paket sind standardmäßig aus, verlangen, dass jemand Installieren drückt, und akzeptieren nur ein signiertes, neueres Abbild dieses Projekts, mit Rückfall.
-- Die Seiten: Status, Sender, Audioeingang, DAB-Multiplex, RDS, Alarme und Verlauf, Netzwerk und Server, System, Update und Einstellungen. Die Seiten zum Server sagen, was er nicht meldet, und füllen nichts auf. Installieren, Neustart, Zurücksetzen der Einstellungen und unverschlüsseltes HTTP verlangen einen Technikercode und eine Bestätigung.
+- Seine Seiten: Status, Verlauf, Sender, Leistung, FM und DAB mit HF-Analysator, Programme, Alarme mit Hinweisen zu Programmplan und RDS, Geräteeinstellungen, Netzwerk, System mit Einrichtungsassistent, Aktualisierung und Einstellungen. Die Serverseiten sagen, was er nicht meldet, und füllen nichts auf. Installieren, Neustart, Zurücksetzen und unverschlüsseltes HTTP verlangen einen Technikercode und eine Bestätigung.
 
 `docs/PANEL.md`
 
@@ -100,6 +100,18 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
   <img src="docs/screenshots/screen-transmitter.png" alt="Sender" width="70%">
   <br>
   <sub>Sender</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-arm.png" alt="Scharf, noch stumm: zum Senden halten" width="70%">
+  <br>
+  <sub>Scharf, noch stumm: zum Senden halten</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-history.png" alt="Verlauf eines Messwerts" width="70%">
+  <br>
+  <sub>Verlauf eines Messwerts</sub>
 </p>
 
 <p align="center">
@@ -154,6 +166,18 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
   <img src="docs/screenshots/screen-alarms.png" alt="Alarme und Verlauf" width="70%">
   <br>
   <sub>Alarme und Verlauf</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms-orders.png" alt="Quittieren und Löschen, angemeldet" width="70%">
+  <br>
+  <sub>Quittieren und Löschen, angemeldet</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-analyzer.png" alt="HF-Analysator (simuliert)" width="70%">
+  <br>
+  <sub>HF-Analysator (simuliert)</sub>
 </p>
 
 <p align="center">
