@@ -26,8 +26,8 @@
   },
   "routes_left_out": {
     "/api/stations/monitor": "Listening to a station, here or on the server computer, is done in Studio; the screen has no audio output and only shows the levels",
-    "/api/stations/{}": "The DAB+ streaming stations are added, changed and removed with a keyboard in Studio; the screen only shows them",
-    "/api/stations/{}/delete": "The DAB+ streaming stations are added, changed and removed with a keyboard in Studio; the screen only shows them",
+    "/api/stations/{}": "The screen builds this route from /api/stations/ and the number of the station",
+    "/api/stations/{}/delete": "The screen builds this route from /api/stations/ and the number of the station",
     "/api/stations/{}/listen": "Listening to a station, here or on the server computer, is done in Studio; the screen has no audio output and only shows the levels",
     "/api/stations/{}/logo": "Logos are uploaded and shown in Studio; the screen does not draw them",
     "/api/stations/{}/logo/delete": "Logos are uploaded and shown in Studio; the screen does not draw them",
@@ -82,6 +82,7 @@
     "/api/v1/config-transactions/{}/{}": "The screen writes the settings of the catalog, not free configuration"
   },
   "screen_routes_alone": {
+    "/api/stations/": "Change and remove of one station: the number is added on the screen",
     "/api/health": "Check of the server after an update of the screen",
     "/api/auth/pin-login": "Signing in with a PIN belongs to the screen of the equipment",
     "/api/auth/panel": "What the screen needs to know before anybody signs in: PINs, arming from it, the idle time and whether the unit was set up",
@@ -100,13 +101,28 @@
       }
     },
     "StationAlarm": {"in": ["core/streams.hpp"]},
+    "StationFields": {"in": ["core/streams.hpp", "main/ui_streams.cpp"], "left_out": {
+        "fallback_file": "A file of the server computer is chosen in Studio",
+        "loudness": "Loudness correction is set in Studio",
+        "logo_from_stream": "The screen does not draw logos",
+        "sbr": "HE-AAC is offered and chosen in Studio"}},
+    "Levels": {"in": ["core/streams.hpp"], "left_out": {"silent": "Silence is told by the alarm and by where the audio comes from"}},
+    "StationPreview": {"in": ["core/streams.hpp"], "left_out": {
+        "station": "The screen checks the address typed, not a station by its number",
+        "failed": "A stream that gives no audio is shown as silence",
+        "seconds_left": "The check ends by itself and the meters go out"}},
+    "StationLevels": {"in": ["core/streams.hpp"]},
+    "StationLevelsView": {"in": ["core/streams.hpp"], "left_out": {"enabled": "Said by the report of the stations"}},
+    "Ensemble": {"in": ["core/streams.hpp", "main/ui_streams.cpp"]},
+    "SavedMultiplex": {"in": ["core/streams.hpp"]},
     "StationsReport": {
       "in": ["core/streams.hpp"],
       "left_out": {
+        "mode": "The transmission mode is always I",
+        "preview": "The check of a stream is read with the levels",
         "on_air_rf": "Always false: the screen says that there is no radio output",
         "sbr_available": "Only says whether Studio may offer HE-AAC when a station is added or changed, which the screen does not do",
         "encoder": "Which encoder program runs is set up and shown in Studio",
-        "ensemble.id": "The multiplex is named by its label",
         "monitor": "Listening on the server computer is done in Studio",
         "chain.frames": "The state of the multiplexer is shown, not its frame count",
         "events": "The log of source changes is read in Studio"
@@ -225,7 +241,6 @@
     }
   },
   "types_left_out": {
-    "StationFields": "The DAB+ streaming stations are added, changed and removed with a keyboard in Studio; the screen only shows them",
     "LevelCeiling": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "SupervisorService": "The figures of the supervisor service are not shown on the screen yet",
     "DabChain": "The statistics of the DAB chain service are not shown on the screen yet",
