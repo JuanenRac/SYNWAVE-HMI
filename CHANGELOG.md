@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Parity with SYNWAVE-STUDIO: the ceiling of the output level is listed as left out of the screen, with the reason.
 - **Stations and audio inputs on the screen.** A new page lists the stations with the source each one uses, to choose after a question (the server decides who may), and the audio inputs with their state, a page at a time.
 - **Lists over the USB link.** `VIEW`, `PAGE_REQ` and `PAGE` in the display and in `synwave-hmi-link`: stations, audio inputs and alarms, only shown; a list without an answer is said to be not available, never empty.
 - **Sign in with a PIN.** The server checks it and limits the session; only over HTTPS, kept in memory, signed out after five minutes without a touch. Setting one's own PIN takes the password. Needs a SYNWAVE-SERVER with `SYNWAVE_PANEL_PIN=1`.
