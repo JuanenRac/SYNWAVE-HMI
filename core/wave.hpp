@@ -287,8 +287,10 @@ inline std::vector<DabChannel> parse_dab(std::string_view body) {
                                 const json::Value* protection = at(&sub, "protection");
                                 carried += (carried.empty() ? "" : "  +  ") + wave::number(id.number, 0) + ": " +
                                            said(&sub, "bitrate_kbps", 0, "kbit/s") + ", " + said(&sub, "size_cu", 0, "CU") +
-                                           ", " + said(protection, "profile") + " " + said(protection, "level") + ", @ " +
-                                           said(&sub, "start_cu", 0, "CU");
+                                           ", " + said(protection, "profile") + " " + said(protection, "level");
+                                if (at(&sub, "start_cu") != nullptr) {
+                                    carried += ", @ " + said(&sub, "start_cu", 0, "CU");
+                                }
                             }
                         }
                     }
