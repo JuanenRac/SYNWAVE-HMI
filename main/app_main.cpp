@@ -211,6 +211,11 @@ Actions actions() {
             net::stations(path, body);
         }
     };
+    a.chain_network = [](const NetSettings& wanted) {
+        if (may_write()) {
+            net::chain_network(wanted);
+        }
+    };
     a.edit = [](const edit::Change& wanted) {
         if (may_write()) {
             net::change(wanted);
@@ -427,6 +432,9 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.notices = std::move(s.notices);
     m.power = std::move(s.power);
     m.streams = std::move(s.streams);
+    m.chain_network = std::move(s.chain_network);
+    m.chain_write = static_cast<WritePhase>(s.chain_write);
+    m.chain_answer = std::move(s.chain_answer);
     m.streams_write = static_cast<WritePhase>(s.streams_write);
     m.streams_code = std::move(s.streams_code);
     m.tune_write = static_cast<WritePhase>(s.tune_write);

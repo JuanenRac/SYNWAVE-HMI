@@ -74,6 +74,10 @@ std::optional<edit::Change> g_edit_order;
 int g_edit_write = 0;
 edit::Answer g_edit_answer;
 StreamsView g_streams;
+ChainNetworkView g_chain;
+std::optional<NetSettings> g_chain_order;  // waiting
+int g_chain_write = 0;
+edit::Answer g_chain_answer;
 std::optional<std::pair<std::string, std::string>> g_streams_order;  // path and body, waiting
 int g_streams_write = 0;
 int g_tune_write = 0;
@@ -288,7 +292,7 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::lock_guard<std::mutex> lock(g_lock);
         ask_for = g_history_ask;
     }
-    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 || watched == 9 ? kNoticesMs : (watched == 8 ? kStreamsMs : (watched >= 10 ? kEditMs : kAnalyzerMs)));
+    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 || watched == 9 ? kNoticesMs : (watched == 8 || watched == 12 ? kStreamsMs : (watched >= 10 ? kEditMs : kAnalyzerMs)));
     const std::uint64_t now = now_ms();
     if (watched < 4 || (watched == last.watched && generation == last.generation && (watched != 4 || ask_for == last.asked) &&
                         now - last.at < every)) {
@@ -337,6 +341,13 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
                 g_rds = std::move(rds);
                 g_sources = std::move(sources);
             }
+        }
+    } else if (watched == 12) {
+        const std::string multiplex = ask(s, "/api/v1/dab/multiplex", nullptr, 200);
+        ChainNetworkView chain = parse_chain_network(multiplex, ask(s, "/api/v1/telemetry/dab", nullptr, 200));
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            g_chain = std::move(chain);
         }
     } else if (watched == 8) {
         StreamsView streams = parse_streams(ask(s, "/api/stations", nullptr, 200));
@@ -512,6 +523,25 @@ void run(void*) {
             extra.at = 0;  // the multiplex is read again at once
             continue;
         }
+        std::optional<NetSettings> network;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            network.swap(g_chain_order);
+        }
+        if (network) {
+            edit::Answer result;
+            if (!need_person && !actor.empty()) {
+                const std::string body = chain_network_body(*network, new_command_id(), actor, server_time);
+                result = edit::parse_answer(ask(writer, "/api/v1/dab/multiplex", &body, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_chain_write = result.done ? 2 : 3;
+                g_chain_answer = result;
+            }
+            extra.at = 0;  // what became of it is read at once
+            continue;
+        }
         std::optional<edit::Change> edited;
         {
             const std::lock_guard<std::mutex> lock(g_lock);
@@ -684,7 +714,7 @@ void run(void*) {
             }
         }
         const std::string fm = watched == 1 && !alarms.empty() ? ask(s, "/api/v1/telemetry/fm", nullptr, 200) : std::string();
-        const std::string dab = watched == 2 && !alarms.empty() ? ask(s, "/api/v1/telemetry/dab", nullptr, 200) : std::string();
+        const std::string dab = (watched == 2 || watched == 12) && !alarms.empty() ? ask(s, "/api/v1/telemetry/dab", nullptr, 200) : std::string();
         Details detail = parse_details(system, telemetry, alarms, fm, dab);
         if ((watched == 3 || watched == 11) && !alarms.empty()) {
             detail.equipment = parse_settings(ask(s, "/api/v1/settings", nullptr, 200));
@@ -741,6 +771,10 @@ void configure(const Settings& settings) {
         g_edit_write = 0;
         g_edit_answer = edit::Answer();
         g_streams = StreamsView();
+        g_chain = ChainNetworkView();
+        g_chain_order.reset();
+        g_chain_write = 0;
+        g_chain_answer = edit::Answer();
         g_streams_order.reset();
         g_streams_write = 0;
         g_tune_write = 0;
@@ -790,6 +824,16 @@ void stations(const std::string& path, const std::string& body) {
     g_streams_order = std::make_pair(path, body);
     g_streams_write = 1;
     g_streams_refusal = Refusal();
+}
+
+void chain_network(const NetSettings& wanted) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_chain_write == 1) {
+        return;
+    }
+    g_chain_order = wanted;
+    g_chain_write = 1;
+    g_chain_answer = edit::Answer();
 }
 
 void tune(const std::string& body) {
@@ -950,6 +994,8 @@ Snapshot snapshot(std::uint64_t now) {
     out.list = g_list;
     out.write = g_write_state;
     out.streams_write = g_streams_write;
+    out.chain_write = g_chain_write;
+    out.chain_answer = g_chain_answer;
     out.tune_write = g_tune_write;
     out.edit_write = g_edit_write;
     out.edit_answer = g_edit_answer;
@@ -966,6 +1012,7 @@ Snapshot snapshot(std::uint64_t now) {
         out.sources = g_sources;
         out.level = g_level;
         out.streams = g_streams;
+        out.chain_network = g_chain;
     }
     return out;
 }

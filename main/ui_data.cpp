@@ -818,6 +818,9 @@ void Ui::build_dab() {
     const std::size_t at = channel_tabs(numbers);
     wave_head(false, at);
     wave_cards(false, at, dab_tab_);
+    if (dab_tab_ == 2) {
+        build_chain_network();
+    }
 }
 
 void Ui::show_config(std::size_t group) {

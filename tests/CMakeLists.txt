@@ -92,6 +92,11 @@ add_executable(test_panel_core test_panel_core.cpp)
 target_include_directories(test_panel_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_panel_core COMMAND test_panel_core)
 
+# The network settings of a DAB multiplex and the external encoder of a station.
+add_executable(test_dab_network test_dab_network.cpp)
+target_include_directories(test_dab_network PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_dab_network COMMAND test_dab_network)
+
 # What the screen changes of RDS and of the output level.
 add_executable(test_editing test_editing.cpp)
 target_include_directories(test_editing PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")

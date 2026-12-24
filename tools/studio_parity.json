@@ -76,7 +76,6 @@
     "/api/v1/programme/release": "The programme timetable is edited in Studio",
     "/api/v1/programme/timetable": "The programme timetable is edited in Studio",
     "/api/v1/rds/traffic": "Announcing traffic is an operator task of Studio",
-    "/api/v1/dab/multiplex": "Applying a DAB multiplex to the chain is prepared and confirmed in the Broadcast area of Studio, where it is edited",
     "/api/v1/dab/multiplex/revert": "Applying a DAB multiplex to the chain is prepared and confirmed in the Broadcast area of Studio, where it is edited",
     "/api/v1/configs": "The screen reads the settings of the catalog, not the free configuration",
     "/api/v1/config-transactions": "The screen writes the settings of the catalog, not free configuration",
@@ -142,6 +141,17 @@
       }
     },
     "StationsView": {"in": ["core/streams.hpp"]},
+    "DabMultiplexView": {
+      "in": ["core/dab_network.hpp"],
+      "left_out": {
+        "origin": "Always the simulation: the screen says that there is no radio output",
+        "link": "A chain that does not answer reports no settings in use, which the screen says",
+        "action": "Only the network settings are handed over from the screen",
+        "request_id": "The screen follows the state of the last order",
+        "revision": "Which multiplex is in use is shown in Studio, where it is edited",
+        "can_revert": "Going back to the earlier configuration is done in Studio, where the multiplex is edited"
+      }
+    },
     "Reading": {
       "in": ["core/detail.hpp"],
       "left_out": {
@@ -264,7 +274,7 @@
     "RdsSourceTest": "A data source is tried in Studio, where it is set up",
     "LevelCeiling": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "SupervisorService": "The figures of the supervisor service are not shown on the screen yet",
-    "DabChain": "The statistics of the DAB chain service are not shown on the screen yet",
+    "DabChain": "The statistics of the DAB chain service are not shown on the screen yet; only the network settings in use",
     "Capabilities": "The screen learns whether arming is offered from /api/auth/panel and what the person may do from /api/v1/me",
     "NoticeChannel": "Notice channels are checked in Studio; testing one needs an administrator, whose token the screen is not to hold",
     "NotificationsView": "Notice channels are checked in Studio; testing one needs an administrator, whose token the screen is not to hold",
@@ -276,7 +286,6 @@
     "ServerEvent": "The screen keeps no event log",
     "Snapshot": "Message of the live channel, which the screen does not use",
     "Transaction": "Free configuration transactions are done in Studio",
-    "DabMultiplexView": "Applying a DAB multiplex to the chain is prepared and confirmed in the Broadcast area of Studio, where it is edited",
     "UpdateView": "Updating the server and Studio is done in Studio",
     "Account": "The screen signs in with a token",
     "UserList": "User management is done in Studio",

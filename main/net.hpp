@@ -20,6 +20,7 @@
 #include "monitor.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
+#include "dab_network.hpp"
 #include "streams.hpp"
 
 namespace synwave::hmi::net {
@@ -55,6 +56,9 @@ struct Snapshot {
     StreamsView streams;    // while the streaming tab or the alarms page is open
     int streams_write = 0;  // of the last order that changes the multiplex: as write
     std::string streams_code, streams_field;
+    ChainNetworkView chain_network;  // while the outputs of the DAB page are open
+    int chain_write = 0;             // of the last network order of the DAB chain: as write
+    edit::Answer chain_answer;
     int tune_write = 0;  // of the last order to tune the analyzer: as write
     RenewNote renew_note = RenewNote::None;  // of the last renewal of the time without a reference
     int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
@@ -89,6 +93,8 @@ void history(const HistoryAsk& ask);
 void write(const std::string& key, const std::string& literal, long long generation, bool confirm);
 // Changes the multiplex of streaming stations; called only once a person confirmed it. The server checks who asks.
 void stations(const std::string& path, const std::string& body);
+// Hands network settings to the DAB chain; called only once a person confirmed it. The server checks who asks.
+void chain_network(const NetSettings& wanted);
 // Changes RDS or the level timetable; called only once a person confirmed it. The server checks who asks.
 void change(const edit::Change& change);
 // Where the receiver of the analyzer listens; called only once a person confirmed it.

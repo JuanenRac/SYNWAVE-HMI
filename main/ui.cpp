@@ -353,6 +353,7 @@ void Ui::ask(Question question) {
         case Question::Reset: words = Text::reset_q; break;
         case Question::Source: words = Text::source_q; break;
         case Question::Streams: words = pending_question_; break;
+        case Question::ChainNetwork: words = Text::mx_q_apply; break;
         case Question::Tune: words = Text::tn_question; break;
         case Question::Arm: words = Text::arm_q; break;
         case Question::ClearFault: words = Text::clear_q; break;
@@ -390,6 +391,11 @@ void Ui::ask(Question question) {
                 case Question::Streams:
                     if (actions_.stations) {
                         actions_.stations(pending_key_, pending_literal_);
+                    }
+                    break;
+                case Question::ChainNetwork:
+                    if (actions_.chain_network) {
+                        actions_.chain_network(net_draft_);
                     }
                     break;
                 case Question::Tune:
@@ -477,7 +483,7 @@ void Ui::show(Page page) {
 int Ui::watched() const {
     switch (page_) {
         case Page::Fm: return fm_tab_ == 3 ? 5 : 1;
-        case Page::Dab: return dab_tab_ == 3 ? 6 : 2;
+        case Page::Dab: return dab_tab_ == 3 ? 6 : (dab_tab_ == 2 ? 12 : 2);
         case Page::Config: return 3;
         case Page::History: return 4;
         case Page::Alarms: return 7;
@@ -860,6 +866,11 @@ std::string Ui::page_key() const {
             add(std::to_string(streams_tab_) + std::to_string(s.loaded) + std::to_string(s.enabled) + s.block + s.ensemble + s.chain +
                 std::to_string(s.used_cu) + "/" + std::to_string(s.total_cu) + std::to_string(s.output) + s.setup + std::to_string(s.modified) + s.eid +
                 s.ecc + std::to_string(static_cast<int>(m.streams_write)) + m.streams_code + std::to_string(m.may_change) + std::to_string(editing(m.settings, Editing::Multiplex)) + m.user);
+            add(std::to_string(m.pin_mode) + std::to_string(s.switches.network) + (s.network ? net_literal(*s.network, true) : std::string()));
+            const ChainNetworkView& chain = m.chain_network;
+            add(std::to_string(chain.loaded) + std::to_string(chain.enabled) + std::to_string(chain.can_apply) + std::to_string(chain.takes_network) +
+                chain.state + chain.detail + (chain.in_use ? net_literal(*chain.in_use, true) : std::string()) +
+                std::to_string(static_cast<int>(m.chain_write)) + std::to_string(editing(m.settings, Editing::ChainNetwork)));
             for (const SavedMultiplex& item : s.saved) {
                 add(item.name + std::to_string(item.used_cu));
             }
@@ -868,7 +879,7 @@ std::string Ui::page_key() const {
             }
             for (const StreamStation& station : s.stations) {
                 add(std::to_string(station.id) + station.name + station.on_air + station.title + std::to_string(station.enabled) +
-                    station.codec + std::to_string(station.bitrate) + std::to_string(station.protection));
+                    station.codec + std::to_string(station.bitrate) + std::to_string(station.protection) + station.external_encoder);
                 for (const StationAlarm& alarm : station.alarms) {
                     add(alarm.code + std::to_string(alarm.critical));
                 }
