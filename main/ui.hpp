@@ -32,7 +32,7 @@ enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, 
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams };
 
 struct Network {
     std::string ssid;
@@ -99,6 +99,8 @@ struct Model {
     HistoryView history;    // of the chart asked for
     AnalyzerView analyzer;  // while its tab is open
     StreamsView streams;    // while the streaming tab or the alarms page is open
+    WritePhase streams_write = WritePhase::Idle;  // of the last order that changes the multiplex
+    std::string streams_code, streams_field;      // why it was refused
     Notices notices;        // while the alarms page is open
     ListState list_state = ListState::Idle;  // of the list the open page shows
     ListPage list;
@@ -137,6 +139,8 @@ struct Actions {
     std::function<void(ListKind, std::size_t)> open_list;  // what the open page lists, from which row
     // Once confirmed, and as write: a person signed in or check_code just before.
     std::function<void(const std::string& program, const std::string& source)> select_source;
+    // An order that changes the multiplex of streaming stations; once confirmed, and as write.
+    std::function<void(const std::string& path, const std::string& body)> stations;
     std::function<void(const std::string& user, const std::string& pin)> sign_in;
     std::function<void()> sign_out;
     // `code` is the one-time code of a person with two-step sign in; empty for the others.
@@ -165,8 +169,12 @@ public:
     void show_dab(std::size_t tab);
     // The stations (false) or the audio inputs (true) on the page of the stations.
     void show_stations(bool inputs);
-    // The DAB+ streaming stations, the third tab of that page: only shown.
+    // The multiplex of streaming stations, the third tab of that page.
     void show_streams();
+    // The windows of the multiplex: a station (id below 0 adds one), its name and the saved ones.
+    void station_window(int id);
+    void ensemble_window();
+    void saved_window();
     // The window that signs a person in, or sets their PIN.
     void account_window(bool set);
     // The chart of one of the main quantities (kMainQuantities) over one of the spans (kHistorySpans).
@@ -203,7 +211,18 @@ private:
     void build_alarms();
     void build_stations();
     void build_streams();
-    void meter(lv_obj_t* parent, std::size_t at, bool right);
+    void meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool right,
+               std::vector<std::function<void()>>& into);
+    bool streams_writable() const;
+    void stations_order(const std::string& path, const std::string& body, Text question);
+    void move_station(std::size_t at, int step);
+    lv_obj_t* editor_window(const std::string& title, std::function<void()> accept);
+    lv_obj_t* editor_field(lv_obj_t* body, int cell, const std::string& name, const std::string& value, std::size_t limit, bool number);
+    lv_obj_t* editor_choice(lv_obj_t* body, int cell, const std::string& name, const std::string& options, int chosen);
+    void editor_keys(lv_obj_t* body, lv_obj_t* input, bool number);
+    void hide_editor_keys(lv_obj_t* body);
+    void submit_station();
+    void stream_check(lv_obj_t* body);
     void waterfall();
     std::string station_alarm_words(const StationAlarm& alarm) const;
     void build_setup();
@@ -264,6 +283,7 @@ private:
     Page page_ = Page::Status;
     std::string key_;  // what the page shown was built from
     std::vector<std::function<void()>> live_;
+    std::vector<std::function<void()>> dialog_live_;  // of the window that is open, gone with it
     lv_obj_t* content_ = nullptr;
     lv_obj_t* link_label_ = nullptr;
     lv_obj_t* state_chip_ = nullptr;
@@ -286,6 +306,12 @@ private:
     int config_channel_ = 1;
     bool inputs_tab_ = false;
     bool streams_tab_ = false;
+    Text pending_question_ = Text::mx_q_apply;
+    StreamStation editing_;  // as it was when its window opened
+    lv_obj_t* station_fields_[8] = {};
+    lv_obj_t* station_choices_[4] = {};
+    lv_obj_t* station_enabled_ = nullptr;
+    lv_obj_t* dialog_keys_ = nullptr;
     std::vector<std::uint16_t> waterfall_pixels_;  // of the canvas of the analyzer
     long long waterfall_drawn_ = -1;
     std::size_t list_offset_ = 0;

@@ -203,11 +203,11 @@ ListPage sample_list(ListKind kind) {
 
 // Made-up streaming stations in the shape of the server, one in each state.
 StreamsView sample_streams() {
-    return parse_streams(R"json({"status":"ok","data":{"enabled":true,"report":{"on_air_rf":false,"channel":"5A","encoder":"odr","ensemble":{"id":"4FFF","label":"Simulated"},
-"capacity":{"used":288,"total":864},"chain":{"state":"running","frames":1000},"alarms":[],"stations":[
-{"id":0,"name":"Station One","on_air":"main","title":"Simulated artist - Simulated song","enabled":true,"levels":{"peak_l":-7.5,"peak_r":-8.1,"rms_l":-18.2,"rms_r":-19.0},"alarms":[]},
-{"id":1,"name":"Station Two","on_air":"backup","title":"","enabled":true,"levels":{"peak_l":-0.4,"peak_r":-3.0,"rms_l":-9.0,"rms_r":-12.0},"alarms":[{"code":"BACKUP","severity":"warning"},{"code":"MUX_INPUT","severity":"warning"}]},
-{"id":2,"name":"Station Three","on_air":"silence","title":"","enabled":true,"levels":{"peak_l":null,"peak_r":null,"rms_l":null,"rms_r":null},"alarms":[{"code":"SILENCE","severity":"critical"},{"code":"DEAD_AIR","severity":"warning"},{"code":"ENCODER","severity":"critical"}]},
+    return parse_streams(R"json({"status":"ok","data":{"enabled":true,"report":{"on_air_rf":false,"channel":"5A","encoder":"odr","ensemble":{"id":"4FFF","label":"Simulated","short_label":"Simul","ecc":"E2"},
+"capacity":{"used":288,"total":864},"output":true,"setup":{"name":"Sunday","modified":true},"setups":[{"name":"Sunday","stations":4,"used_cu":288},{"name":"Laboratory","stations":10,"used_cu":720}],"chain":{"state":"running","frames":1000},"alarms":[],"stations":[
+{"id":0,"name":"Station One","on_air":"main","label":"Station One","short_label":"Station","sid":"E501","url":"http://radio.example/one","bitrate_kbps":96,"codec":"dab+","protection":3,"language":10,"genre":10,"title":"Simulated artist - Simulated song","enabled":true,"capacity_units":72,"levels":{"peak_l":-7.5,"peak_r":-8.1,"rms_l":-18.2,"rms_r":-19.0,"hold_l":-5.0,"hold_r":-6.5,"clip_l":false,"clip_r":false},"alarms":[]},
+{"id":1,"name":"Station Two","on_air":"backup","title":"","enabled":true,"capacity_units":72,"levels":{"peak_l":-0.4,"peak_r":-3.0,"rms_l":-9.0,"rms_r":-12.0,"hold_l":0.0,"hold_r":-2.0,"clip_l":true,"clip_r":false},"alarms":[{"code":"BACKUP","severity":"warning"},{"code":"MUX_INPUT","severity":"warning"}]},
+{"id":2,"name":"Station Three","on_air":"silence","title":"","enabled":true,"capacity_units":72,"levels":{"peak_l":null,"peak_r":null,"rms_l":null,"rms_r":null},"alarms":[{"code":"SILENCE","severity":"critical"},{"code":"DEAD_AIR","severity":"warning"},{"code":"ENCODER","severity":"critical"}]},
 {"id":3,"name":"Station Four","on_air":"off","title":"","enabled":false,"levels":null,"alarms":[]}]}}})json");
 }
 
@@ -529,6 +529,22 @@ int main(int argc, char** argv) {
         save(out, head + "streams");
         lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
         save(out, head + "streams-end");
+        Model editing = streaming;
+        editing.may_configure = true;
+        editing.pin_mode = false;
+        editing.user.clear();
+        ui.show_streams();
+        ui.update(editing);
+        save(out, head + "multiplex");
+        editing.streams.preview = editing.streams.stations[0];
+        ui.update(editing);
+        ui.station_window(0);
+        save(out, head + "multiplex-station");
+        ui.ensemble_window();
+        save(out, head + "multiplex-name");
+        ui.saved_window();
+        save(out, head + "multiplex-saved");
+        ui.show_streams();
         Model unset = m;
         unset.streams = parse_streams(R"({"status":"ok","data":{"enabled":false,"report":null}})");
         ui.update(unset);

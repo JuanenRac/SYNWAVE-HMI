@@ -350,6 +350,25 @@ static void streaming_stations_show_what_the_server_said() {
     CHECK(limited.stations.size() == kMaxStations && limited.stations[0].alarms.size() == kMaxStationAlarms);
 }
 
+static void the_multiplex_editor_data() {
+    StreamsView view = parse_streams(answer(
+        "{\"enabled\":true,\"report\":{\"output\":false,\"setup\":{\"name\":\"Sunday\",\"modified\":false},"
+        "\"setups\":[{\"name\":\"Sunday\",\"stations\":1,\"used_cu\":72},7],\"ensemble\":{\"label\":\"T\",\"id\":\"E1C1\",\"ecc\":\"E2\"},"
+        "\"stations\":[{\"id\":2,\"codec\":\"dab\",\"bitrate_kbps\":128,\"protection\":2,\"capacity_units\":116}]}}"));
+    CHECK(view.editable && !view.output && view.setup == "Sunday" && !view.modified && view.eid == "E1C1" && view.saved.size() == 1);
+    CHECK(view.stations[0].codec == "dab" && view.stations[0].capacity_units == 116);
+    CHECK(apply_levels(answer("{\"report\":{\"stations\":[],\"preview\":{\"url\":\"http://a/b\",\"on_air\":\"main\",\"levels\":{\"peak_l\":-9}}}}"), view));
+    CHECK(view.preview && view.preview->url == "http://a/b" && view.preview->peak_left && !view.preview->peak_right);
+    CHECK(apply_levels(answer("{\"report\":{\"stations\":[{\"id\":2,\"levels\":{\"peak_l\":-3,\"hold_l\":-1,\"clip_l\":true}}]}}"), view));
+    CHECK(view.stations[0].peak_left && view.stations[0].hold_left && view.stations[0].clip_left && !view.stations[0].peak_right);
+    // no answer is no level, never the last one
+    CHECK(!apply_levels("", view) && !view.stations[0].peak_left && !view.stations[0].clip_left);
+    const Refusal refused = parse_refusal("{\"status\":\"error\",\"error\":{\"code\":\"INVALID_SCHEMA\",\"details\":{\"code\":\"capacity\",\"field\":\"bitrate_kbps\"}}}");
+    CHECK(!refused.done && refused.code == "capacity" && refused.field == "bitrate_kbps");
+    CHECK(parse_refusal("{\"status\":\"ok\"}").done && !parse_refusal("").done);
+    CHECK(stations_path("/api/stations/3/delete") && !stations_path("/api/v1/me") && !stations_path("/api/stations/../v1"));
+}
+
 static void stream_words_and_meters() {
     CHECK(source_text("main") == Text::st_main && source_text("silence") == Text::w_silence);
     CHECK(source_text("other") == Text::count);
@@ -429,6 +448,7 @@ int main() {
     a_new_start_or_generation_asks_for_the_configuration_again();
     texts_and_numbers();
     streaming_stations_show_what_the_server_said();
+    the_multiplex_editor_data();
     stream_words_and_meters();
     the_waterfall_is_newest_first_and_of_one_tuning();
     std::printf("%s\n", failures == 0 ? "PASS" : "FAIL");

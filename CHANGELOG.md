@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Multiplex editor and level meters on the screen
+
+- The streaming tab makes and changes the multiplex: add, edit, reorder and remove stations (name, address, backup, labels, text, service identifier, programme type, language, DAB+ or DAB, bit rate, protection), rename the ensemble, save, load, copy, delete or empty whole multiplexes, and stop or start the output, with an on-screen keyboard, a confirmation that says what is interrupted and the technician code or a person signed in. A sign in without the permission to configure (also a PIN session) only watches.
+- Broadcast level meters for each station: green, amber and red zones, RMS, held peak and full scale lamp, asked five times each second.
+
 - **The state of the DAB multiplexer is named and translated.** The streaming stations tab showed "Equipment state: running" with the state in English; it now names the multiplexer and says starting, running, with faults or stopped in the eight languages. A state the screen does not know is shown as the server writes it. The fonts already had every glyph (generated again, no change). Host tests and simulator pictures only.
 
 ## [0.0.5] - New screen design, DAB+ streaming stations and analyzer waterfall

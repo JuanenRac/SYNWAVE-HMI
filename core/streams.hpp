@@ -3,9 +3,9 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// The DAB+ streaming stations as SYNWAVE-SERVER reports them (GET /api/stations), only shown: the list, the source of
-// each one, its audio levels and its alarms. They are added and changed in SYNWAVE-STUDIO. What the server does not
-// report stays empty: a station without audio has no level, not a level of zero.
+// The DAB/DAB+ multiplex of streaming stations as SYNWAVE-SERVER reports it (GET /api/stations and, for the meters,
+// GET /api/stations/levels), and the bodies of the orders that change it. What the server does not report stays empty:
+// a station without audio has no level, not a level of zero.
 #pragma once
 
 #include <algorithm>
@@ -32,6 +32,11 @@ struct StationAlarm {
 };
 
 struct StreamStation {
+    std::string label, short_label, sid, url, backup_url, text, codec;
+    int bitrate = -1, protection = -1, genre = -1, language = -1;
+    std::optional<float> hold_left, hold_right;  // dBFS
+    bool clip_left = false, clip_right = false;
+    int capacity_units = -1;  // of its sub-channel, as the station service counts them
     int id = -1;
     std::string name;
     std::string on_air;  // main, backup, file, silence or off
@@ -41,7 +46,21 @@ struct StreamStation {
     std::vector<StationAlarm> alarms;
 };
 
+struct SavedMultiplex {
+    std::string name;
+    int stations = 0;
+    int used_cu = 0;
+};
+
+constexpr std::size_t kMaxSaved = 50;
+
 struct StreamsView {
+    bool editable = false;  // the station service takes changes of the whole multiplex
+    bool output = true;     // the multiplexer is asked to run
+    std::string ensemble_short, eid, ecc;
+    std::string setup;  // the saved multiplex in use, empty without one
+    bool modified = true;
+    std::vector<SavedMultiplex> saved;
     bool loaded = false;   // the server answered
     bool enabled = false;  // it has a station service
     std::string block;     // the DAB block of the multiplex
@@ -51,6 +70,8 @@ struct StreamsView {
     int total_cu = -1;
     std::vector<StationAlarm> alarms;  // of the multiplex itself, not of one station
     std::vector<StreamStation> stations;
+    // a stream being checked before it is part of the multiplex: what is heard of it, for a short while
+    std::optional<StreamStation> preview;
 };
 
 // The words of the screen for where a station takes its audio from; Text::count for one it does not know.
@@ -108,6 +129,18 @@ inline int count_of(const json::Value* object, std::string_view key) {
     return value != nullptr && value->number >= 0 && value->number <= 100000 ? static_cast<int>(value->number) : -1;
 }
 
+inline void levels_into(const json::Value& item, StreamStation& station) {
+    const json::Value* levels = member(&item, "levels", json::Value::Kind::Object);
+    station.peak_left = level_of(levels, "peak_l");
+    station.peak_right = level_of(levels, "peak_r");
+    station.rms_left = level_of(levels, "rms_l");
+    station.rms_right = level_of(levels, "rms_r");
+    station.hold_left = level_of(levels, "hold_l");
+    station.hold_right = level_of(levels, "hold_r");
+    station.clip_left = flag_of(levels, "clip_l") == Flag::Yes;
+    station.clip_right = flag_of(levels, "clip_r") == Flag::Yes;
+}
+
 inline StationAlarm station_alarm(const json::Value& item) {
     return {shown_text(item.string_at("code"), 24), item.string_at("severity") == "critical"};
 }
@@ -136,6 +169,22 @@ inline StreamsView parse_streams(std::string_view body) {
     out.block = shown_text(report->string_at("channel"), 8);
     if (const json::Value* ensemble = detail::member(report, "ensemble", Kind::Object)) {
         out.ensemble = shown_text(ensemble->string_at("label"), 32);
+        out.ensemble_short = shown_text(ensemble->string_at("short_label"), 16);
+        out.eid = shown_text(ensemble->string_at("id"), 8);
+        out.ecc = shown_text(ensemble->string_at("ecc"), 4);
+    }
+    out.editable = detail::member(report, "output", Kind::Boolean) != nullptr;
+    out.output = detail::flag_of(report, "output") != Flag::No;
+    if (const json::Value* setup = detail::member(report, "setup", Kind::Object)) {
+        out.setup = shown_text(setup->string_at("name"), 32);
+        out.modified = detail::flag_of(setup, "modified") != Flag::No;
+    }
+    if (const json::Value* saved = detail::member(report, "setups", Kind::Array)) {
+        for (const json::Value& item : saved->items) {
+            if (out.saved.size() < kMaxSaved && item.kind == Kind::Object) {
+                out.saved.push_back({shown_text(item.string_at("name"), 32), detail::count_of(&item, "stations"), detail::count_of(&item, "used_cu")});
+            }
+        }
     }
     if (const json::Value* chain = detail::member(report, "chain", Kind::Object)) {
         out.chain = shown_text(chain->string_at("state"), 24);
@@ -161,11 +210,20 @@ inline StreamsView parse_streams(std::string_view body) {
         station.on_air = shown_text(item.string_at("on_air"), 16);
         station.title = shown_text(item.string_at("title"), 96);
         station.enabled = detail::flag_of(&item, "enabled") != Flag::No;
-        const json::Value* levels = detail::member(&item, "levels", Kind::Object);
-        station.peak_left = detail::level_of(levels, "peak_l");
-        station.peak_right = detail::level_of(levels, "peak_r");
-        station.rms_left = detail::level_of(levels, "rms_l");
-        station.rms_right = detail::level_of(levels, "rms_r");
+        detail::levels_into(item, station);
+        // what the editor starts from, kept whole: it is sent back only when changed
+        station.label = shown_text(item.string_at("label"), 16);
+        station.short_label = shown_text(item.string_at("short_label"), 8);
+        station.sid = shown_text(item.string_at("sid"), 4);
+        station.url = std::string(item.string_at("url").substr(0, 500));
+        station.backup_url = std::string(item.string_at("backup_url").substr(0, 500));
+        station.text = std::string(item.string_at("text").substr(0, 128));
+        station.codec = shown_text(item.string_at("codec"), 8);
+        station.bitrate = detail::count_of(&item, "bitrate_kbps");
+        station.protection = detail::count_of(&item, "protection");
+        station.capacity_units = detail::count_of(&item, "capacity_units");
+        station.genre = detail::count_of(&item, "genre");
+        station.language = detail::count_of(&item, "language");
         if (const json::Value* alarms = detail::member(&item, "alarms", Kind::Array)) {
             for (const json::Value& alarm : alarms->items) {
                 if (station.alarms.size() < kMaxStationAlarms) {
@@ -176,6 +234,76 @@ inline StreamsView parse_streams(std::string_view body) {
         out.stations.push_back(std::move(station));
     }
     return out;
+}
+
+// The levels of an answer of GET /api/stations/levels put into the stations shown; a station the answer does not name
+// is left with no level. False when it is not such an answer, and then nothing is shown as measured.
+inline bool apply_levels(std::string_view body, StreamsView& view) {
+    using Kind = json::Value::Kind;
+    const auto doc = json::parse(body);
+    const json::Value* list = detail::member(detail::member(detail::data_of(doc), "report", Kind::Object), "stations", Kind::Array);
+    for (StreamStation& station : view.stations) {
+        const json::Value* found = nullptr;
+        for (std::size_t i = 0; list != nullptr && i < list->items.size(); ++i) {
+            if (detail::count_of(&list->items[i], "id") == station.id) {
+                found = &list->items[i];
+            }
+        }
+        if (found == nullptr) {
+            station.peak_left = station.peak_right = station.rms_left = station.rms_right = station.hold_left = station.hold_right = std::nullopt;
+            station.clip_left = station.clip_right = false;
+        } else {
+            detail::levels_into(*found, station);
+        }
+    }
+    view.preview.reset();
+    const json::Value* report = detail::member(detail::data_of(doc), "report", Kind::Object);
+    if (const json::Value* heard = detail::member(report, "preview", Kind::Object)) {
+        StreamStation preview;
+        preview.url = std::string(heard->string_at("url").substr(0, 500));
+        preview.on_air = shown_text(heard->string_at("on_air"), 16);
+        preview.title = shown_text(heard->string_at("title"), 96);
+        detail::levels_into(*heard, preview);
+        view.preview = std::move(preview);
+    }
+    return list != nullptr;
+}
+
+// Why an order was refused: the code and the field the station service gives, else the code of the server.
+struct Refusal {
+    bool done = false;
+    std::string code, field;
+};
+
+inline Refusal parse_refusal(std::string_view body) {
+    using Kind = json::Value::Kind;
+    Refusal out;
+    const auto doc = json::parse(body);
+    if (!doc) {
+        return out;
+    }
+    if (doc->string_at("status") == "ok") {
+        out.done = true;
+        return out;
+    }
+    const json::Value* error = doc->find("error");
+    if (error == nullptr) {
+        return out;
+    }
+    out.code = shown_text(error->string_at("code"), 40);
+    if (const json::Value* details = detail::member(error, "details", Kind::Object)) {
+        if (!details->string_at("code").empty()) {
+            out.code = shown_text(details->string_at("code"), 40);
+        }
+        out.field = shown_text(details->string_at("field"), 40);
+    }
+    return out;
+}
+
+// An order that changes the multiplex goes to one of these paths.
+inline bool stations_path(std::string_view path) {
+    constexpr std::string_view base = "/api/stations";
+    return path.substr(0, base.size()) == base && path.find_first_of(" ?#\r\n") == std::string_view::npos && path.find("..") == std::string_view::npos;
 }
 
 }  // namespace synwave::hmi

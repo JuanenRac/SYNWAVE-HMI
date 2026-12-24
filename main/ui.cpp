@@ -217,6 +217,8 @@ void Ui::close_dialog() {
     if (dialog_ != nullptr) {
         lv_obj_delete_async(dialog_);
         dialog_ = nullptr;
+        dialog_keys_ = nullptr;
+        dialog_live_.clear();
     }
 }
 
@@ -348,6 +350,7 @@ void Ui::ask(Question question) {
         case Question::Restart: words = Text::restart_q; break;
         case Question::Reset: words = Text::reset_q; break;
         case Question::Source: words = Text::source_q; break;
+        case Question::Streams: words = pending_question_; break;
         case Question::Arm: words = Text::arm_q; break;
         case Question::ClearFault: words = Text::clear_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
@@ -379,6 +382,11 @@ void Ui::ask(Question question) {
                 case Question::Install: actions_.install_update(); break;
                 case Question::Restart: actions_.restart(); break;
                 case Question::Reset: actions_.reset(); break;
+                case Question::Streams:
+                    if (actions_.stations) {
+                        actions_.stations(pending_key_, pending_literal_);
+                    }
+                    break;
                 case Question::Source:
                     if (actions_.select_source) {
                         actions_.select_source(pending_key_, pending_literal_);
@@ -494,6 +502,7 @@ void Ui::rebuild() {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* screen = lv_screen_active();
     live_.clear();
+    dialog_live_.clear();
     lv_obj_clean(screen);
     keyboard_ = nullptr;
     dialog_ = nullptr;
@@ -773,12 +782,17 @@ std::string Ui::page_key() const {
             // the streaming stations: what there is; their levels are written live
             const StreamsView& s = m.streams;
             add(std::to_string(streams_tab_) + std::to_string(s.loaded) + std::to_string(s.enabled) + s.block + s.ensemble + s.chain +
-                std::to_string(s.used_cu) + "/" + std::to_string(s.total_cu));
+                std::to_string(s.used_cu) + "/" + std::to_string(s.total_cu) + std::to_string(s.output) + s.setup + std::to_string(s.modified) + s.eid +
+                s.ecc + std::to_string(static_cast<int>(m.streams_write)) + m.streams_code + std::to_string(m.may_configure) + m.user);
+            for (const SavedMultiplex& item : s.saved) {
+                add(item.name + std::to_string(item.used_cu));
+            }
             for (const StationAlarm& alarm : s.alarms) {
                 add(alarm.code);
             }
             for (const StreamStation& station : s.stations) {
-                add(std::to_string(station.id) + station.name + station.on_air + station.title + std::to_string(station.enabled));
+                add(std::to_string(station.id) + station.name + station.on_air + station.title + std::to_string(station.enabled) +
+                    station.codec + std::to_string(station.bitrate) + std::to_string(station.protection));
                 for (const StationAlarm& alarm : station.alarms) {
                     add(alarm.code + std::to_string(alarm.critical));
                 }
@@ -930,6 +944,9 @@ void Ui::live(lv_obj_t* object, std::function<std::pair<std::string, std::uint32
 
 void Ui::refresh_live() {
     for (const auto& write : live_) {
+        write();
+    }
+    for (const auto& write : dialog_live_) {
         write();
     }
 }

@@ -36,7 +36,8 @@ constexpr std::uint32_t kPollMs = 1000;
 constexpr std::uint32_t kHistoryMs = 10000;
 constexpr std::uint32_t kAnalyzerMs = 2000;
 constexpr std::uint32_t kNoticesMs = 5000;
-constexpr std::uint32_t kStreamsMs = 1000;  // the meters of the streaming stations
+constexpr std::uint32_t kStreamsMs = 1000;  // the streaming stations
+constexpr std::uint32_t kLevelsMs = 200;    // and their meters
 constexpr std::uint32_t kPanelMs = 10000;       // how often the settings of the server for the screen are asked
 constexpr std::uint32_t kOrderShownMs = 15000;  // what was said about an order is forgotten after
 
@@ -64,6 +65,9 @@ HistoryView g_history;
 AnalyzerView g_analyzer;
 Notices g_notices;
 StreamsView g_streams;
+std::optional<std::pair<std::string, std::string>> g_streams_order;  // path and body, waiting
+int g_streams_write = 0;
+Refusal g_streams_refusal;
 struct Write {
     std::string key;
     std::string literal;
@@ -339,6 +343,7 @@ void run(void*) {
     int watched_last = 0;
     unsigned panel_of = 0;
     std::uint64_t panel_ms = 0;
+    std::uint64_t levels_at = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(50));
         Settings s;
@@ -439,6 +444,24 @@ void run(void*) {
             const std::lock_guard<std::mutex> lock(g_lock);
             need_person = g_panel.needs_person() && session.token.empty();
         }
+        std::optional<std::pair<std::string, std::string>> change;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            change.swap(g_streams_order);
+        }
+        if (change) {
+            Refusal result;
+            if (!need_person && !actor.empty() && stations_path(change->first)) {
+                result = parse_refusal(ask(writer, change->first.c_str(), &change->second, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_streams_write = result.done ? 2 : 3;
+                g_streams_refusal = result;
+            }
+            extra.at = 0;  // the multiplex is read again at once
+            continue;
+        }
         if (login) {
             account(s, *login, generation);
             last_poll = 0;
@@ -493,6 +516,15 @@ void run(void*) {
         }
         if (!who.actor.empty() && !who.audit_only()) {
             read_extra(s, generation, watched, server_time, extra);
+            // the meters, much faster than the rest
+            if (watched == 8 && asked - levels_at >= kLevelsMs) {
+                levels_at = asked;
+                const std::string body = ask(s, "/api/stations/levels", nullptr, 200);
+                const std::lock_guard<std::mutex> lock(g_lock);
+                if (generation == g_generation) {
+                    apply_levels(body, g_streams);
+                }
+            }
         }
         if (generation == seen && watched == watched_last && turn == listed && asked - last_poll < kPollMs) {
             continue;
@@ -611,6 +643,9 @@ void configure(const Settings& settings) {
         g_analyzer = AnalyzerView();
         g_notices = Notices();
         g_streams = StreamsView();
+        g_streams_order.reset();
+        g_streams_write = 0;
+        g_streams_refusal = Refusal();
         g_order.reset();
         g_order_state = 0;
         g_order_why.clear();
@@ -635,6 +670,16 @@ void open_list(ListKind kind, std::size_t offset) {
     g_list = ListPage();
     g_list_state = kind == ListKind::None ? ListState::Idle : ListState::Waiting;
     ++g_list_turn;
+}
+
+void stations(const std::string& path, const std::string& body) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_streams_write == 1) {
+        return;
+    }
+    g_streams_order = std::make_pair(path, body);
+    g_streams_write = 1;
+    g_streams_refusal = Refusal();
 }
 
 void select_source(const std::string& program, const std::string& source) {
@@ -782,6 +827,9 @@ Snapshot snapshot(std::uint64_t now) {
     out.list_state = g_list_state;
     out.list = g_list;
     out.write = g_write_state;
+    out.streams_write = g_streams_write;
+    out.streams_code = g_streams_refusal.code;
+    out.streams_field = g_streams_refusal.field;
     out.write_why = g_write_why;
     if (out.linked) {
         out.detail = g_detail;
