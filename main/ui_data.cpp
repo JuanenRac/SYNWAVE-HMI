@@ -82,7 +82,7 @@ void Ui::line(lv_obj_t* parent, const std::string& name, const std::string& valu
 }
 
 // One reading of the first page: its name, its value and what has to be said about it. A missing one is a dash.
-void Ui::reading_tile(lv_obj_t* parent, const char* id) {
+void Ui::reading_tile(lv_obj_t* parent, const char* id, Text short_name) {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* box = lv_obj_create(parent);
     for (std::size_t at = 0; at < kMainCount; ++at) {
@@ -102,7 +102,7 @@ void Ui::reading_tile(lv_obj_t* parent, const char* id) {
         lv_label_set_long_mode(object, LV_LABEL_LONG_DOT);
         lv_obj_set_size(object, LV_PCT(100), count * lv_font_get_line_height(lv_obj_get_style_text_font(object, LV_PART_MAIN)));
     };
-    lv_obj_t* name = label(box, quantity_name(id, model_.settings.language), 0, colors.muted);
+    lv_obj_t* name = label(box, tr(as_int(short_name)), 0, colors.muted);
     lines(name, 2);
     lv_obj_align(name, LV_ALIGN_TOP_LEFT, 0, -2);
     lv_obj_t* value = label(box, "", 1, colors.text);
@@ -134,13 +134,13 @@ void Ui::build_tiles() {
     const int language = model_.settings.language;
     struct Area {
         std::string title;
-        std::array<const char*, 4> ids;
+        std::array<std::pair<const char*, Text>, 4> readings;
     };
     const Area areas[] = {
-        {group_name("pa", language), {"pa.forward_power", "pa.reflected_power", "pa.vswr", "pa.module_temperature"}},
-        {group_name("psu", language), {"supply.input_voltage", "supply.input_current", "supply.total_power", "pa.drain_voltage"}},
-        {"FM", {"frequency.carrier", "frequency.reference_error", "fm.deviation_peak", "fm.pilot_deviation"}},
-        {"DAB \xC2\xB7 ETI \xC2\xB7 EDI", {"dab.capacity_used", "dab.lost_frames", "dab.edi_lost_packets", "dab.mer"}},
+        {group_name("pa", language), {{"pa.forward_power", Text::tile_fwd}, {"pa.reflected_power", Text::tile_ref}, {"pa.vswr", Text::tile_vswr}, {"pa.module_temperature", Text::tile_temp}}},
+        {group_name("psu", language), {{"supply.input_voltage", Text::tile_vin}, {"supply.input_current", Text::tile_iin}, {"supply.total_power", Text::tile_load}, {"pa.drain_voltage", Text::tile_drain}}},
+        {"FM", {{"frequency.carrier", Text::tile_carrier}, {"frequency.reference_error", Text::tile_referr}, {"fm.deviation_peak", Text::tile_peak}, {"fm.pilot_deviation", Text::tile_pilot}}},
+        {"DAB \xC2\xB7 ETI \xC2\xB7 EDI", {{"dab.capacity_used", Text::tile_cu}, {"dab.lost_frames", Text::tile_eti}, {"dab.edi_lost_packets", Text::tile_edi}, {"dab.mer", Text::tile_mer}}},
     };
     lv_obj_t* grid = row(content_);
     lv_obj_set_style_pad_column(grid, 8, 0);
@@ -162,8 +162,8 @@ void Ui::build_tiles() {
         lv_obj_t* title = label(box, area.title, 0, colors.text);
         lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
         lv_obj_set_size(title, LV_PCT(100), lv_font_get_line_height(lv_obj_get_style_text_font(title, LV_PART_MAIN)));
-        for (const char* id : area.ids) {
-            reading_tile(box, id);
+        for (const auto& reading : area.readings) {
+            reading_tile(box, reading.first, reading.second);
         }
     }
 }

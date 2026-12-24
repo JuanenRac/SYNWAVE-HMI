@@ -228,7 +228,7 @@ private:
     void live(lv_obj_t* object, std::function<std::pair<std::string, std::uint32_t>()> read);
     void refresh_live();
     void build_tiles();
-    void reading_tile(lv_obj_t* parent, const char* id);
+    void reading_tile(lv_obj_t* parent, const char* id, Text short_name);
     void menu_item(lv_obj_t* menu, Page page, Text name, const char* symbol);
     void build_menu(lv_obj_t* screen);
     void reading_line(lv_obj_t* parent, const Reading& reading);
