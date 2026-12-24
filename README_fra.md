@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technologies | C++17, ESP-IDF 5.5 |
 | Cible | Écran tactile ESP32-P4 |
 | Licence | GPL-3.0-or-later |
-| Tests | 30 (`ctest`) |
+| Tests | 31 (`ctest`) |
 
 ## 📡 De quoi il s'agit
 
@@ -73,6 +73,8 @@ Elle atteint le module de calcul par une liaison USB dédiée, choisie par défa
 ## 🔧 Ce qui existe aujourd'hui
 
 Micrologiciel pour un écran ESP32-P4 de 7 pouces (1024 x 600) avec des pages d'état, d'émetteur, d'audio, de DAB, de RDS, d'alarmes, de réseau, de système, de mises à jour et de réglages, cinq thèmes et huit langues ; un cœur C++ testé sur ordinateur avec la règle de fraîcheur, la commande des LED de la façade (avec simulateur) et la liaison USB avec le module de calcul (`USB_PROTOCOL.md`). Il est compilé en CI et ses écrans sont dessinés par un simulateur : il n'a pas été essayé sur un écran, et il n'y a pas encore de pilote pour les vrais bandeaux de LED.
+
+Les réglages RDS, le niveau de sortie avec sa programmation et le multiplex DAB+ se modifient aussi depuis l'écran, chaque sorte de modification ayant son interrupteur dans les réglages. Il faut une personne autorisée à configurer (une session par PIN ne l'est pas), et le serveur refuse un niveau au-dessus de la limite de licence. Essayé seulement avec des tests sur ordinateur et le simulateur.
 
 ## 📸 Captures d'écran
 

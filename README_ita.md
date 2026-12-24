@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnologie | C++17, ESP-IDF 5.5 |
 | Destinazione | Display touch ESP32-P4 |
 | Licenza | GPL-3.0-or-later |
-| Test | 30 (`ctest`) |
+| Test | 31 (`ctest`) |
 
 ## 📡 Che cos'è
 
@@ -73,6 +73,8 @@ Raggiunge il modulo di calcolo con un collegamento USB dedicato, quello predefin
 ## 🔧 Cosa c'è oggi
 
 Firmware per un display ESP32-P4 da 7 pollici (1024 x 600) con pagine di stato, trasmettitore, audio, DAB, RDS, allarmi, rete, sistema, aggiornamenti e impostazioni, cinque temi e otto lingue; un nucleo C++ testato sul computer con la regola di validità temporale, il controllo dei LED del frontale (con simulatore) e il collegamento USB con il modulo di calcolo (`USB_PROTOCOL.md`). È compilato in CI e le sue schermate sono disegnate da un simulatore: non è stato provato su un display e non c'è ancora un driver per le strisce LED reali.
+
+Dallo schermo si modificano anche le impostazioni RDS, il livello di uscita con il suo orario e il multiplex DAB+, ogni tipo di modifica con il proprio interruttore nelle impostazioni. Serve una persona con il permesso di configurare (una sessione con PIN non lo ha) e il server rifiuta un livello oltre il limite di licenza. Provato solo con test su computer e con il simulatore.
 
 ## 📸 Schermate
 
