@@ -63,10 +63,10 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 
 ### 屏幕界面
 
-- 屏幕上唯一的命令是经确认提示后的静音请求；没有任何操作会使能或发射。只有得到确认时，射频才显示为已静音。
+- 未登录时，屏幕只能静音、停止和查看。使用PIN登录的人员可以更改设置；仅当服务器允许时（出厂默认关闭），才能布防，然后按住按钮发射。只有得到确认后，射频才显示为已静音。
 - 经网络连接时使用可读取和静音的用户令牌，绝不使用管理员令牌；未开启时拒绝明文 HTTP。Wi-Fi 密码和令牌保存在未加密的存储中。
 - 从 GitHub 或从发送到屏幕的软件包更新，两种方式默认都关闭，需要有人按下安装，且只接受本项目带签名的更新版本镜像，并可回滚。
-- 页面包括：状态、发射机、音频输入、DAB 复用、RDS、告警与历史、网络与服务器、系统、更新和设置。显示服务器数据的页面会说明服务器未提供哪些内容，绝不自行填补。安装、重启、恢复默认设置和允许明文 HTTP 需要技术员代码并经确认。
+- 页面包括：状态、历史记录、发射机、功率、带射频分析仪的FM和DAB、电台、带节目表与RDS提示的告警、设备设置、网络、带设置向导的系统、更新和屏幕设置。显示服务器数据的页面会说明未报告的内容，绝不补造。安装、重启、恢复设置和启用明文HTTP需要技术员代码和确认。
 
 `docs/PANEL.md`
 
@@ -100,6 +100,18 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
   <img src="docs/screenshots/screen-transmitter.png" alt="发射机" width="70%">
   <br>
   <sub>发射机</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-arm.png" alt="已布防仍静默：按住发射" width="70%">
+  <br>
+  <sub>已布防仍静默：按住发射</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-history.png" alt="读数历史" width="70%">
+  <br>
+  <sub>读数历史</sub>
 </p>
 
 <p align="center">
@@ -154,6 +166,18 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
   <img src="docs/screenshots/screen-alarms.png" alt="告警与历史" width="70%">
   <br>
   <sub>告警与历史</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms-orders.png" alt="登录后确认与清除" width="70%">
+  <br>
+  <sub>登录后确认与清除</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-analyzer.png" alt="射频分析仪（模拟）" width="70%">
+  <br>
+  <sub>射频分析仪（模拟）</sub>
 </p>
 
 <p align="center">

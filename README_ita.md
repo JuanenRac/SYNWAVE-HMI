@@ -63,10 +63,10 @@ Raggiunge il modulo di calcolo con un collegamento USB dedicato, quello predefin
 
 ### Lo schermo
 
-- L'unico comando dello schermo è la richiesta di silenziamento, dopo una domanda; nulla su di esso arma o trasmette. La RF è mostrata silenziata solo quando è confermato.
+- Senza una persona connessa, lo schermo può solo silenziare, fermare e leggere. Chi accede con il PIN modifica le impostazioni e, solo se il server lo consente (disattivato di fabbrica), arma e poi trasmette tenendo premuto un pulsante. La RF risulta silenziata solo a conferma avvenuta.
 - In rete usa il token di un utente che può leggere e silenziare, mai di un amministratore; l'HTTP in chiaro è rifiutato se non viene attivato. La password del Wi-Fi e il token sono conservati in una memoria non cifrata.
 - Gli aggiornamenti da GitHub o da un pacchetto inviato allo schermo sono disattivati per impostazione predefinita, richiedono che qualcuno prema Installa e accettano solo un'immagine firmata e più recente di questo progetto, con ripristino.
-- Le pagine: stato, trasmettitore, ingresso audio, multiplex DAB, RDS, allarmi e cronologia, rete e server, sistema, aggiornamento e impostazioni. Le pagine del server dicono ciò che non indica e non riempiono nulla. Installare, riavviare, ripristinare le impostazioni e consentire l'HTTP in chiaro richiedono un codice tecnico e una conferma.
+- Le sue pagine: stato, cronologia, trasmettitore, potenza, FM e DAB con l'analizzatore RF, stazioni, allarmi con gli avvisi di palinsesto e RDS, impostazioni dell'apparato, rete, sistema con una procedura guidata, aggiornamento e impostazioni. Le pagine del server dicono ciò che non comunica e non riempiono nulla. Installare, riavviare, ripristinare e abilitare l'HTTP in chiaro richiedono un codice tecnico e una conferma.
 
 `docs/PANEL.md`
 
@@ -100,6 +100,18 @@ Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workf
   <img src="docs/screenshots/screen-transmitter.png" alt="Trasmettitore" width="70%">
   <br>
   <sub>Trasmettitore</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-arm.png" alt="Armato, ancora muto: tenere per trasmettere" width="70%">
+  <br>
+  <sub>Armato, ancora muto: tenere per trasmettere</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-history.png" alt="Cronologia di una lettura" width="70%">
+  <br>
+  <sub>Cronologia di una lettura</sub>
 </p>
 
 <p align="center">
@@ -154,6 +166,18 @@ Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workf
   <img src="docs/screenshots/screen-alarms.png" alt="Allarmi e cronologia" width="70%">
   <br>
   <sub>Allarmi e cronologia</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms-orders.png" alt="Riconoscere e cancellare, con accesso" width="70%">
+  <br>
+  <sub>Riconoscere e cancellare, con accesso</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-analyzer.png" alt="Analizzatore RF (simulato)" width="70%">
+  <br>
+  <sub>Analizzatore RF (simulato)</sub>
 </p>
 
 <p align="center">

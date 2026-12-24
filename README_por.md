@@ -63,10 +63,10 @@ Chega ao módulo de computação por uma ligação USB dedicada, a predefinida, 
 
 ### O ecrã
 
-- A única ordem do ecrã é o pedido de silêncio, depois de uma pergunta; nada nele arma nem transmite. A RF só aparece silenciada quando isso está confirmado.
+- Sem ninguém autenticado, o ecrã apenas silencia, para e lê. Quem inicia sessão com o PIN altera ajustes e, só quando o servidor o permite (desligado de fábrica), arma e depois emite mantendo premido um botão. A RF só aparece silenciada quando isso está confirmado.
 - Pela rede usa o token de um utilizador que possa ler e silenciar, nunca de um administrador; o HTTP sem cifra é recusado enquanto não for ligado. A palavra-passe do Wi-Fi e o token ficam numa memória não cifrada.
 - As atualizações a partir do GitHub ou de um pacote enviado ao ecrã vêm desligadas, exigem que alguém carregue em Instalar e só aceitam uma imagem assinada e mais recente deste projeto, com reversão.
-- As páginas: estado, emissor, entrada de áudio, multiplex DAB, RDS, alarmes e histórico, rede e servidor, sistema, atualização e definições. As páginas do servidor dizem o que ele não informa e nada é preenchido. Instalar, reiniciar, repor as definições e permitir HTTP sem cifra exigem um código de técnico e uma confirmação.
+- As suas páginas: estado, histórico, emissor, potência, FM e DAB com o analisador RF, estações, alarmes com avisos de programação e RDS, ajustes do equipamento, rede, sistema com um assistente de instalação, atualizar e ajustes. As páginas do servidor dizem o que este não indica e não inventam nada. Instalar, reiniciar, repor os ajustes e permitir HTTP sem cifra pedem um código de técnico e uma confirmação.
 
 `docs/PANEL.md`
 
@@ -100,6 +100,18 @@ Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow
   <img src="docs/screenshots/screen-transmitter.png" alt="Emissor" width="70%">
   <br>
   <sub>Emissor</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-arm.png" alt="Armado, ainda em silêncio: manter para emitir" width="70%">
+  <br>
+  <sub>Armado, ainda em silêncio: manter para emitir</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-history.png" alt="Histórico de uma leitura" width="70%">
+  <br>
+  <sub>Histórico de uma leitura</sub>
 </p>
 
 <p align="center">
@@ -154,6 +166,18 @@ Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow
   <img src="docs/screenshots/screen-alarms.png" alt="Alarmes e histórico" width="70%">
   <br>
   <sub>Alarmes e histórico</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms-orders.png" alt="Reconhecer e limpar, com sessão" width="70%">
+  <br>
+  <sub>Reconhecer e limpar, com sessão</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-analyzer.png" alt="Analisador RF (simulado)" width="70%">
+  <br>
+  <sub>Analisador RF (simulado)</sub>
 </p>
 
 <p align="center">

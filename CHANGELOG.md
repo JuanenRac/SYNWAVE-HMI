@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README (eight languages): what a person signed in can do from the screen, the history, RF analyzer and notices pages, and their pictures drawn by the screen simulator.
 - **Arm and transmit from the screen.** For a person signed in with a PIN that the server allows (`SYNWAVE_PANEL_ARM=1`, off from the factory): antenna or dummy load after a question, then the summary of the server and a button held for two seconds. Stopping is unchanged.
 - The parity list with Studio says that applying a DAB multiplex to the chain is left to Studio.
 - **History charts** of the six main quantities (1 hour, 24 hours, 7 days), **analyzer tabs** on the FM and DAB pages and **programme and RDS notices** on the alarms page, all only shown; without data they say so.

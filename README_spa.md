@@ -63,10 +63,10 @@ Llega al módulo de cómputo por un enlace USB dedicado, el predeterminado, o le
 
 ### La pantalla
 
-- La única orden de la pantalla es pedir el silencio, tras una pregunta; nada en ella arma ni transmite. La RF solo se muestra silenciada cuando eso está confirmado.
+- Sin nadie identificado, la pantalla solo silencia, para y lee. Una persona que entra con su PIN cambia ajustes y, solo si el servidor lo permite (desactivado de fábrica), arma y después emite manteniendo pulsado un botón. La RF solo se muestra silenciada cuando eso está confirmado.
 - Por la red usa el token de un usuario que pueda leer y silenciar, nunca un administrador; HTTP sin cifrar se rechaza salvo que se active. La contraseña de la Wi-Fi y el token se guardan en una memoria sin cifrar.
 - Las actualizaciones desde GitHub o desde un paquete enviado a la pantalla vienen apagadas, exigen que alguien pulse Instalar y solo admiten una imagen firmada y más nueva de este proyecto, con vuelta atrás.
-- Sus páginas: estado, transmisor, entrada de audio, múltiplex DAB, RDS, alarmas e historial, red y servidor, sistema, actualizar y ajustes. Las páginas que muestran el servidor dicen lo que este no informa y no rellenan nada. Instalar, reiniciar, restablecer los ajustes y permitir HTTP sin cifrar piden un código de técnico y una confirmación.
+- Sus páginas: estado, historial, transmisor, potencia, FM y DAB con el analizador RF, emisoras, alarmas con avisos de programación y RDS, ajustes del equipo, red, sistema con un asistente de puesta en marcha, actualizar y ajustes. Las páginas que muestran el servidor dicen lo que este no informa y no rellenan nada. Instalar, reiniciar, restablecer los ajustes y permitir HTTP sin cifrar piden un código de técnico y una confirmación.
 
 `docs/PANEL.md`
 
@@ -100,6 +100,18 @@ Dibujadas por el simulador de pantalla de este repositorio (`tests/screens`, wor
   <img src="docs/screenshots/screen-transmitter.png" alt="Transmisor" width="70%">
   <br>
   <sub>Transmisor</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-arm.png" alt="Armado y aún en silencio: mantener para emitir" width="70%">
+  <br>
+  <sub>Armado y aún en silencio: mantener para emitir</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-history.png" alt="Historial de una lectura" width="70%">
+  <br>
+  <sub>Historial de una lectura</sub>
 </p>
 
 <p align="center">
@@ -154,6 +166,18 @@ Dibujadas por el simulador de pantalla de este repositorio (`tests/screens`, wor
   <img src="docs/screenshots/screen-alarms.png" alt="Alarmas e historial" width="70%">
   <br>
   <sub>Alarmas e historial</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-alarms-orders.png" alt="Reconocer y borrar, con alguien identificado" width="70%">
+  <br>
+  <sub>Reconocer y borrar, con alguien identificado</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-analyzer.png" alt="Analizador RF (simulado)" width="70%">
+  <br>
+  <sub>Analizador RF (simulado)</sub>
 </p>
 
 <p align="center">

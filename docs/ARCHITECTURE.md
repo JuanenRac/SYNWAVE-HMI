@@ -8,10 +8,10 @@ Flow: Touch display (ESP32-P4) -> SYNWAVE-HMI (host-tested core) -> Compute modu
 
 ## The screen
 
-- The only order on the screen is the request to mute, after a question; nothing on it arms or transmits. The RF is shown as silenced only when that is confirmed.
+- Without a person signed in, the screen only silences, stops and reads. A person signed in with a PIN changes settings and, only where the server is set for it (off from the factory), arms and then transmits by holding a button. The RF is shown as silenced only when that is confirmed.
 - Over the network it uses the token of a user that may read and mute, never an administrator; plain HTTP is refused unless switched on. Wi-Fi password and token are kept in memory that is not encrypted.
 - Updates from GitHub or from a package sent to the screen are both off by default, need a person to press Install and accept only a signed, newer image of this project, with rollback.
-- Its pages: status, transmitter, audio input, DAB multiplex, RDS, alarms and history, network and server, system, update and settings. The pages that show the server say what it does not report, and nothing is filled in. Installing, restarting, resetting the settings and switching plain HTTP on need a technician code and a confirmation.
+- Its pages: status, history, transmitter, power, FM and DAB with the RF analyzer, stations, alarms with programme and RDS notices, equipment settings, network, system with a setup assistant, update and settings. The pages that show the server say what it does not report, and nothing is filled in. Installing, restarting, resetting the settings and switching plain HTTP on need a technician code and a confirmation.
 
 `docs/PANEL.md`
 
