@@ -19,6 +19,7 @@
 #include "lists.hpp"
 #include "lvgl.h"
 #include "monitor.hpp"
+#include "screen_text.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
 #include "tech_code.hpp"
@@ -227,6 +228,9 @@ private:
     void live(lv_obj_t* object, std::function<std::pair<std::string, std::uint32_t>()> read);
     void refresh_live();
     void build_tiles();
+    void reading_tile(lv_obj_t* parent, const char* id, Text short_name);
+    void menu_item(lv_obj_t* menu, Page page, Text name, const char* symbol);
+    void build_menu(lv_obj_t* screen);
     void reading_line(lv_obj_t* parent, const Reading& reading);
     lv_obj_t* card(const std::string& title, std::uint32_t edge);
     void line(lv_obj_t* parent, const std::string& name, const std::string& value, std::uint32_t color);
@@ -254,6 +258,10 @@ private:
     std::vector<std::function<void()>> live_;
     lv_obj_t* content_ = nullptr;
     lv_obj_t* link_label_ = nullptr;
+    lv_obj_t* state_chip_ = nullptr;
+    lv_obj_t* state_dot_ = nullptr;
+    lv_obj_t* state_label_ = nullptr;
+    lv_obj_t* stop_bar_ = nullptr;
     lv_obj_t* keyboard_ = nullptr;
     lv_obj_t* dialog_ = nullptr;
     lv_obj_t* code_fields_[3] = {nullptr, nullptr, nullptr};  // current or only, new, repeated
