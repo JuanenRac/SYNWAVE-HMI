@@ -315,6 +315,7 @@ void Ui::ask(Question question) {
     switch (question) {
         case Question::Mute: break;
         case Question::Stop: words = Text::stop_question; break;
+        case Question::RenewHoldover: words = Text::holdover_renew_q; break;
         case Question::Install: words = Text::upd_question; break;
         case Question::Restart: words = Text::restart_q; break;
         case Question::Reset: words = Text::reset_q; break;
@@ -339,6 +340,7 @@ void Ui::ask(Question question) {
             switch (question) {
                 case Question::Mute: actions_.mute(); break;
                 case Question::Stop: actions_.stop(); break;
+                case Question::RenewHoldover: actions_.renew_holdover(); break;
                 case Question::Install: actions_.install_update(); break;
                 case Question::Restart: actions_.restart(); break;
                 case Question::Reset: actions_.reset(); break;
@@ -535,6 +537,7 @@ std::string Ui::page_key() const {
             add(d.tx_state + d.rf + d.transmit + d.mute_status);
             add(d.unit_state + d.order_kind + d.order_status + d.order_detail);
             add(std::to_string(m.can_stop) + std::to_string(m.stop_failed));
+            add(std::to_string(m.can_renew) + std::to_string(static_cast<int>(m.renew_note)));
             add(std::to_string(static_cast<int>(d.local_lock)) + std::to_string(d.holdover.empty()));
             add(std::to_string(static_cast<int>(d.command_mute)) + std::to_string(static_cast<int>(d.rf_permit)) +
                 std::to_string(static_cast<int>(d.rf_silent)) + std::to_string(d.total_alarms));

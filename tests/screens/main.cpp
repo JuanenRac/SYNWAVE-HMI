@@ -122,6 +122,7 @@ Model sample() {
     m.state = EquipmentState::Transmitting;
     m.can_mute = true;
     m.can_stop = true;
+    m.can_renew = true;
     m.wifi_address = "192.168.0.50";
     m.networks = {{"Studio", -48, true}, {"Workshop", -67, true}, {"Guest", -80, false}};
     m.update = UpdatePhase::Available;

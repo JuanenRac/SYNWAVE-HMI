@@ -368,4 +368,18 @@ inline WriteResult parse_write(std::string_view body) {
     return out;
 }
 
+// What to say of an answer to the renewal of the time without a reference.
+enum class RenewNote { None, DabWaits, NoPeriod, Refused };
+
+inline RenewNote renew_note(std::string_view body) {
+    const WriteResult result = parse_write(body);
+    if (result.done) {
+        return RenewNote::None;
+    }
+    if (result.why.find("dab_needs_reference") != std::string::npos) {
+        return RenewNote::DabWaits;
+    }
+    return result.why.find("period_not_configured") != std::string::npos ? RenewNote::NoPeriod : RenewNote::Refused;
+}
+
 }  // namespace synwave::hmi

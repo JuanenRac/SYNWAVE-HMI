@@ -194,6 +194,20 @@ void Ui::build_transmitter() {
         lv_obj_t* left = lv_obj_get_child(lv_obj_get_child(box, -1), 1);
         as_data(left);
         live(left, [this, &colors] { return std::pair<std::string, std::uint32_t>(model_.detail.holdover, colors.warning); });
+        lv_obj_t* renew = button(box, tr(as_int(Text::holdover_renew)), [this] { ask(Question::RenewHoldover); }, colors.accent,
+                                 colors.on_accent);
+        lv_obj_set_width(renew, LV_PCT(100));
+        if (!model_.can_renew) {
+            lv_obj_add_state(renew, LV_STATE_DISABLED);
+        }
+        if (model_.renew_note != RenewNote::None) {
+            const Text why = model_.renew_note == RenewNote::DabWaits   ? Text::holdover_dab
+                             : model_.renew_note == RenewNote::NoPeriod ? Text::holdover_period
+                                                                        : Text::holdover_refused;
+            lv_obj_t* said = label(box, tr(as_int(why)), 0, colors.warning);
+            lv_label_set_long_mode(said, LV_LABEL_LONG_WRAP);
+            lv_obj_set_width(said, LV_PCT(100));
+        }
     }
 
     lv_obj_t* mute = card(tr(as_int(Text::mute_feedback)), colors.border);

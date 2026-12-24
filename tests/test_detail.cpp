@@ -221,6 +221,9 @@ static void a_change_is_a_command_and_the_answer_is_read() {
     CHECK(settings_command("c", "ana", "", 7, "", "", true).find("changes") == std::string::npos);
     CHECK(parse_write("{\"status\":\"ok\"}").done);
     CHECK(!parse_write("").done && parse_write("").why.empty());
+    CHECK(renew_note("{\"status\":\"ok\"}") == RenewNote::None && renew_note("") == RenewNote::Refused);
+    CHECK(renew_note("{\"status\":\"error\",\"error\":{\"code\":\"INVALID_STATE\",\"details\":{\"reason\":\"dab_needs_reference\"}}}") ==
+          RenewNote::DabWaits);
     const WriteResult refused = parse_write(
         "{\"status\":\"error\",\"error\":{\"code\":\"INVALID_STATE\",\"details\":{\"errors\":[{\"reason\":\"only with RF off\"}]}}}");
     CHECK(!refused.done && refused.why == "INVALID_STATE: only with RF off");

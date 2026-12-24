@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "config_form.hpp"
 #include "detail.hpp"
 #include "led_effects.hpp"
 #include "lvgl.h"
@@ -25,7 +26,7 @@ namespace synwave::hmi {
 enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings };
 
 // What is asked before it is done. All but the mute and the stop also need the technician code first.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover };
 
 struct Network {
     std::string ssid;
@@ -52,6 +53,8 @@ struct Model {
     bool can_mute = false;
     bool can_stop = false;     // the token may ask the server to stop and disarm
     bool stop_failed = false;  // the server did not take the last request to mute or stop
+    bool can_renew = false;    // the token may renew the time without a reference
+    RenewNote renew_note = RenewNote::None;
     std::string wifi_address;
     std::string cable_text;
     std::vector<Network> networks;
@@ -80,6 +83,7 @@ struct Model {
 struct Actions {
     std::function<void()> mute;
     std::function<void()> stop;
+    std::function<void()> renew_holdover;  // once confirmed
     // A setting of the equipment (`literal` is its value as JSON writes it), or with an empty key the values before the last
     // change. Allowed once by check_code, like install_update.
     std::function<void(const std::string& key, const std::string& literal, long long generation, bool confirm)> write;

@@ -255,6 +255,11 @@ enum class Text : std::size_t {
     holdover_left,
     w_clock,
     w_short_label,
+    holdover_renew,
+    holdover_renew_q,
+    holdover_dab,
+    holdover_period,
+    holdover_refused,
     count
 };
 
@@ -507,6 +512,11 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"holdover_left", {"Time left without a reference", "Tiempo restante sin referencia", "Verbleibende Zeit ohne Referenz", "Temps restant sans référence", "Tempo rimasto senza riferimento", "基準なしでの残り時間", "无基准时的剩余时间", "Tempo restante sem referência"}},
     {"w_clock", {"Clock time", "Hora", "Uhrzeit", "Heure", "Ora", "時刻", "时钟时间", "Hora"}},
     {"w_short_label", {"Short label", "Etiqueta corta", "Kurzname", "Libellé court", "Etichetta breve", "短縮ラベル", "短标签", "Etiqueta curta"}},
+    {"holdover_renew", {"Renew the time (FM only)", "Renovar el plazo (solo FM)", "Frist erneuern (nur FM)", "Renouveler le délai (FM seule)", "Rinnova il tempo (solo FM)", "猶予を更新（FM のみ）", "延长时限（仅限 FM）", "Renovar o prazo (só FM)"}},
+    {"holdover_renew_q", {"Start a new period without a reference? FM only. It arms and transmits nothing.", "¿Empezar un nuevo plazo sin referencia? Solo FM. No arma ni emite nada.", "Eine neue Frist ohne Referenz beginnen? Nur FM. Es wird nichts scharfgeschaltet und nichts gesendet.", "Commencer un nouveau délai sans référence ? FM seule. Cela n'arme et n'émet rien.", "Iniziare un nuovo periodo senza riferimento? Solo FM. Non arma e non trasmette nulla.", "基準なしの新しい猶予を始めますか。FM のみです。アームも送信もしません。", "是否开始一个新的无基准时限？仅限 FM。不会解锁，也不会发射。", "Iniciar um novo prazo sem referência? Só FM. Não arma nem emite nada."}},
+    {"holdover_dab", {"DAB is enabled: it waits for the reference.", "DAB está activado: tiene que esperar a la referencia.", "DAB ist eingeschaltet: Es wartet auf die Referenz.", "Le DAB est activé : il attend la référence.", "Il DAB è attivo: deve attendere il riferimento.", "DAB が有効です。基準の復帰を待つ必要があります。", "DAB 已启用：必须等待基准恢复。", "O DAB está ativado: tem de esperar pela referência."}},
+    {"holdover_period", {"No time without a reference is configured.", "No hay ningún plazo sin referencia configurado.", "Es ist keine Frist ohne Referenz eingerichtet.", "Aucun délai sans référence n'est configuré.", "Non è configurato alcun periodo senza riferimento.", "基準なしの猶予が設定されていません。", "未配置无基准时限。", "Não há nenhum prazo sem referência configurado."}},
+    {"holdover_refused", {"The server did not renew the time", "El servidor no renovó el plazo", "Der Server hat die Frist nicht erneuert", "Le serveur n'a pas renouvelé le délai", "Il server non ha rinnovato il tempo", "サーバーは猶予を更新しませんでした", "服务器未延长时限", "O servidor não renovou o prazo"}},
 }};
 
 // An unknown language reads as English.
