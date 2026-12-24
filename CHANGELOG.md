@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - **Stop from the screen.** The transmitter page shows where the equipment is and the last order to arm or activate, and has a button that asks the server to stop and disarm after a question. The screen still does not arm or activate. Host tests and simulator pictures only.
-- The list of parity with Studio says why the screen does not arm, activate or stop the transmitter.
+- The list of parity with Studio says why the screen does not arm or activate the transmitter.
 - **Front LEDs limited to 400 mA.** `led.max_current_ma` is now 400 from the factory and 400 is also the most it takes; a larger value is refused and the factory value stays.
 - Catalog of the screen brought up to SYNWAVE-CORE quantities 1.2: heatsink base temperature, fan running hours, loads switched off to save power and the stored output level ceiling, in eight languages, with their glyphs in the fonts.
 - The list of parity with Studio says why the screen has neither the RF analyzer panel nor the notice channels of Studio.
