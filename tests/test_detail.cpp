@@ -353,6 +353,17 @@ static void streaming_stations_show_what_the_server_said() {
 static void stream_words_and_meters() {
     CHECK(source_text("main") == Text::st_main && source_text("silence") == Text::w_silence);
     CHECK(source_text("other") == Text::count);
+    // the multiplexer is named and its state said in every language; an unknown state is never taken as running
+    CHECK(chain_text("starting") == Text::mux_starting && chain_text("running") == Text::mux_running);
+    CHECK(chain_text("degraded") == Text::mux_degraded && chain_text("stopped") == Text::mux_stopped);
+    CHECK(chain_text("") == Text::count && chain_text("Running") == Text::count && chain_text("waiting") == Text::count);
+    const auto words = [](Text text, int language) { return std::string(kTexts[static_cast<std::size_t>(text)].words[static_cast<std::size_t>(language)]); };
+    CHECK(words(Text::mux_name, 1) == "Multiplexor" && words(Text::mux_running, 1) == "en marcha");
+    for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
+        for (const Text text : {Text::mux_name, Text::mux_starting, Text::mux_running, Text::mux_degraded, Text::mux_stopped}) {
+            CHECK(!words(text, language).empty());
+        }
+    }
     CHECK(station_alarm_text("MUX_INPUT") == Text::al_mux_input && station_alarm_text("NEW") == Text::count);
     CHECK(meter_of(std::nullopt) == 0 && meter_of(-200.0f) == 0 && meter_of(-60.0f) == 0);
     CHECK(meter_of(-30.0f) == 50 && meter_of(0.0f) == 100 && meter_of(12.0f) == 100);

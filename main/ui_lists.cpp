@@ -207,7 +207,13 @@ void Ui::build_streams() {
     said(Text::w_label, s.ensemble);
     said(Text::w_block, s.block);
     said(Text::w_capacity, s.used_cu < 0 || s.total_cu < 0 ? std::string() : std::to_string(s.used_cu) + " / " + std::to_string(s.total_cu) + " CU");
-    said(Text::unit_state, s.chain);
+    // a state the screen knows is said in its language; another one as the server writes it
+    const Text chain = chain_text(s.chain);
+    if (chain == Text::count) {
+        said(Text::mux_name, s.chain);
+    } else {
+        line(head, tr(as_int(Text::mux_name)), tr(as_int(chain)), s.chain == "running" ? colors.text : colors.warning);
+    }
     for (const StationAlarm& alarm : s.alarms) {
         label(head, station_alarm_words(alarm), 0, alarm.critical ? colors.danger : colors.warning);
     }
