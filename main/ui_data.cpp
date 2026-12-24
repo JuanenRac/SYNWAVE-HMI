@@ -91,20 +91,22 @@ void Ui::reading_tile(lv_obj_t* parent, const char* id, Text short_name) {
             bind(box, LV_EVENT_CLICKED, [this, at](lv_obj_t*) { show_history(at, history_span_); });
         }
     }
-    lv_obj_set_size(box, 189, 106);
+    lv_obj_set_size(box, 189, 108);
     lv_obj_set_style_bg_color(box, lv_color_hex(colors.background), 0);
     lv_obj_set_style_border_color(box, lv_color_hex(colors.border), 0);
     lv_obj_set_style_border_width(box, 1, 0);
     lv_obj_set_style_radius(box, 8, 0);
     lv_obj_set_style_pad_all(box, 6, 0);
     lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-    const auto lines = [](lv_obj_t* object, int count) {
+    const auto one_line = [](lv_obj_t* object) {
         lv_label_set_long_mode(object, LV_LABEL_LONG_DOT);
-        lv_obj_set_size(object, LV_PCT(100), count * lv_font_get_line_height(lv_obj_get_style_text_font(object, LV_PART_MAIN)));
+        lv_obj_set_size(object, LV_PCT(100), lv_font_get_line_height(lv_obj_get_style_text_font(object, LV_PART_MAIN)));
     };
     lv_obj_t* name = label(box, tr(as_int(short_name)), 0, colors.muted);
-    lines(name, 2);
-    lv_obj_align(name, LV_ALIGN_TOP_LEFT, 0, -2);
+    // a short name, on one or two lines
+    lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(name, LV_PCT(100));
+    lv_obj_align(name, LV_ALIGN_TOP_LEFT, 0, -3);
     lv_obj_t* value = label(box, "", 1, colors.text);
     live(value, [this, id, value, &colors] {
         const std::string words = tile_of(model_.detail, id, model_.settings.language).value;
@@ -114,9 +116,9 @@ void Ui::reading_tile(lv_obj_t* parent, const char* id, Text short_name) {
         lv_obj_set_style_text_font(value, size.x <= 172 ? &lv_font_montserrat_32 : &synwave_font_latin_s, 0);
         return std::make_pair(words, colors.text);
     });
-    lv_obj_align(value, LV_ALIGN_LEFT_MID, 0, 10);
+    lv_obj_align(value, LV_ALIGN_TOP_LEFT, 0, 41);
     lv_obj_t* said = label(box, "", 0, colors.warning);
-    lines(said, 1);
+    one_line(said);
     live(said, [this, id, &colors] {
         // the dash already says that there is no reading
         if (readings_of(model_.detail, id).empty()) {
@@ -144,7 +146,7 @@ void Ui::build_tiles() {
     };
     lv_obj_t* grid = row(content_);
     lv_obj_set_style_pad_column(grid, 8, 0);
-    lv_obj_set_style_pad_row(grid, 8, 0);
+    lv_obj_set_style_pad_row(grid, 6, 0);
     for (const Area& area : areas) {
         lv_obj_t* box = lv_obj_create(grid);
         lv_obj_set_size(box, 410, LV_SIZE_CONTENT);

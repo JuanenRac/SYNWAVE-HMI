@@ -918,7 +918,8 @@ void Ui::build_status() {
     if (readings) {
         // the state is in the bar; the page is for the readings
         lv_obj_set_style_pad_all(content_, 6, 0);
-        lv_obj_set_style_pad_row(content_, 8, 0);
+        lv_obj_set_style_pad_ver(content_, 4, 0);
+        lv_obj_set_style_pad_row(content_, 6, 0);
     } else {
         const auto state = state_of(model_.state, colors);
         lv_obj_t* banner = lv_obj_create(content_);
