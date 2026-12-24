@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The parity list with Studio says that the DAB+ streaming stations of Studio are not on the screen yet.
 - **A tidier screen, in step with SYNWAVE-STUDIO.** The menu groups the pages by area, each with its icon; the bar on top shows the state of the equipment and the link on every page, with stop and RF mute apart (stop only where the screen may ask for it, both after the same question as before, and also in reach while the code keypad is open); the status page shows the power amplifier, the supply, FM and DAB with ETI and EDI as cards of readings, with a dash for what is missing and simulated data marked. No order or permission changed. Host tests and simulator pictures only.
 - A person signed in with a PIN still changes the settings of the equipment now that the server gives a screen session no `configure` permission (`equipment_settings` of `GET /api/v1/me`).
 - README (eight languages): what a person signed in can do from the screen, the history, RF analyzer and notices pages, and their pictures drawn by the screen simulator.

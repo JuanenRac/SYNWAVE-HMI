@@ -25,6 +25,13 @@
     "help": "Studio has its help; the screen says what is missing on each page"
   },
   "routes_left_out": {
+    "/api/stations": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "/api/stations/monitor": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "/api/stations/{}": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "/api/stations/{}/delete": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "/api/stations/{}/listen": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "/api/stations/{}/logo": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "/api/stations/{}/logo/delete": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
     "/api/v1/transmitter/level-ceiling": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "/api/v1/capabilities": "The screen learns whether arming is offered from /api/auth/panel and what the person may do from /api/v1/me",
     "/api/auth/account": "The screen signs in with a token, not with a user",
@@ -199,6 +206,11 @@
     }
   },
   "types_left_out": {
+    "Station": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "StationAlarm": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "StationFields": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "StationsReport": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
+    "StationsView": "The DAB+ streaming stations (address, logo, listening) are set up with a keyboard in Studio; the screen does not show them yet",
     "LevelCeiling": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "SupervisorService": "The figures of the supervisor service are not shown on the screen yet",
     "DabChain": "The statistics of the DAB chain service are not shown on the screen yet",
