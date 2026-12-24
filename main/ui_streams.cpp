@@ -31,11 +31,10 @@ void as_data(lv_obj_t* object) { lv_obj_set_style_text_font(object, &synwave_fon
 
 constexpr int kTop = 56;  // the bar with stop and mute stays uncovered
 constexpr int BOARD_W = 1024, BOARD_H = 600;
-constexpr std::uint32_t kGreen = 0x27C46B, kAmber = 0xFFB000, kRed = 0xFF2A3C, kFace = 0x101216, kOff = 0x20242C;
-constexpr int kBitrates[] = {32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192};
-constexpr int kMp2[] = {64, 96, 112, 128, 160, 192};
-constexpr int kLanguageCodes[] = {10, 3, 13, 19, 9, 15, 8, 33, 21};
-constexpr const char* kLanguageNames = "Español\nCatalà\nEuskara\nGalego\nEnglish\nFrançais\nDeutsch\nPortuguês\nItaliano";
+constexpr std::uint32_t kMeterGreen = 0x27C46B, kMeterAmber = 0xFFB000, kMeterRed = 0xFF2A3C, kMeterFace = 0x101216, kMeterOff = 0x20242C;
+constexpr int kStationBitrates[] = {32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192};
+constexpr int kStationLanguageCodes[] = {10, 3, 13, 19, 9, 15, 8, 33, 21};
+constexpr const char* kStationLanguageNames = "Español\nCatalà\nEuskara\nGalego\nEnglish\nFrançais\nDeutsch\nPortuguês\nItaliano";
 
 lv_obj_t* box_of(lv_obj_t* parent, int width, int height, std::uint32_t fill) {
     lv_obj_t* object = lv_obj_create(parent);
@@ -62,24 +61,24 @@ void Ui::meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool 
     lv_obj_t* side = label(holder, right ? "R" : "L", 0, colors.muted);
     as_data(side);
     lv_obj_align(side, LV_ALIGN_LEFT_MID, 0, 0);
-    lv_obj_t* track = box_of(holder, 660, 20, kGreen);
+    lv_obj_t* track = box_of(holder, 660, 20, kMeterGreen);
     lv_obj_align(track, LV_ALIGN_LEFT_MID, 28, 0);
     lv_obj_set_style_radius(track, 4, 0);
     lv_obj_set_style_clip_corner(track, true, 0);
-    lv_obj_t* amber = box_of(track, 660 * 15 / 100, 20, kAmber);
+    lv_obj_t* amber = box_of(track, 660 * 15 / 100, 20, kMeterAmber);
     lv_obj_set_pos(amber, 660 * 70 / 100, 0);
-    lv_obj_t* red = box_of(track, 660 * 15 / 100 + 2, 20, kRed);
+    lv_obj_t* red = box_of(track, 660 * 15 / 100 + 2, 20, kMeterRed);
     lv_obj_set_pos(red, 660 * 85 / 100, 0);
-    lv_obj_t* cover = box_of(track, 660, 20, kOff);
+    lv_obj_t* cover = box_of(track, 660, 20, kMeterOff);
     lv_obj_set_pos(cover, 0, 0);
     lv_obj_t* rms = box_of(track, 0, 4, 0xFFFFFF);
     lv_obj_set_pos(rms, 0, 8);
     lv_obj_t* hold = box_of(track, 4, 20, 0xFFFFFF);
     // the marks of the scale, one at each 6 dB
     for (int mark = 1; mark < 10; ++mark) {
-        lv_obj_set_pos(box_of(track, 2, 20, kFace), 660 * mark / 10, 0);
+        lv_obj_set_pos(box_of(track, 2, 20, kMeterFace), 660 * mark / 10, 0);
     }
-    lv_obj_t* lamp = box_of(holder, 22, 18, kOff);
+    lv_obj_t* lamp = box_of(holder, 22, 18, kMeterOff);
     lv_obj_align(lamp, LV_ALIGN_LEFT_MID, 700, 0);
     lv_obj_set_style_radius(lamp, 9, 0);
     lv_obj_t* said = label(holder, "-", 0, colors.text);
@@ -104,7 +103,7 @@ void Ui::meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool 
         } else {
             lv_obj_add_flag(hold, LV_OBJ_FLAG_HIDDEN);
         }
-        lv_obj_set_style_bg_color(lamp, lv_color_hex((right ? station.clip_right : station.clip_left) ? kRed : kOff), 0);
+        lv_obj_set_style_bg_color(lamp, lv_color_hex((right ? station.clip_right : station.clip_left) ? kMeterRed : kMeterOff), 0);
         const std::string words = peak ? wave::number(*peak, 1) + " dBFS" : std::string(tr(as_int(Text::stream_no_level)));
         if (words != lv_label_get_text(said)) {
             lv_obj_set_style_text_font(said, peak ? &synwave_font_latin_s : lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
@@ -405,7 +404,7 @@ void Ui::station_window(int id) {
     station_fields_[3] = editor_field(body, 3, words(Text::mx_f_text), start.text, 128, false);
     std::string rates;
     int chosen = 0, index = 0;
-    for (const int rate : kBitrates) {
+    for (const int rate : kStationBitrates) {
         rates += (index == 0 ? "" : "\n") + std::to_string(rate);
         chosen = rate == start.bitrate ? index : chosen;
         ++index;
@@ -414,10 +413,10 @@ void Ui::station_window(int id) {
     station_choices_[1] = editor_choice(body, 5, "kbit/s", rates, chosen);
     station_choices_[2] = editor_choice(body, 6, words(Text::mx_f_protection), "1\n2\n3\n4", start.protection - 1);
     int language = 0;
-    for (std::size_t i = 0; i < sizeof kLanguageCodes / sizeof kLanguageCodes[0]; ++i) {
-        language = kLanguageCodes[i] == start.language ? static_cast<int>(i) : language;
+    for (std::size_t i = 0; i < sizeof kStationLanguageCodes / sizeof kStationLanguageCodes[0]; ++i) {
+        language = kStationLanguageCodes[i] == start.language ? static_cast<int>(i) : language;
     }
-    station_choices_[3] = editor_choice(body, 7, words(Text::mx_f_language), kLanguageNames, language);
+    station_choices_[3] = editor_choice(body, 7, words(Text::mx_f_language), kStationLanguageNames, language);
     station_fields_[4] = editor_field(body, 8, words(Text::mx_f_short), start.short_label, 8, false);
     station_fields_[5] = editor_field(body, 9, words(Text::mx_f_sid), start.sid, 4, false);
     station_fields_[6] = editor_field(body, 10, words(Text::mx_f_genre), std::to_string(start.genre < 0 ? 0 : start.genre), 2, true);
@@ -511,9 +510,9 @@ void Ui::submit_station() {
         put("genre", std::to_string(genre));
     }
     const std::string codec = lv_dropdown_get_selected(station_choices_[0]) == 1 ? "dab" : "dab+";
-    const int bitrate = kBitrates[lv_dropdown_get_selected(station_choices_[1]) % (sizeof kBitrates / sizeof kBitrates[0])];
+    const int bitrate = kStationBitrates[lv_dropdown_get_selected(station_choices_[1]) % (sizeof kStationBitrates / sizeof kStationBitrates[0])];
     const int protection = static_cast<int>(lv_dropdown_get_selected(station_choices_[2])) + 1;
-    const int language = kLanguageCodes[lv_dropdown_get_selected(station_choices_[3]) % (sizeof kLanguageCodes / sizeof kLanguageCodes[0])];
+    const int language = kStationLanguageCodes[lv_dropdown_get_selected(station_choices_[3]) % (sizeof kStationLanguageCodes / sizeof kStationLanguageCodes[0])];
     const bool enabled = lv_obj_has_state(station_enabled_, LV_STATE_CHECKED);
     if (adding || codec != was.codec) {
         put("codec", json::quote(codec));
