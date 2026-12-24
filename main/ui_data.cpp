@@ -435,8 +435,7 @@ void Ui::build_config() {
                                                          : colors.text);
     }
     if (!model_.code_set) {
-        note(tr(as_int(Text::code_needed)), colors.warning);
-        code_line(content_);
+        code_line(content_);  // says that a code is needed and offers to set it
     }
     if (limits) {
         std::string options;
@@ -451,6 +450,11 @@ void Ui::build_config() {
         const lv_font_t* font = lv_obj_get_style_text_font(link_label_, LV_PART_MAIN);
         lv_obj_set_style_text_font(pick, font, 0);
         lv_obj_set_style_text_font(lv_dropdown_get_list(pick), font, 0);
+        for (lv_obj_t* part : {pick, lv_dropdown_get_list(pick)}) {
+            lv_obj_set_style_bg_color(part, lv_color_hex(colors.background), 0);
+            lv_obj_set_style_text_color(part, lv_color_hex(colors.text), 0);
+            lv_obj_set_style_border_color(part, lv_color_hex(colors.border), 0);
+        }
         bind(pick, LV_EVENT_VALUE_CHANGED, [this](lv_obj_t* object) {
             config_quantity_ = lv_dropdown_get_selected(object);
             build_page();
