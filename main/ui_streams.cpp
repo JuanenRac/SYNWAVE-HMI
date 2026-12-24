@@ -11,7 +11,6 @@
 #include <cstdio>
 #include <string>
 
-#include "board.h"
 #include "json.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
@@ -31,6 +30,7 @@ int as_int(Text id) { return static_cast<int>(id); }
 void as_data(lv_obj_t* object) { lv_obj_set_style_text_font(object, &synwave_font_latin_s, 0); }
 
 constexpr int kTop = 56;  // the bar with stop and mute stays uncovered
+constexpr int BOARD_W = 1024, BOARD_H = 600;
 constexpr std::uint32_t kGreen = 0x27C46B, kAmber = 0xFFB000, kRed = 0xFF2A3C, kFace = 0x101216, kOff = 0x20242C;
 constexpr int kBitrates[] = {32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192};
 constexpr int kMp2[] = {64, 96, 112, 128, 160, 192};
