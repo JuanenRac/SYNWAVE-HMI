@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The list of parity with Studio says why the screen does not arm, activate or stop the transmitter.
 - **Front LEDs limited to 400 mA.** `led.max_current_ma` is now 400 from the factory and 400 is also the most it takes; a larger value is refused and the factory value stays.
 - Catalog of the screen brought up to SYNWAVE-CORE quantities 1.2: heatsink base temperature, fan running hours, loads switched off to save power and the stored output level ceiling, in eight languages, with their glyphs in the fonts.
 - The list of parity with Studio says why the screen has neither the RF analyzer panel nor the notice channels of Studio.
