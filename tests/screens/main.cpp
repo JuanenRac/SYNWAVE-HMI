@@ -117,11 +117,17 @@ Model sample() {
 "started_at":"2030-01-02T10:15:00Z","updated_at":"2030-01-02T10:15:00Z","active":true,"latched":false},
 {"code":"RF_MUTE_UNCONFIRMED","severity":"CRITICAL","source":"server","started_at":"2030-01-01T08:00:00Z",
 "updated_at":"2030-01-01T08:20:00Z","active":false,"latched":true,"acknowledged_by":"maria"}]}})",
-        R"({"status":"ok","data":{"settings":{"input_sample_rate_hz":48000,"input_channels":2,"input_format":"s16",
-"preemphasis_us":50,"fm_enabled":true,"dab_enabled":true,"ensemble.label":"SYNWAVE Lab","ensemble.id":"4FFF",
-"service.4001.label":"Radio One","service.4002.label":"Radio Two","subchannel.1.bitrate_kbps":64,
-"subchannel.5.bitrate_kbps":48,"rds_enabled":true,"rds_ps":"SYNWAVE","rds_radiotext":"Laboratory test signal",
-"rds_pi":11265,"rds_pty":10,"rds_tp":false,"rds_ta":false,"rds_music":true,"rds_level":0.03}}})");
+        R"wave({"status":"ok","data":{"channels":[{"channel":1,"origin":"SIMULATED","quality":"VALID","frequency_hz":100500000,"on_air":true,"input":{"source":"simulated-tone","level_left_dbfs":-12.3,"level_right_dbfs":-12.8,"peak_left_dbfs":-6.3,"peak_right_dbfs":-6.8,"silence":false},"processing":{"preemphasis_us":50,"stereo":true,"limiter":false},"mpx":{"deviation_peak_hz":68210,"power_dbr":-1.5,"pilot_deviation_hz":6750,"pilot_frequency_hz":19000,"rds_deviation_hz":2000},"rds":{"enabled":true,"pi":"2C01","ps":"SYNWAVE","rt":"Laboratory test signal","pty":10,"tp":false,"ta":false,"ms":true,"af_hz":[100500000],"groups_per_second":11.4,"block_error_rate":null}}]}})wave",
+        R"wave({"status":"ok","data":{"channels":[{"channel":1,"origin":"SIMULATED","quality":"VALID","block":"5A","frequency_hz":174928000,"on_air":true,"ensemble":{"eid":"4FFF","ecc":"E1","label":"Simulated","mode":1},"capacity":{"total_cu":864,"used_cu":168},"subchannels":[{"id":0,"size_cu":96,"bitrate_kbps":128,"protection":{"profile":"EEP_A","level":3}}],"services":[{"sid":"4FF1","label":"Simulated 1","kind":"AUDIO","codec":"DAB_PLUS","subchannel_ids":[0],"audio":{"level_left_dbfs":-14.1,"level_right_dbfs":-13.7,"silence":false},"dls":"Simulated service 1","slideshow":false}],"fic":{"fibs":3000,"crc_errors":0},"msc":{"frames":1000,"rs_corrected":0,"rs_uncorrected":0,"au_crc_errors":0},"eti":{"active":true,"frames":1000,"frame_bytes":6144,"fct":0,"fp":0,"crc_errors":0,"lost_frames":0},"edi":{"active":false},"tist":{"present":false},"errors":{"input_underruns":0,"input_losses":0,"late_frames":0}}]}})wave");
+    for (int i = 0; i <= 120 && !m.detail.fm.empty(); ++i) {
+        const int hz = i * 500;
+        const float level = hz > 0 && hz <= 15000 ? -12.0f - static_cast<float>(hz) / 1000.0f
+                            : (hz == 19000 ? -20.0f : (hz >= 23000 && hz <= 53000 ? -32.0f : -70.0f));
+        m.detail.fm[0].spectrum.push_back(level);
+    }
+    if (!m.detail.fm.empty()) {
+        m.detail.fm[0].step_hz = 500;
+    }
     m.detail.server_version = "0.0.0";
     return m;
 }
@@ -190,9 +196,9 @@ int main(int argc, char** argv) {
     Ui ui(sample(), actions);
     ui.start();
 
-    const char* const pages[] = {"status", "transmitter", "power", "audio", "dab", "rds", "alarms",
+    const char* const pages[] = {"status", "transmitter", "power", "fm", "dab", "alarms",
                                  "network", "system", "update", "settings"};
-    constexpr int kPages = 11;
+    constexpr int kPages = 10;
     for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
         Model m = sample();
         m.settings.language = language;
@@ -208,6 +214,20 @@ int main(int argc, char** argv) {
             save(out, head + "power-" + std::string(kPowerParts[part].title));
         }
         ui.show_power(0);
+        ui.show_fm(1);
+        ui.update(m);
+        save(out, head + "fm-audio");
+        ui.show_fm(2);
+        ui.update(m);
+        save(out, head + "fm-rds");
+        ui.show_fm(0);
+        ui.show_dab(1);
+        ui.update(m);
+        save(out, head + "dab-services");
+        ui.show_dab(2);
+        ui.update(m);
+        save(out, head + "dab-outputs");
+        ui.show_dab(0);
         ui.show_server(true);
         ui.update(m);
         save(out, head + "server");

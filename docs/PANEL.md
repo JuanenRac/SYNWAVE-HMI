@@ -7,16 +7,15 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 - **Status**: the state of the equipment (unknown without fresh data) and the main readings (forward and reflected power, VSWR, amplifier temperature, total consumption and carrier frequency) as the server reports them, each marked when it is simulated or not valid and shown as a dash, never as 0, without a value; and the request to mute, after a question. It is the only order the screen sends to the equipment: nothing on it arms or transmits.
 - **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them) and the three mute readings.
 - **PA / Power**: every reading of the amplifier, the power supplies and consumption, the temperatures and fans, and the frequency and reference, by instance.
-- **Audio**, **DAB** and **RDS**: the configuration in force, read only (see below).
+- **FM**: by channel, the signal (frequency, on air, deviations, MPX power and the multiplex spectrum), the audio input (source, levels, silence) and the RDS on air.
+- **DAB**: by channel, the multiplex (block, ensemble, capacity and errors), its services with their sub-channels, levels and programme text, and the ETI, EDI and TIST outputs.
 - **Alarms**: the active alarms first, then the past ones, newest first (20 at most). Acknowledging and clearing are done in SYNWAVE-STUDIO.
 - **Network**: Wi-Fi search, join and forget and the cable address (IP101, DHCP); in its second part the data source (USB link, the default, or the server over the network), the server address, the access token and the pairing with the server. Every password and code field has a button that shows what is typed.
 - **System**: version, board, running time and memory of the screen; health, version and configuration generation of the server; restart and reset of the settings.
 - **Update**: see below.
 - **Settings**: eight languages, five themes (the main one is white, silver, red and black) and the brightness.
 
-The pages of the transmitter, audio, DAB, RDS and alarms need the network server, whatever the data source of the state: the USB link carries only the state and the mute. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. What the server says is simulated is marked as simulated.
-
-The server does not define radio settings yet. The audio, DAB and RDS pages read the configuration in force by the names of the configuration files of SYNWAVE-ENCODER and SYNWAVE-MUX (`input_sample_rate_hz`, `preemphasis_us`, `ensemble.label`, `service.*`, `subchannel.*`, `rds_ps` and so on). This is a draft: a setting with another name is shown as not reported.
+The pages of the transmitter, PA / Power, FM, DAB and alarms need the network server, whatever the data source of the state: the USB link carries only the state and the mute. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. What the server says is simulated is marked as simulated.
 
 ## Protected actions
 
@@ -24,7 +23,7 @@ Installing an update, restarting the screen, resetting its settings and switchin
 
 ## Server over the network
 
-The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second (`/configs` and `GET /api/info` only when the server has restarted or its configuration generation changed) and sends `POST /api/v1/rf/inhibit`. The RF is shown as silenced only when the server says `CONFIRMED`.
+The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second (`/telemetry/fm` or `/telemetry/dab` too while their page is open, `GET /api/info` only when the server has restarted or its configuration generation changed) and sends `POST /api/v1/rf/inhibit`. The RF is shown as silenced only when the server says `CONFIRMED`.
 
 - Give it the token of a user that may read and mute (`operator`), never an administrator.
 - `https` is the default: an address typed without a scheme gets it. The screen connects only to the certificate it was paired with, and a different certificate is refused. SYNWAVE-SERVER speaks plain HTTP on its own computer, so HTTPS needs a TLS proxy in front of it.

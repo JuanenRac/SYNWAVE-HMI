@@ -4,11 +4,8 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // What the pages of the screen show besides the state, read from SYNWAVE-SERVER (GET /api/v1/system, /telemetry,
-// /alarms and /configs). It is shown only, never acted on. What the server does not report stays empty, and the pages
+// /alarms, and /telemetry/fm and /dab while their page is open). It is shown only, never acted on. What the server does not report stays empty, and the pages
 // say so: nothing is filled in.
-//
-// The server does not interpret the settings of its configuration (docs/API.md of the server). The audio, DAB and RDS
-// pages read them by the names that the configuration files of SYNWAVE-ENCODER and SYNWAVE-MUX use (draft).
 #pragma once
 
 #include <algorithm>
@@ -20,6 +17,7 @@
 #include <vector>
 
 #include "json.hpp"
+#include "wave.hpp"
 
 namespace synwave::hmi {
 
@@ -27,7 +25,6 @@ constexpr std::size_t kMaxShownText = 96;
 constexpr std::size_t kMaxReadings = 256;
 constexpr std::size_t kMaxBlockers = 16;
 constexpr std::size_t kMaxAlarmRows = 20;
-constexpr std::size_t kMaxSettingRows = 64;
 
 struct Reading {
     std::string id;
@@ -70,17 +67,8 @@ struct Details {
     std::vector<AlarmRow> alarms;  // active first, newest first
     int active_alarms = 0;
     int total_alarms = 0;
-    std::vector<std::pair<std::string, std::string>> settings;  // the configuration in force, in the order of the names
-
-    // The value of a setting, or nullptr.
-    const std::string* setting(std::string_view name) const {
-        for (const auto& entry : settings) {
-            if (entry.first == name) {
-                return &entry.second;
-            }
-        }
-        return nullptr;
-    }
+    std::vector<FmChannel> fm;    // read only while the FM page is open
+    std::vector<DabChannel> dab;  // read only while the DAB page is open
 };
 
 // At most `limit` bytes, never cutting a UTF-8 letter; control characters become spaces.
@@ -180,7 +168,7 @@ inline std::string reading_text(std::string_view id, std::string_view unit, cons
 // Each answer is read on its own: one that is missing or not understood leaves its part empty. Without the system
 // answer nothing is valid.
 inline Details parse_details(std::string_view system_body, std::string_view telemetry_body, std::string_view alarms_body,
-                             std::string_view configs_body) {
+                             std::string_view fm_body = {}, std::string_view dab_body = {}) {
     using Kind = json::Value::Kind;
     Details d;
     const auto system = json::parse(system_body);
@@ -269,15 +257,8 @@ inline Details parse_details(std::string_view system_body, std::string_view tele
         }
     }
 
-    const auto configs = json::parse(configs_body);
-    if (const json::Value* settings = detail::member(detail::data_of(configs), "settings", Kind::Object)) {
-        for (const auto& entry : settings->members) {
-            if (d.settings.size() < kMaxSettingRows) {
-                d.settings.emplace_back(shown_text(entry.first), detail::value_text(entry.second));
-            }
-        }
-        std::sort(d.settings.begin(), d.settings.end());
-    }
+    d.fm = parse_fm(fm_body);
+    d.dab = parse_dab(dab_body);
     return d;
 }
 
@@ -307,26 +288,6 @@ inline std::string configuration_of(std::string_view system_body) {
 inline std::string parse_server_version(std::string_view info_body) {
     const auto doc = json::parse(info_body);
     return doc ? shown_text(doc->string_at("version"), 24) : std::string();
-}
-
-// The programme identification of RDS is a hexadecimal code; a whole number is shown as one.
-inline std::string shown_pi(const std::string& value) {
-    if (value.empty() || value.size() > 5) {
-        return value;
-    }
-    unsigned long number = 0;
-    for (char c : value) {
-        if (c < '0' || c > '9') {
-            return value;
-        }
-        number = number * 10 + static_cast<unsigned long>(c - '0');
-    }
-    if (number > 0xFFFF) {
-        return value;
-    }
-    char text[8];
-    std::snprintf(text, sizeof text, "%04lX", number);
-    return text;
 }
 
 // "d h min" of a time in seconds.

@@ -351,7 +351,20 @@ void Ui::show_power(std::size_t part) {
     show(Page::Power);
 }
 
+void Ui::show_fm(std::size_t tab) {
+    fm_tab_ = tab;
+    show(Page::Fm);
+}
+
+void Ui::show_dab(std::size_t tab) {
+    dab_tab_ = tab;
+    show(Page::Dab);
+}
+
 void Ui::show(Page page) {
+    if (actions_.watch) {
+        actions_.watch(page == Page::Fm ? 1 : (page == Page::Dab ? 2 : 0));
+    }
     if (page_ == Page::Update && page != Page::Update && model_.update == UpdatePhase::Waiting && actions_.receive) {
         actions_.receive(false);
     }
@@ -398,13 +411,13 @@ void Ui::rebuild() {
     lv_obj_set_pos(menu, 0, kBar);
     lv_obj_set_size(menu, kMenu, BOARD_H - kBar);
     lv_obj_set_style_pad_all(menu, 6, 0);
-    lv_obj_set_style_pad_row(menu, 4, 0);
+    lv_obj_set_style_pad_row(menu, 5, 0);
     lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
     const std::pair<Page, Text> pages[] = {
         {Page::Status, Text::nav_home},     {Page::Transmitter, Text::nav_tx}, {Page::Power, Text::nav_pa},
-        {Page::Audio, Text::nav_audio},
-        {Page::Dab, Text::nav_dab},         {Page::Rds, Text::nav_rds},        {Page::Alarms, Text::nav_alarms},
+        {Page::Fm, Text::nav_fm},
+        {Page::Dab, Text::nav_dab},         {Page::Alarms, Text::nav_alarms},
         {Page::Network, Text::nav_network}, {Page::System, Text::nav_system},  {Page::Update, Text::nav_update},
         {Page::Settings, Text::nav_settings}};
     for (const auto& entry : pages) {
@@ -413,7 +426,7 @@ void Ui::rebuild() {
                                 here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
         lv_obj_set_style_text_font(lv_obj_get_child(item, 0), font_of(model_.settings.language, 0), 0);
         lv_obj_set_style_pad_all(item, 4, 0);
-        lv_obj_set_size(item, LV_PCT(100), 44);
+        lv_obj_set_size(item, LV_PCT(100), 48);
     }
 
     content_ = lv_obj_create(screen);
@@ -474,12 +487,25 @@ std::string Ui::page_key() const {
             break;
         case Page::Power:
         case Page::Transmitter:
-        case Page::Audio:
+        case Page::Fm:
         case Page::Dab:
-        case Page::Rds:
         case Page::Alarms: {
             const Details& d = m.detail;
-            add(std::to_string(power_part_));
+            add(std::to_string(power_part_) + std::to_string(fm_tab_) + std::to_string(dab_tab_) + std::to_string(channel_));
+            // which channels, cards and lines there are; what they say is written live
+            const auto shape = [&add](const std::vector<WaveCard>& cards) {
+                for (const WaveCard& card : cards) {
+                    add(card.of + std::to_string(card.lines.size()));
+                }
+            };
+            for (const FmChannel& c : d.fm) {
+                add(std::to_string(c.number) + std::to_string(c.spectrum.empty()));
+                shape(fm_tab_ == 0 ? c.signal : (fm_tab_ == 1 ? c.audio : c.rds));
+            }
+            for (const DabChannel& c : d.dab) {
+                add(std::to_string(c.number));
+                shape(dab_tab_ == 0 ? c.multiplex : (dab_tab_ == 1 ? c.services : c.outputs));
+            }
             add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(d.valid) + std::to_string(d.simulated));
             add(d.tx_state + d.rf + d.transmit + d.mute_status);
             add(std::to_string(static_cast<int>(d.command_mute)) + std::to_string(static_cast<int>(d.rf_permit)) +
@@ -492,9 +518,6 @@ std::string Ui::page_key() const {
             }
             for (const AlarmRow& a : d.alarms) {
                 add(a.code + a.severity + a.updated + a.acknowledged_by + std::to_string(a.active) + std::to_string(a.latched));
-            }
-            for (const auto& setting : d.settings) {
-                add(setting.first + "=" + setting.second);
             }
             break;
         }
@@ -544,9 +567,8 @@ void Ui::build_page() {
         case Page::Status: build_status(); break;
         case Page::Transmitter: build_transmitter(); break;
         case Page::Power: build_power(); break;
-        case Page::Audio: build_audio(); break;
+        case Page::Fm: build_fm(); break;
         case Page::Dab: build_dab(); break;
-        case Page::Rds: build_rds(); break;
         case Page::Alarms: build_alarms(); break;
         case Page::Network: build_network(); break;
         case Page::System: build_system(); break;
@@ -559,20 +581,20 @@ void Ui::build_page() {
 }
 
 void Ui::live(lv_obj_t* object, std::function<std::pair<std::string, std::uint32_t>()> read) {
-    live_.emplace_back(object, std::move(read));
-    const auto now = live_.back().second();
-    lv_label_set_text(object, now.first.c_str());
-    lv_obj_set_style_text_color(object, lv_color_hex(now.second), 0);
+    live_.push_back([object, read = std::move(read)] {
+        const auto now = read();
+        // LVGL draws again whatever is set, so only what changed is set
+        if (now.first != lv_label_get_text(object)) {
+            lv_label_set_text(object, now.first.c_str());
+        }
+        lv_obj_set_style_text_color(object, lv_color_hex(now.second), 0);
+    });
+    live_.back()();
 }
 
 void Ui::refresh_live() {
-    for (const auto& entry : live_) {
-        const auto now = entry.second();
-        // LVGL draws again whatever is set, so only what changed is set
-        if (now.first != lv_label_get_text(entry.first)) {
-            lv_label_set_text(entry.first, now.first.c_str());
-        }
-        lv_obj_set_style_text_color(entry.first, lv_color_hex(now.second), 0);
+    for (const auto& write : live_) {
+        write();
     }
 }
 

@@ -42,6 +42,7 @@ std::uint64_t g_report_ms = 0;
 NetMute g_mute = NetMute::None;
 Identity g_identity;
 std::atomic<bool> g_mute_asked{false};
+std::atomic<int> g_watch{0};
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time() / 1000); }
 
@@ -127,11 +128,11 @@ std::string new_command_id() {
 void run(void*) {
     unsigned seen = 0;
     std::string server_time;
-    // the configuration and the version of the server: asked again only when they can have changed
-    std::string configs;
+    // the version of the server: asked again only when it can have changed
     std::string version;
-    std::string configs_of;
+    std::string version_of;
     std::uint64_t last_poll = 0;
+    int watched_last = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(50));
         Settings s;
@@ -156,10 +157,12 @@ void run(void*) {
             continue;
         }
         const std::uint64_t asked = now_ms();
-        if (generation == seen && asked - last_poll < kPollMs) {
+        const int watched = g_watch;
+        if (generation == seen && watched == watched_last && asked - last_poll < kPollMs) {
             continue;
         }
         seen = generation;
+        watched_last = watched;
         last_poll = asked;
         if (who.actor.empty()) {
             who = parse_identity(ask(s, "/api/v1/me", nullptr, 200));
@@ -181,15 +184,16 @@ void run(void*) {
             server_time = answer_time(system);
         }
         if (!alarms.empty()) {
-            // the server, its start and the generation of its configuration
+            // the server and its start
             const std::string key = std::to_string(generation) + "/" + configuration_of(system);
-            if (key != configs_of) {
-                configs = ask(s, "/api/v1/configs", nullptr, 200);
+            if (key != version_of) {
                 version = parse_server_version(ask(s, "/api/info", nullptr, 200));
-                configs_of = configs.empty() ? std::string() : key;
+                version_of = version.empty() ? std::string() : key;
             }
         }
-        Details detail = parse_details(system, telemetry, alarms, configs);
+        const std::string fm = watched == 1 && !alarms.empty() ? ask(s, "/api/v1/telemetry/fm", nullptr, 200) : std::string();
+        const std::string dab = watched == 2 && !alarms.empty() ? ask(s, "/api/v1/telemetry/dab", nullptr, 200) : std::string();
+        Details detail = parse_details(system, telemetry, alarms, fm, dab);
         detail.server_version = version;
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation != g_generation) {
@@ -238,6 +242,8 @@ void start(const Settings& settings) {
 }
 
 void mute() { g_mute_asked = true; }
+
+void watch(int what) { g_watch = what; }
 
 std::string read_fingerprint(const std::string& server_url) {
     if (!valid_server_url(server_url) || !is_https(server_url)) {

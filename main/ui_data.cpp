@@ -133,19 +133,6 @@ void Ui::reading_line(lv_obj_t* parent, const Reading& reading) {
     });
 }
 
-void Ui::setting_line(lv_obj_t* parent, const std::string& name, const char* key) {
-    const Palette& colors = theme(model_.settings.theme);
-    const std::string* value = model_.detail.setting(key);
-    if (value == nullptr || value->empty()) {
-        line(parent, name, tr(as_int(Text::not_reported)), colors.muted);
-    } else if (*value == "true" || *value == "false") {
-        line(parent, name, tr(as_int(*value == "true" ? Text::yes : Text::word_no)), colors.text);
-    } else {
-        line(parent, name, std::string_view(key) == "rds_pi" ? shown_pi(*value) : *value, colors.text);
-        as_data(lv_obj_get_child(lv_obj_get_child(parent, -1), 1));
-    }
-}
-
 bool Ui::server_page() {
     const Palette& colors = theme(model_.settings.theme);
     if (!model_.server_set) {
@@ -237,81 +224,167 @@ void Ui::build_power() {
     }
 }
 
-void Ui::build_audio() {
+// The parts of a page and, when there is more than one, the channels.
+void Ui::wave_tabs(const std::vector<Text>& names, std::size_t shown, std::function<void(std::size_t)> open) {
     const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* tabs = row(content_);
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const bool here = shown == i;
+        button(tabs, tr(as_int(names[i])), [open, i] { open(i); }, here ? colors.accent : colors.surface,
+               here ? colors.on_accent : colors.text);
+    }
+}
+
+std::size_t Ui::channel_tabs(const std::vector<int>& numbers) {
+    const Palette& colors = theme(model_.settings.theme);
+    if (channel_ >= numbers.size()) {
+        channel_ = 0;
+    }
+    if (numbers.size() > 1) {
+        lv_obj_t* tabs = row(content_);
+        for (std::size_t i = 0; i < numbers.size(); ++i) {
+            const bool here = channel_ == i;
+            button(tabs, std::to_string(numbers[i]),
+                   [this, i] {
+                       channel_ = i;
+                       build_page();
+                   },
+                   here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
+        }
+    }
+    return channel_;
+}
+
+// Which channel is shown, whether its snapshot is good and whether it is simulated.
+void Ui::wave_head(bool fm, std::size_t at) {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* head = label(content_, "", 0, colors.warning);
+    live(head, [this, fm, at, &colors] {
+        const int language = model_.settings.language;
+        const std::size_t count = fm ? model_.detail.fm.size() : model_.detail.dab.size();
+        if (at >= count) {
+            return std::make_pair(std::string(tr(as_int(Text::not_reported))), colors.warning);
+        }
+        const int number = fm ? model_.detail.fm[at].number : model_.detail.dab[at].number;
+        Reading snapshot;
+        snapshot.quality = fm ? model_.detail.fm[at].quality : model_.detail.dab[at].quality;
+        snapshot.hardware = fm ? model_.detail.fm[at].hardware : model_.detail.dab[at].hardware;
+        const std::string note = reading_note(snapshot, language);
+        return std::make_pair(std::string(tr(as_int(Text::w_channel))) + " " + std::to_string(number) +
+                                  (note.empty() ? "" : "  -  " + note),
+                              note.empty() ? colors.muted : colors.warning);
+    });
+}
+
+void Ui::wave_cards(bool fm, std::size_t at, std::size_t tab) {
+    const Palette& colors = theme(model_.settings.theme);
+    // the cards of the model as it is now, or none
+    const auto cards = [this, fm, at, tab]() -> const std::vector<WaveCard>* {
+        if (fm) {
+            if (at >= model_.detail.fm.size()) {
+                return nullptr;
+            }
+            const FmChannel& c = model_.detail.fm[at];
+            return &(tab == 0 ? c.signal : (tab == 1 ? c.audio : c.rds));
+        }
+        if (at >= model_.detail.dab.size()) {
+            return nullptr;
+        }
+        const DabChannel& c = model_.detail.dab[at];
+        return &(tab == 0 ? c.multiplex : (tab == 1 ? c.services : c.outputs));
+    };
+    const std::vector<WaveCard>* now = cards();
+    if (now == nullptr || now->empty()) {
+        note(tr(as_int(Text::not_reported)), colors.muted);
+        return;
+    }
+    for (std::size_t i = 0; i < now->size(); ++i) {
+        const WaveCard& shown = (*now)[i];
+        std::string title = tr(as_int(shown.title));
+        if (!shown.of.empty()) {
+            title += "  " + shown.of;
+        }
+        lv_obj_t* box = card(title, colors.border);
+        for (std::size_t j = 0; j < shown.lines.size(); ++j) {
+            line(box, tr(as_int(shown.lines[j].name)), "-", colors.text);
+            lv_obj_t* value = lv_obj_get_child(lv_obj_get_child(box, -1), 1);
+            live(value, [this, cards, i, j, &colors] {
+                const std::vector<WaveCard>* list = cards();
+                if (list == nullptr || i >= list->size() || j >= (*list)[i].lines.size()) {
+                    return std::make_pair(std::string("-"), colors.muted);
+                }
+                const WaveLine& said = (*list)[i].lines[j];
+                const std::string words = said.word ? std::string(tr(as_int(said.yes ? Text::yes : Text::word_no)))
+                                                    : said.value;
+                return std::make_pair(words, said.warn ? colors.warning : colors.text);
+            });
+        }
+    }
+}
+
+// The multiplex signal as bars, from -80 to 0 dB.
+void Ui::spectrum(std::size_t at) {
+    const Palette& colors = theme(model_.settings.theme);
+    if (at >= model_.detail.fm.size() || model_.detail.fm[at].spectrum.empty()) {
+        return;
+    }
+    lv_obj_t* box = card(tr(as_int(Text::w_spectrum)), colors.border);
+    lv_obj_t* chart = lv_chart_create(box);
+    lv_obj_set_size(chart, LV_PCT(100), 160);
+    lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_range(chart, LV_CHART_AXIS_PRIMARY_Y, -80, 0);
+    lv_chart_set_point_count(chart, static_cast<std::uint32_t>(model_.detail.fm[at].spectrum.size()));
+    lv_chart_set_div_line_count(chart, 5, 7);
+    lv_obj_set_style_bg_color(chart, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_border_color(chart, lv_color_hex(colors.border), 0);
+    lv_obj_set_style_line_color(chart, lv_color_hex(colors.border), LV_PART_MAIN);
+    lv_obj_set_style_size(chart, 0, 0, LV_PART_INDICATOR);
+    lv_chart_series_t* series = lv_chart_add_series(chart, lv_color_hex(colors.accent), LV_CHART_AXIS_PRIMARY_Y);
+    live_.push_back([this, at, chart, series] {
+        if (at >= model_.detail.fm.size()) {
+            return;
+        }
+        const std::vector<float>& levels = model_.detail.fm[at].spectrum;
+        const std::uint32_t points = lv_chart_get_point_count(chart);
+        for (std::uint32_t i = 0; i < points; ++i) {
+            const int level = i < levels.size() ? static_cast<int>(levels[i]) : LV_CHART_POINT_NONE;
+            lv_chart_set_value_by_id(chart, series, i, level);
+        }
+        lv_chart_refresh(chart);
+    });
+    live_.back()();
+}
+
+void Ui::build_fm() {
+    wave_tabs({Text::tab_signal, Text::audio_in, Text::nav_rds}, fm_tab_, [this](std::size_t tab) { show_fm(tab); });
     if (!server_page()) {
         return;
     }
-    note(tr(as_int(Text::config_note)), colors.muted);
-    lv_obj_t* box = card(tr(as_int(Text::audio_in)), colors.border);
-    setting_line(box, tr(as_int(Text::sample_rate)), "input_sample_rate_hz");
-    setting_line(box, tr(as_int(Text::channels)), "input_channels");
-    setting_line(box, tr(as_int(Text::format)), "input_format");
-    setting_line(box, tr(as_int(Text::preemph)), "preemphasis_us");
-    setting_line(box, tr(as_int(Text::fm_path)), "fm_enabled");
-    setting_line(box, tr(as_int(Text::dab_path)), "dab_enabled");
-    // levels and other measurements of the audio, when the server has them
-    lv_obj_t* values = card(tr(as_int(Text::readings)), colors.border);
-    bool any = false;
-    for (const Reading& r : model_.detail.readings) {
-        if (r.id.rfind("fm.audio_", 0) != 0) {
-            continue;
-        }
-        any = true;
-        reading_line(values, r);
+    std::vector<int> numbers;
+    for (const FmChannel& c : model_.detail.fm) {
+        numbers.push_back(c.number);
     }
-    if (!any) {
-        label(values, tr(as_int(Text::not_reported)), 0, colors.muted);
+    const std::size_t at = channel_tabs(numbers);
+    wave_head(true, at);
+    wave_cards(true, at, fm_tab_);
+    if (fm_tab_ == 0) {
+        spectrum(at);
     }
 }
 
 void Ui::build_dab() {
-    const Palette& colors = theme(model_.settings.theme);
+    wave_tabs({Text::tab_multiplex, Text::services, Text::tab_outputs}, dab_tab_,
+              [this](std::size_t tab) { show_dab(tab); });
     if (!server_page()) {
         return;
     }
-    note(tr(as_int(Text::config_note)), colors.muted);
-    lv_obj_t* box = card(tr(as_int(Text::ensemble)), colors.border);
-    setting_line(box, tr(as_int(Text::dab_path)), "dab_enabled");
-    setting_line(box, "label", "ensemble.label");
-    setting_line(box, "id", "ensemble.id");
-    const std::pair<Text, const char*> groups[] = {{Text::services, "service."}, {Text::subchannels, "subchannel."}};
-    for (const auto& group : groups) {
-        lv_obj_t* list = card(tr(as_int(group.first)), colors.border);
-        const std::string_view prefix = group.second;
-        bool any = false;
-        for (const auto& setting : model_.detail.settings) {
-            if (setting.first.rfind(prefix, 0) != 0) {
-                continue;
-            }
-            any = true;
-            line(list, setting.first.substr(prefix.size()), setting.second, colors.text);
-            lv_obj_t* holder = lv_obj_get_child(list, -1);
-            as_data(lv_obj_get_child(holder, 0));
-            as_data(lv_obj_get_child(holder, 1));
-        }
-        if (!any) {
-            label(list, tr(as_int(Text::not_reported)), 0, colors.muted);
-        }
+    std::vector<int> numbers;
+    for (const DabChannel& c : model_.detail.dab) {
+        numbers.push_back(c.number);
     }
-}
-
-void Ui::build_rds() {
-    const Palette& colors = theme(model_.settings.theme);
-    if (!server_page()) {
-        return;
-    }
-    note(tr(as_int(Text::config_note)), colors.muted);
-    lv_obj_t* box = card("", colors.accent);
-    setting_line(box, tr(as_int(Text::rds_on)), "rds_enabled");
-    setting_line(box, tr(as_int(Text::rds_ps)), "rds_ps");
-    setting_line(box, tr(as_int(Text::rds_rt)), "rds_radiotext");
-    setting_line(box, tr(as_int(Text::rds_pi)), "rds_pi");
-    setting_line(box, tr(as_int(Text::rds_pty)), "rds_pty");
-    setting_line(box, tr(as_int(Text::rds_tp)), "rds_tp");
-    setting_line(box, tr(as_int(Text::rds_ta)), "rds_ta");
-    setting_line(box, tr(as_int(Text::rds_ms)), "rds_music");
-    setting_line(box, tr(as_int(Text::level)), "rds_level");
+    const std::size_t at = channel_tabs(numbers);
+    wave_head(false, at);
+    wave_cards(false, at, dab_tab_);
 }
 
 void Ui::build_alarms() {
