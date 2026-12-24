@@ -12,7 +12,7 @@
 
 namespace synwave::hmi {
 
-// A quantity of the catalog and its names, in the order of the languages of the screen.
+// A quantity or a group of the catalog and its names, in the order of the languages of the screen.
 struct QuantityName {
     std::string_view id;
     std::array<const char*, 8> name;
@@ -74,6 +74,18 @@ inline constexpr std::array<QuantityName, 55> kQuantityNames{{
     {"dab.lost_frames", {"Lost frames", "Tramas perdidas", "Verlorene Rahmen", "Trames perdues", "Frame persi", "損失フレーム数", "丢失帧数", "Tramas perdidas"}},
     {"dab.edi_lost_packets", {"EDI packets lost", "Paquetes EDI perdidos", "Verlorene EDI-Pakete", "Paquets EDI perdus", "Pacchetti EDI persi", "EDI損失パケット数", "丢失的EDI数据包", "Pacotes EDI perdidos"}},
     {"dab.mer", {"Modulation error ratio (MER)", "Relación de error de modulación (MER)", "Modulationsfehlerverhältnis (MER)", "Taux d'erreur de modulation (MER)", "Rapporto di errore di modulazione (MER)", "変調誤差比 (MER)", "调制误差比 (MER)", "Razão de erro de modulação (MER)"}},
+}};
+
+inline constexpr std::array<QuantityName, 9> kGroupNames{{
+    {"pa", {"Power amplifier", "Amplificador de potencia", "Leistungsverstärker", "Amplificateur de puissance", "Amplificatore di potenza", "パワーアンプ", "功率放大器", "Amplificador de potência"}},
+    {"psu", {"Power supplies", "Fuentes de alimentación", "Netzteile", "Alimentations", "Alimentatori", "電源ユニット", "电源", "Fontes de alimentação"}},
+    {"supply", {"Equipment supply and consumption", "Alimentación y consumo del equipo", "Geräteversorgung und Verbrauch", "Alimentation et consommation de l'équipement", "Alimentazione e consumi dell'apparato", "装置の電源と消費電力", "设备供电与功耗", "Alimentação e consumo do equipamento"}},
+    {"thermal", {"Temperatures", "Temperaturas", "Temperaturen", "Températures", "Temperature", "温度", "温度", "Temperaturas"}},
+    {"fans", {"Fans", "Ventiladores", "Lüfter", "Ventilateurs", "Ventole", "ファン", "风扇", "Ventoinhas"}},
+    {"frequency", {"Frequency and reference", "Frecuencia y referencia", "Frequenz und Referenz", "Fréquence et référence", "Frequenza e riferimento", "周波数と基準信号", "频率与参考", "Frequência e referência"}},
+    {"fm", {"FM", "FM", "UKW (FM)", "FM", "FM", "FM", "FM（调频）", "FM"}},
+    {"dab", {"DAB", "DAB", "DAB", "DAB", "DAB", "DAB", "DAB", "DAB"}},
+    {"system", {"System", "Sistema", "System", "Système", "Sistema", "システム", "系统", "Sistema"}},
 }};
 
 }  // namespace synwave::hmi

@@ -117,6 +117,9 @@ static void readings_are_marked_and_never_zero() {
     CHECK(absent.value == "-" && absent.warn);
     CHECK(quantity_name("pa.forward_power", 1) == "Potencia directa");
     CHECK(quantity_name("not.known", 1) == "not.known");
+    CHECK(group_name("psu", 1) == "Fuentes de alimentaci\xC3\xB3n");
+    CHECK(in_part(d.readings[0], kPowerParts[0]) && !in_part(d.readings[0], kPowerParts[1]));
+    CHECK(in_part(d.readings[3], kPowerParts[1]) && in_part(d.readings[4], kPowerParts[3]));
 }
 
 static void texts_and_numbers() {

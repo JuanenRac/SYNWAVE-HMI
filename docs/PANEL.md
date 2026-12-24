@@ -5,7 +5,8 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 ## Pages
 
 - **Status**: the state of the equipment (unknown without fresh data) and the main readings (forward and reflected power, VSWR, amplifier temperature, total consumption and carrier frequency) as the server reports them, each marked when it is simulated or not valid and shown as a dash, never as 0, without a value; and the request to mute, after a question. It is the only order the screen sends to the equipment: nothing on it arms or transmits.
-- **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them), the three mute readings and the telemetry.
+- **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them) and the three mute readings.
+- **PA / Power**: every reading of the amplifier, the power supplies and consumption, the temperatures and fans, and the frequency and reference, by instance.
 - **Audio**, **DAB** and **RDS**: the configuration in force, read only (see below).
 - **Alarms**: the active alarms first, then the past ones, newest first (20 at most). Acknowledging and clearing are done in SYNWAVE-STUDIO.
 - **Network**: Wi-Fi search, join and forget and the cable address (IP101, DHCP); in its second part the data source (USB link, the default, or the server over the network), the server address, the access token and the pairing with the server. Every password and code field has a button that shows what is typed.

@@ -208,12 +208,31 @@ void Ui::build_transmitter() {
         lv_label_set_long_mode(said_mute, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(said_mute, LV_PCT(100));
     }
+}
 
-    lv_obj_t* values = card(tr(as_int(Text::readings)), colors.border);
-    for (const Reading& r : d.readings) {
-        reading_line(values, r);
+// The amplifier, the supplies, the temperatures and fans and the frequency: every reading of the server, by part.
+void Ui::build_power() {
+    const Palette& colors = theme(model_.settings.theme);
+    const int language = model_.settings.language;
+    lv_obj_t* tabs = row(content_);
+    for (std::size_t i = 0; i < kPowerParts.size(); ++i) {
+        const bool here = power_part_ == i;
+        lv_obj_t* tab = button(tabs, group_name(kPowerParts[i].title, language), [this, i] { show_power(i); },
+                               here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
+        lv_obj_set_style_text_font(lv_obj_get_child(tab, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
     }
-    if (d.readings.empty()) {
+    if (!server_page()) {
+        return;
+    }
+    lv_obj_t* values = card("", colors.border);
+    bool any = false;
+    for (const Reading& r : model_.detail.readings) {
+        if (in_part(r, kPowerParts[power_part_])) {
+            any = true;
+            reading_line(values, r);
+        }
+    }
+    if (!any) {
         label(values, tr(as_int(Text::not_reported)), 0, colors.muted);
     }
 }
