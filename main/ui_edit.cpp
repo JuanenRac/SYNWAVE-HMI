@@ -818,7 +818,7 @@ std::string Ui::write_words(const std::optional<double>& limit) const {
 void Ui::build_editing_switches() {
     const Palette& colors = theme(model_.settings.theme);
     static constexpr Text kNames[kEditings] = {Text::set_ed_equipment, Text::nav_rds, Text::pw_title, Text::pw_timetable,
-                                               Text::set_ed_multiplex};
+                                               Text::set_ed_multiplex, Text::set_ed_network};
     label(content_, tr(as_int(Text::set_editing)), 1, colors.text);
     lv_obj_t* box = card("", colors.border);
     for (int i = 0; i < kEditings; ++i) {

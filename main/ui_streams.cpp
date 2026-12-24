@@ -207,11 +207,14 @@ void Ui::build_streams() {
         lv_label_set_long_mode(said, LV_LABEL_LONG_DOT);
         lv_obj_set_width(said, LV_PCT(100));
     }
+    if (s.network) {
+        network_summary(head, *s.network);
+    }
     label(head, tr(as_int(Text::stream_software)), 0, colors.muted);
     if (write) {
         // what the server has turned off is not offered; stopping is never refused
         const StationSwitches& on = s.switches;
-        if (!(on.edit && on.ensemble && on.order && on.setups && on.output && on.preview && on.levels)) {
+        if (!(on.edit && on.ensemble && on.order && on.setups && on.output && on.preview && on.levels && on.network)) {
             label(head, tr(as_int(Text::mx_some_off)), 0, colors.warning);
         }
         lv_obj_t* orders = row(head);
@@ -225,6 +228,9 @@ void Ui::build_streams() {
         if (on.setups) {
             action(orders, tr(as_int(Text::mx_saved_list)), [this] { saved_window(); }, false);
         }
+        if (s.network) {
+            action(orders, tr(as_int(Text::dn_title)), [this] { network_open(false); }, false);
+        }
         const bool running = s.output;
         if (running || on.output) {
             action(orders, tr(as_int(running ? Text::mx_stop : Text::mx_start)), [this, running] {
@@ -233,7 +239,7 @@ void Ui::build_streams() {
             }, false);
         }
     } else if (s.editable) {
-        lv_obj_t* why = label(head, tr(as_int(Text::mx_no_right)), 0, colors.warning);
+        lv_obj_t* why = label(head, tr(as_int(model_.pin_mode ? Text::dn_pin : Text::mx_no_right)), 0, colors.warning);
         lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(why, LV_PCT(100));
     }
@@ -278,8 +284,16 @@ void Ui::build_streams() {
         const auto shown = [this, at]() -> const StreamStation* {
             return at < model_.streams.stations.size() ? &model_.streams.stations[at] : nullptr;
         };
-        meter(box, shown, false, live_, 540);
-        meter(box, shown, true, live_, 540);
+        // an external encoder is neither heard nor metered here: where it is listened for, instead
+        const ExternalEncoder external = parse_external(station.external_encoder);
+        if (external.kind.empty()) {
+            meter(box, shown, false, live_, 540);
+            meter(box, shown, true, live_, 540);
+        } else {
+            lv_obj_t* line = row(box);
+            label(line, tr(as_int(Text::mx_f_external)), 0, colors.muted);
+            as_data(label(line, std::string(external_name(external.kind)) + "  " + external.address + ":" + std::to_string(external.port), 0, colors.text));
+        }
         if (!station.alarms.empty()) {
             lv_obj_t* alarms = row(box);
             for (const StationAlarm& alarm : station.alarms) {
@@ -470,12 +484,31 @@ void Ui::station_window(int id) {
     station_fields_[7] = editor_field(body, 11, words(Text::mx_f_backup), start.backup_url, 500, false);
     const StreamsView& s = model_.streams;
     const bool modes = !s.modes_dabplus.empty() || !s.modes_dab.empty();
-    const int lower = modes ? 56 : 0;  // the room of the extra row
+    int lower = modes ? 56 : 0;  // the room of the extra rows
     station_modes_ = nullptr;
     if (modes) {
         station_modes_ = editor_choice(body, 12, words(Text::mx_f_channels), "", 0);
         fill_modes(start);
         bind(station_choices_[0], LV_EVENT_VALUE_CHANGED, [this](lv_obj_t*) { fill_modes(editing_); });
+    }
+    station_external_[0] = station_external_[1] = station_external_[2] = nullptr;
+    if (!s.external_inputs.empty()) {
+        const int cell = modes ? 14 : 12;
+        const ExternalEncoder external = parse_external(start.external_encoder);
+        std::string kinds = words(Text::word_no);
+        int picked = 0;
+        for (std::size_t i = 0; i < s.external_inputs.size(); ++i) {
+            kinds += std::string("\n") + external_name(s.external_inputs[i]);
+            picked = s.external_inputs[i] == external.kind ? static_cast<int>(i) + 1 : picked;
+        }
+        station_external_[0] = editor_choice(body, cell, words(Text::dn_ext_field), kinds, picked);
+        station_external_[1] = editor_field(body, cell + 1, words(Text::dn_address), external.address, 15, false);
+        station_external_[2] = editor_field(body, cell + 2, words(Text::dn_port), std::to_string(external.port), 5, true);
+        lv_obj_t* about = label(body, words(Text::dn_ext_note), 0, theme(model_.settings.theme).muted);
+        lv_obj_set_pos(about, 4, (cell / 2 + 2) * 56 + 4);
+        lv_obj_set_width(about, 970);
+        lv_label_set_long_mode(about, LV_LABEL_LONG_WRAP);
+        lower += 168;
     }
     station_enabled_ = lv_switch_create(body);
     lv_obj_set_size(station_enabled_, 72, 36);
@@ -601,6 +634,19 @@ void Ui::submit_station() {
         const std::size_t mode = lv_dropdown_get_selected(station_modes_);
         if (mode > 0 && mode <= mode_list_.size() && (adding || mode_list_[mode - 1] != was.channel_mode)) {
             put("channel_mode", json::quote(mode_list_[mode - 1]));
+        }
+    }
+    if (station_external_[0] != nullptr) {
+        const std::size_t picked = lv_dropdown_get_selected(station_external_[0]);
+        ExternalEncoder external;
+        if (picked > 0 && picked <= model_.streams.external_inputs.size()) {
+            external.kind = model_.streams.external_inputs[picked - 1];
+            external.address = lv_textarea_get_text(station_external_[1]);
+            external.port = std::atoi(lv_textarea_get_text(station_external_[2]));
+        }
+        const std::string literal = external_literal(external);
+        if (adding ? !literal.empty() : literal != was.external_encoder) {
+            put("external_encoder", json::quote(literal));
         }
     }
     if (adding || bitrate != was.bitrate) {

@@ -16,6 +16,7 @@
 #include <string_view>
 #include <vector>
 
+#include "dab_network.hpp"
 #include "detail.hpp"
 #include "screen_text.hpp"
 
@@ -40,8 +41,9 @@ struct StreamStation {
     int id = -1;
     std::string name;
     std::string channel_mode;  // empty when the service does not say it
+    std::string external_encoder;  // "zmq|tcp|udp:ADDRESS:PORT" of an encoder of the user; empty: none
     std::string mux_input;     // state of its input in the multiplexer, empty without one
-    std::string on_air;  // main, backup, file, silence or off
+    std::string on_air;  // main, backup, file, silence, external or off
     std::string title;   // what the stream says it plays
     bool enabled = true;
     std::optional<float> peak_left, peak_right, rms_left, rms_right;  // dBFS
@@ -60,10 +62,10 @@ constexpr std::size_t kMaxSaved = 50;
 // does not say. The order is the one of kStationSwitches.
 struct StationSwitches {
     bool edit = true, ensemble = true, order = true, setups = true, output = true, preview = true, listen = true,
-         monitor = true, levels = true;
+         monitor = true, levels = true, network = true;
     bool operator==(const StationSwitches& o) const {
         return edit == o.edit && ensemble == o.ensemble && order == o.order && setups == o.setups && output == o.output &&
-               preview == o.preview && listen == o.listen && monitor == o.monitor && levels == o.levels;
+               preview == o.preview && listen == o.listen && monitor == o.monitor && levels == o.levels && network == o.network;
     }
 };
 
@@ -77,12 +79,15 @@ inline constexpr StationSwitch kStationSwitches[] = {
     {"order", &StationSwitches::order, Text::mx_sw_order},       {"setups", &StationSwitches::setups, Text::mx_saved_list},
     {"output", &StationSwitches::output, Text::mx_start},        {"preview", &StationSwitches::preview, Text::mx_check},
     {"listen", &StationSwitches::listen, Text::mx_sw_listen},    {"monitor", &StationSwitches::monitor, Text::mx_sw_monitor},
-    {"levels", &StationSwitches::levels, Text::mx_sw_levels}};
+    {"levels", &StationSwitches::levels, Text::mx_sw_levels},     {"network", &StationSwitches::network, Text::dn_title}};
 
 struct StreamsView {
     StationSwitches switches;
     // the channel modes the station service takes, per codec; empty: it takes none and none is sent
     std::vector<std::string> modes_dabplus, modes_dab;
+    // how an external encoder can reach the multiplexer (zmq, tcp, udp); empty: the service takes none
+    std::vector<std::string> external_inputs;
+    std::optional<NetSettings> network;  // of this multiplex; nothing when the service does not report it
     // where ETI and EDI go, as "name value"; empty when the service does not say
     std::vector<std::string> outputs;
     bool editable = false;  // the station service takes changes of the whole multiplex
@@ -129,6 +134,7 @@ inline Text source_text(std::string_view on_air) {
     if (on_air == "backup") return Text::st_backup;
     if (on_air == "file") return Text::st_file;
     if (on_air == "silence") return Text::w_silence;
+    if (on_air == "external") return Text::mx_f_external;
     if (on_air == "off") return Text::st_off;
     return Text::count;
 }
@@ -142,6 +148,8 @@ inline Text station_alarm_text(std::string_view code) {
     if (code == "ENCODER") return Text::al_encoder;
     if (code == "MUX_INPUT") return Text::al_mux_input;
     if (code == "CHAIN") return Text::al_chain;
+    if (code == "ZMQ_OFF") return Text::al_zmq_off;
+    if (code == "PORT_TAKEN") return Text::al_port_taken;
     return Text::count;
 }
 
@@ -225,6 +233,14 @@ inline StreamsView parse_streams(std::string_view body) {
         read("dab+", out.modes_dabplus);
         read("dab", out.modes_dab);
     }
+    if (const json::Value* inputs = detail::member(report, "external_inputs", Kind::Array)) {
+        for (const json::Value& kind : inputs->items) {
+            if (kind.kind == Kind::String && (kind.text == "zmq" || kind.text == "tcp" || kind.text == "udp") && out.external_inputs.size() < 3) {
+                out.external_inputs.push_back(kind.text);
+            }
+        }
+    }
+    out.network = parse_net(detail::member(report, "network", Kind::Object));
     if (const json::Value* outputs = detail::member(report, "outputs", Kind::Object)) {
         for (const auto& [key, name] : {std::pair<const char*, const char*>{"eti_file", "ETI"}, {"eti_tcp_listen", "ETI TCP"},
                                         {"edi_file", "EDI"}, {"edi_tcp_listen", "EDI TCP"}, {"edi_udp", "EDI UDP"}}) {
@@ -298,6 +314,7 @@ inline StreamsView parse_streams(std::string_view body) {
         station.codec = shown_text(item.string_at("codec"), 8);
         station.channel_mode = shown_text(item.string_at("channel_mode"), 24);
         station.mux_input = shown_text(item.string_at("mux_input"), 24);
+        station.external_encoder = shown_text(item.string_at("external_encoder"), 40);
         station.bitrate = detail::count_of(&item, "bitrate_kbps");
         station.protection = detail::count_of(&item, "protection");
         station.capacity_units = detail::count_of(&item, "capacity_units");

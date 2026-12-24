@@ -209,11 +209,13 @@ ListPage sample_list(ListKind kind) {
 StreamsView sample_streams() {
     return parse_streams(R"json({"status":"ok","data":{"enabled":true,"report":{"on_air_rf":false,"channel":"5A","encoder":"odr","ensemble":{"id":"4FFF","label":"Simulated","short_label":"Simul","ecc":"E2"},
 "capacity":{"used":288,"total":864},"output":true,"setup":{"name":"Sunday","modified":true},"setups":[{"name":"Sunday","stations":4,"used_cu":288},{"name":"Laboratory","stations":10,"used_cu":720}],"chain":{"state":"running","frames":1000},"alarms":[],
+"external_inputs":["zmq","tcp","udp"],"network":{"zmq_enabled":false,"watch_multiplex":true,"inputs":[],"destinations":[{"id":1,"kind":"udp","address":"239.100.100.100","port":65000,"pft":true,"fec":5,"enabled":true},{"id":2,"kind":"tcp","address":"192.168.100.100","port":65001,"pft":false,"fec":null,"enabled":false}]},
 "channel_modes":{"dab+":["stereo","mono","parametric_stereo"],"dab":["stereo","joint_stereo","dual_mono","mono"]},"outputs":{"eti_file":"","eti_tcp_listen":"0.0.0.0:9200","edi_file":"","edi_tcp_listen":"","edi_udp":"239.0.0.1:12000"},"stations":[
 {"id":0,"name":"Station One","on_air":"main","label":"Station One","short_label":"Station","sid":"E501","url":"http://radio.example/one","bitrate_kbps":96,"codec":"dab+","channel_mode":"mono","mux_input":"ok","protection":3,"language":10,"genre":10,"title":"Simulated artist - Simulated song","enabled":true,"capacity_units":72,"levels":{"peak_l":-7.5,"peak_r":-8.1,"rms_l":-18.2,"rms_r":-19.0,"hold_l":-5.0,"hold_r":-6.5,"clip_l":false,"clip_r":false},"alarms":[]},
 {"id":1,"name":"Station Two","on_air":"backup","title":"","enabled":true,"capacity_units":72,"levels":{"peak_l":-0.4,"peak_r":-3.0,"rms_l":-9.0,"rms_r":-12.0,"hold_l":0.0,"hold_r":-2.0,"clip_l":true,"clip_r":false},"alarms":[{"code":"BACKUP","severity":"warning"},{"code":"MUX_INPUT","severity":"warning"}]},
 {"id":2,"name":"Station Three","on_air":"silence","title":"","enabled":true,"capacity_units":72,"levels":{"peak_l":null,"peak_r":null,"rms_l":null,"rms_r":null},"alarms":[{"code":"SILENCE","severity":"critical"},{"code":"DEAD_AIR","severity":"warning"},{"code":"ENCODER","severity":"critical"}]},
-{"id":3,"name":"Station Four","on_air":"off","title":"","enabled":false,"levels":null,"alarms":[]}]}}})json");
+{"id":3,"name":"Station Four","on_air":"off","title":"","enabled":false,"levels":null,"alarms":[]},
+{"id":4,"name":"Station Five","on_air":"external","external_encoder":"zmq:127.0.0.1:9201","codec":"dab+","bitrate_kbps":96,"title":"","enabled":true,"levels":null,"alarms":[{"code":"ZMQ_OFF","severity":"critical"},{"code":"PORT_TAKEN","severity":"critical"}]}]}}})json");
 }
 
 // A made-up waterfall: a signal in the middle that comes and goes over noise.
@@ -253,6 +255,43 @@ void sample_editing(Model& m) {
 }
 
 // Every page of what the screen changes, its windows and why nothing can be changed.
+// Scrolls the body of the open window to its end, where the rows added at the bottom are.
+void dialog_end() {
+    lv_obj_update_layout(lv_screen_active());
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(lv_screen_active()); ++i) {
+        lv_obj_t* window = lv_obj_get_child(lv_screen_active(), static_cast<std::int32_t>(i));
+        if (lv_obj_get_height(window) == kHeight - 56) {
+            lv_obj_t* body = lv_obj_get_child(window, -1);
+            lv_obj_scroll_to_y(body, lv_obj_get_scroll_y(body) + lv_obj_get_scroll_bottom(body), LV_ANIM_OFF);
+        }
+    }
+}
+
+void draw_chain_network(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.chain_network = parse_chain_network(
+        R"({"status":"ok","data":{"enabled":true,"can_apply":true,"takes_network":true,"state":"rolled_back","detail":"the multiplexer did not start"}})",
+        R"({"status":"ok","data":{"chain":{"link":"ok","network":{"zmq_enabled":true,"watch_multiplex":false,"inputs":[{"subchannel":1,"address":"127.0.0.1","port":9201}],"destinations":[{"id":1,"kind":"udp","address":"239.100.100.100","port":65000,"pft":true,"fec":5,"enabled":true}]}}}})");
+    const auto outputs_end = [&](const std::string& name) {
+        ui.show_dab(2);
+        ui.update(m);
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+        save(out, head + name);
+    };
+    outputs_end("dab-network");
+    ui.network_open(true);
+    save(out, head + "dab-network-window");
+    ui.input_window(0);
+    save(out, head + "dab-network-input");
+    ui.show_dab(0);
+    m.chain_write = WritePhase::Refused;
+    m.chain_answer = edit::parse_answer(R"({"status":"error","error":{"code":"PERMISSION_DENIED"}})");
+    m.pin_mode = true;
+    m.may_change = false;
+    outputs_end("dab-network-pin");
+    ui.show_dab(0);
+}
+
 void draw_editing(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
     Model m = base;
     sample_editing(m);
@@ -655,6 +694,21 @@ int main(int argc, char** argv) {
         ui.update(editing);
         ui.station_window(0);
         save(out, head + "multiplex-station");
+        ui.station_window(4);
+        save(out, head + "multiplex-station-external");
+        dialog_end();
+        save(out, head + "multiplex-station-external-end");
+        ui.network_open(false);
+        save(out, head + "multiplex-network");
+        ui.destination_window(0);
+        save(out, head + "multiplex-destination");
+        Model pins = editing;
+        pins.pin_mode = true;
+        pins.may_change = false;
+        ui.show_streams();
+        ui.update(pins);
+        save(out, head + "multiplex-pin");
+        ui.update(editing);
         ui.ensemble_window();
         save(out, head + "multiplex-name");
         ui.switches_window();
@@ -669,6 +723,7 @@ int main(int argc, char** argv) {
         ui.update(editing);
         ui.saved_window();
         save(out, head + "multiplex-saved");
+        draw_chain_network(ui, editing, out, head);
         ui.show_streams();
         Model unset = m;
         unset.streams = parse_streams(R"({"status":"ok","data":{"enabled":false,"report":null}})");

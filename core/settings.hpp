@@ -48,10 +48,11 @@ struct Settings {
     bool edit_level = true;      // the output level set by hand
     bool edit_timetable = true;  // the output level timetable
     bool edit_multiplex = true;  // the DAB multiplex of streaming stations
+    bool edit_network = true;    // the network settings of the DAB chain
 };
 
-enum class Editing : std::uint8_t { Equipment = 0, Rds, Level, Timetable, Multiplex };
-constexpr int kEditings = 5;
+enum class Editing : std::uint8_t { Equipment = 0, Rds, Level, Timetable, Multiplex, ChainNetwork };
+constexpr int kEditings = 6;
 
 inline bool editing(const Settings& s, Editing what) {
     switch (what) {
@@ -60,6 +61,7 @@ inline bool editing(const Settings& s, Editing what) {
         case Editing::Level: return s.edit_level;
         case Editing::Timetable: return s.edit_timetable;
         case Editing::Multiplex: return s.edit_multiplex;
+        case Editing::ChainNetwork: return s.edit_network;
     }
     return false;
 }
@@ -79,6 +81,7 @@ inline void set_editing(Settings& s, Editing what, bool on) {
         case Editing::Level: s.edit_level = on; break;
         case Editing::Timetable: s.edit_timetable = on; break;
         case Editing::Multiplex: s.edit_multiplex = on; break;
+        case Editing::ChainNetwork: s.edit_network = on; break;
     }
 }
 

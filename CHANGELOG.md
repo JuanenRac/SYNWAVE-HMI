@@ -9,6 +9,9 @@ All notable changes to this project are documented here.
 
 ### Changes from the screen
 
+- **DAB network from the screen**: ZeroMQ encoder inputs, live multiplex changes and EDI destinations (UDP or TCP, PFT and FEC) of the multiplex of the streaming stations, and those of the DAB chain under the outputs of the DAB page, with what became of the order. All off as shipped, sent after a question; the chain has its own switch in Settings. In the eight languages; simulator evidence only.
+- **External encoder for a station**: chosen in the window of the station (ZeroMQ, TCP or UDP, IPv4 address and port) where the station service takes one; the card shows where it is listened for instead of level meters, and the alarms for ZeroMQ off and a port in use are worded.
+- **Refusals with screen PINs on are said on the page**: the server takes none of the multiplex or network changes from a PIN session.
 - **RDS is changed from the screen**, on its own page: the data, the name (PS) modes, the RadioText rotation, the sources on or off, the timetable and the saved set in use, sent whole to SYNWAVE-SERVER after a question. A change made elsewhere meanwhile is refused.
 - **The output level and its timetable are set from the screen** (button of the PA / Power page). A level above the licensed limit is refused by the server and the screen says the limit; by hand it only goes with the RF off.
 - **The multiplex editor follows the server**: channel mode where the station service offers it (nothing is sent unless one is chosen), where ETI and EDI go, the state of the input of each station, the functions the server can turn off (shown, and switched from the screen with the permission to configure) and the refusal of a function that is off.

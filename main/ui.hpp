@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "config_form.hpp"
+#include "dab_network.hpp"
 #include "detail.hpp"
 #include "editing.hpp"
 #include "led_effects.hpp"
@@ -34,7 +35,7 @@ enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, 
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, Tune, Edit, EnableEdit };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Edit, EnableEdit };
 
 struct Network {
     std::string ssid;
@@ -103,6 +104,9 @@ struct Model {
     StreamsView streams;    // while the streaming tab or the alarms page is open
     WritePhase streams_write = WritePhase::Idle;  // of the last order that changes the multiplex
     std::string streams_code, streams_field;      // why it was refused
+    ChainNetworkView chain_network;               // while the outputs of the DAB page are open
+    WritePhase chain_write = WritePhase::Idle;    // of the last network order of the DAB chain
+    edit::Answer chain_answer;
     WritePhase tune_write = WritePhase::Idle;     // of the last order to tune the analyzer
     Notices notices;        // while the alarms page is open
     PowerView power;        // output level, while the amplifier page is open
@@ -151,6 +155,8 @@ struct Actions {
     std::function<void(const std::string& program, const std::string& source)> select_source;
     // An order that changes the multiplex of streaming stations; once confirmed, and as write.
     std::function<void(const std::string& path, const std::string& body)> stations;
+    // The network settings of the DAB chain; once confirmed, and as write.
+    std::function<void(const NetSettings&)> chain_network;
     // Where the receiver of the analyzer listens; once confirmed, and as write. Reception only.
     std::function<void(const std::string& body)> tune;
     // A change of RDS or of the level timetable; once confirmed, and as write.
@@ -193,6 +199,12 @@ public:
     void ensemble_window();
     void switches_window();
     void saved_window();
+    // The network settings of the multiplex of the stations, or of the DAB chain, as a draft that starts from those in
+    // use, and the windows of one destination and one encoder input of it (past the end adds one).
+    void network_open(bool chain);
+    void network_window();
+    void destination_window(std::size_t at);
+    void input_window(std::size_t at);
     // The window that signs a person in, or sets their PIN.
     void account_window(bool set);
     // The chart of one of the main quantities (kMainQuantities) over one of the spans (kHistorySpans).
@@ -281,6 +293,9 @@ private:
     void submit_station();
     void stream_check(lv_obj_t* body, int lower);
     void fill_modes(const StreamStation& was);
+    void build_chain_network();
+    void network_summary(lv_obj_t* parent, const NetSettings& net);
+    void network_save();
     void waterfall();
     std::string station_alarm_words(const StationAlarm& alarm) const;
     void build_setup();
@@ -373,6 +388,9 @@ private:
     lv_obj_t* station_enabled_ = nullptr;
     lv_obj_t* station_modes_ = nullptr;  // the channel mode, when the service takes one
     std::vector<std::string> mode_list_;
+    lv_obj_t* station_external_[3] = {nullptr, nullptr, nullptr};  // transport, address, port
+    NetSettings net_draft_;     // what the network windows change before it is sent
+    bool net_chain_ = false;    // the draft is of the DAB chain, else of the stations
     lv_obj_t* dialog_keys_ = nullptr;
     std::vector<std::uint16_t> waterfall_pixels_;  // of the canvas of the analyzer
     long long waterfall_drawn_ = -1;
