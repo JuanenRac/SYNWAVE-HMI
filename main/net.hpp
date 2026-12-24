@@ -79,6 +79,8 @@ void history(const HistoryAsk& ask);
 void write(const std::string& key, const std::string& literal, long long generation, bool confirm);
 // Changes the multiplex of streaming stations; called only once a person confirmed it. The server checks who asks.
 void stations(const std::string& path, const std::string& body);
+// Where the receiver of the analyzer listens; called only once a person confirmed it.
+void tune(const std::string& body);
 // The list the open page shows, from which row; ListKind::None closes it.
 void open_list(ListKind kind, std::size_t offset);
 // Which source feeds a station; called only once a person confirmed it. The server checks who asks.
