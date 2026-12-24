@@ -103,6 +103,7 @@ struct Model {
     std::string streams_code, streams_field;      // why it was refused
     WritePhase tune_write = WritePhase::Idle;     // of the last order to tune the analyzer
     Notices notices;        // while the alarms page is open
+    PowerView power;        // output level, while the amplifier page is open
     ListState list_state = ListState::Idle;  // of the list the open page shows
     ListPage list;
     bool list_usb = false;  // it comes over the USB link, where nothing is changed
@@ -201,6 +202,7 @@ private:
     void build_status();
     void build_transmitter();
     void build_power();
+    void build_output_level();
     void build_fm();
     void build_dab();
     void build_config();

@@ -411,6 +411,7 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.history = std::move(s.history);
     m.analyzer = std::move(s.analyzer);
     m.notices = std::move(s.notices);
+    m.power = std::move(s.power);
     m.streams = std::move(s.streams);
     m.streams_write = static_cast<WritePhase>(s.streams_write);
     m.streams_code = std::move(s.streams_code);

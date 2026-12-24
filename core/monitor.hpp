@@ -485,6 +485,64 @@ inline Waterfall parse_waterfall(std::string_view body) {
     return out;
 }
 
+// The output level as the server holds it (GET /api/power/timetable). Only shown: the timetable and the ceiling are
+// set in Studio.
+struct PowerView {
+    bool valid = false;
+    std::string level;       // in force, "-3 dB"
+    std::string configured;  // the one set
+    std::string target;      // empty: none
+    std::string ceiling;     // empty: none
+    Text reason = Text::count;  // why; count: not said
+    bool ramping = false;
+    bool timetable_on = false;
+    bool simulated = false;
+    std::string clock;  // "time  zone" of a server clock that says it is not synchronised
+};
+
+inline PowerView parse_power(std::string_view body) {
+    using Kind = json::Value::Kind;
+    PowerView out;
+    const auto doc = json::parse(body);
+    const json::Value* data = detail::data_of(doc);
+    if (data == nullptr) {
+        return out;
+    }
+    const auto db = [data](std::string_view name) {
+        const json::Value* v = data->find(name);
+        if (v == nullptr || v->kind != json::Value::Kind::Number || !(v->number >= -200 && v->number <= 100)) {
+            return std::string();
+        }
+        char text[24];
+        std::snprintf(text, sizeof text, "%.1f dB", v->number);
+        return std::string(text);
+    };
+    out.level = db("level_db");
+    if (out.level.empty()) {
+        return out;
+    }
+    out.valid = true;
+    out.configured = db("configured_level_db");
+    out.target = db("target_level_db");
+    out.ceiling = db("max_level_db");
+    const std::string why = shown_text(data->string_at("reason"), 16);
+    out.reason = why == "off"        ? Text::pw_off
+                 : why == "override" ? Text::nt_by_override
+                 : why == "date"     ? Text::nt_by_date
+                 : why == "week"     ? Text::nt_by_week
+                 : why == "default"  ? Text::nt_by_default
+                 : why == "clock"    ? Text::pw_held_clock
+                                     : Text::count;
+    out.ramping = detail::flag_of(data, "ramping") == Flag::Yes;
+    out.simulated = detail::flag_of(data, "simulated") == Flag::Yes;
+    out.timetable_on = detail::flag_of(detail::member(data, "timetable", Kind::Object), "enabled") == Flag::Yes;
+    const json::Value* clock = detail::member(data, "clock", Kind::Object);
+    if (clock != nullptr && detail::flag_of(clock, "synchronised") == Flag::No) {
+        out.clock = shown_text(clock->string_at("local"), 32) + "  " + shown_text(clock->string_at("time_zone"), 40);
+    }
+    return out;
+}
+
 // What to notice about the programme and RDS, each part only when the server said it.
 struct Notices {
     bool programme = false;  // the timetable was read

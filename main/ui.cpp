@@ -469,6 +469,7 @@ int Ui::watched() const {
         case Page::Config: return 3;
         case Page::History: return 4;
         case Page::Alarms: return 7;
+        case Page::Power: return 9;
         case Page::Stations: return streams_tab_ ? 8 : 0;
         default: return 0;
     }
@@ -779,6 +780,10 @@ std::string Ui::page_key() const {
             break;
         }
         case Page::Power:
+            add(std::to_string(m.power.valid) + m.power.level + m.power.configured + m.power.target + m.power.ceiling +
+                std::to_string(static_cast<int>(m.power.reason)) + std::to_string(m.power.ramping) +
+                std::to_string(m.power.timetable_on) + std::to_string(m.power.simulated) + m.power.clock);
+            [[fallthrough]];
         case Page::Transmitter:
         case Page::Fm:
         case Page::Dab:
