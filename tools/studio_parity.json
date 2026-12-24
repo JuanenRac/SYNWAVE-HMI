@@ -60,7 +60,6 @@
     "/api/v1/input-modules": "Authorising input modules is done in Studio",
     "/api/v1/input-modules/{}/authorize": "Authorising input modules is done in Studio",
     "/api/v1/input-modules/{}/revoke": "Authorising input modules is done in Studio",
-    "/api/v1/analyzer/waterfall": "The waterfall is not drawn on the screen; its spectrum and figures are",
     "/api/v1/notifications": "Notice channels are checked in Studio; testing one needs an administrator, whose token the screen is not to hold",
     "/api/v1/notifications/test": "Notice channels are checked in Studio; testing one needs an administrator, whose token the screen is not to hold",
     "/api/v1/audit/events": "The audit is read in Studio",

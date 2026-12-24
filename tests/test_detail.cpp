@@ -12,6 +12,7 @@
 #include "detail.hpp"
 #include "monitor.hpp"
 #include "readings_view.hpp"
+#include "streams.hpp"
 
 using namespace synwave::hmi;
 
@@ -301,6 +302,107 @@ static void texts_and_numbers() {
     CHECK(parse_server_version("").empty());
 }
 
+static void streaming_stations_show_what_the_server_said() {
+    CHECK(!parse_streams("").loaded);
+    CHECK(!parse_streams("not json").loaded);
+    CHECK(!parse_streams("{\"status\":\"error\",\"data\":{\"enabled\":false}}").loaded);
+    CHECK(!parse_streams(answer("{}")).loaded);
+    // enabled and no report, or a report without its list, is not an answer to show
+    CHECK(!parse_streams(answer("{\"enabled\":true,\"report\":null}")).loaded);
+    CHECK(!parse_streams(answer("{\"enabled\":true,\"report\":{}}")).loaded);
+    const StreamsView none = parse_streams(answer("{\"enabled\":false,\"report\":null}"));
+    CHECK(none.loaded && !none.enabled && none.stations.empty());
+
+    const StreamsView bare = parse_streams(answer("{\"enabled\":true,\"report\":{\"stations\":[{}]}}"));
+    CHECK(bare.loaded && bare.enabled && bare.block.empty() && bare.chain.empty());
+    CHECK(bare.used_cu == -1 && bare.total_cu == -1 && bare.stations.size() == 1);
+    CHECK(bare.stations[0].id == -1 && bare.stations[0].enabled && bare.stations[0].on_air.empty());
+    CHECK(!bare.stations[0].peak_left && !bare.stations[0].rms_right && bare.stations[0].alarms.empty());
+
+    const StreamsView full = parse_streams(answer(
+        "{\"enabled\":true,\"report\":{\"channel\":\"5A\",\"ensemble\":{\"label\":\"Test\"},\"chain\":{\"state\":\"running\"},"
+        "\"capacity\":{\"used\":288,\"total\":864},"
+        "\"alarms\":[{\"code\":\"CHAIN\",\"severity\":\"critical\"},{\"code\":\"SILENCE\",\"severity\":\"critical\",\"station\":0}],"
+        "\"stations\":[5,{\"id\":0,\"name\":\"One\",\"on_air\":\"backup\",\"title\":\"a\\nb\",\"enabled\":false,"
+        "\"levels\":{\"peak_l\":-7.5,\"peak_r\":null,\"rms_l\":-900,\"rms_r\":\"loud\"},"
+        "\"alarms\":[{\"code\":\"BACKUP\",\"severity\":\"warning\"}]}]}}"));
+    CHECK(full.loaded && full.block == "5A" && full.ensemble == "Test" && full.chain == "running");
+    CHECK(full.used_cu == 288 && full.total_cu == 864);
+    // the alarm of one station is listed with that station, not with the multiplex
+    CHECK(full.alarms.size() == 1 && full.alarms[0].code == "CHAIN" && full.alarms[0].critical);
+    CHECK(full.stations.size() == 1);
+    const StreamStation& one = full.stations[0];
+    CHECK(one.id == 0 && one.name == "One" && one.on_air == "backup" && one.title == "a b" && !one.enabled);
+    CHECK(one.peak_left && *one.peak_left == -7.5f && !one.peak_right);
+    CHECK(one.rms_left && *one.rms_left == -200.0f && !one.rms_right);
+    CHECK(one.alarms.size() == 1 && one.alarms[0].code == "BACKUP" && !one.alarms[0].critical);
+
+    // both lists have a limit
+    std::string many = "{\"enabled\":true,\"report\":{\"stations\":[";
+    for (int i = 0; i < 20; ++i) {
+        many += std::string(i == 0 ? "" : ",") + "{\"id\":" + std::to_string(i) + ",\"alarms\":[";
+        for (int j = 0; j < 12; ++j) {
+            many += std::string(j == 0 ? "" : ",") + "{\"code\":\"X\"}";
+        }
+        many += "]}";
+    }
+    const StreamsView limited = parse_streams(answer(many + "]}}"));
+    CHECK(limited.stations.size() == kMaxStations && limited.stations[0].alarms.size() == kMaxStationAlarms);
+}
+
+static void stream_words_and_meters() {
+    CHECK(source_text("main") == Text::st_main && source_text("silence") == Text::w_silence);
+    CHECK(source_text("other") == Text::count);
+    CHECK(station_alarm_text("MUX_INPUT") == Text::al_mux_input && station_alarm_text("NEW") == Text::count);
+    CHECK(meter_of(std::nullopt) == 0 && meter_of(-200.0f) == 0 && meter_of(-60.0f) == 0);
+    CHECK(meter_of(-30.0f) == 50 && meter_of(0.0f) == 100 && meter_of(12.0f) == 100);
+}
+
+static std::string waterfall_row(int sequence, const std::string& levels, const std::string& more) {
+    return "{\"sequence\":" + std::to_string(sequence) + ",\"levels\":[" + levels + "]" + more + "}";
+}
+
+static void the_waterfall_is_newest_first_and_of_one_tuning() {
+    const auto of = [](const std::string& rows) { return parse_waterfall(answer("{\"reading\":{\"rows\":[" + rows + "]}}")); };
+    CHECK(parse_waterfall("").rows == 0);
+    CHECK(parse_waterfall("not json").rows == 0);
+    CHECK(parse_waterfall(answer("{\"reading\":null}")).rows == 0);
+    CHECK(of("").rows == 0);
+    CHECK(of(waterfall_row(1, "", "")).rows == 0);
+    CHECK(of("{\"sequence\":1}").rows == 0);
+    // an array of levels that never ends is not read
+    CHECK(parse_waterfall("{\"status\":\"ok\",\"data\":{\"reading\":{\"rows\":[{\"levels\":[1,2").rows == 0);
+
+    // the server lists the oldest first; -110 dBFS and below is 0, -10 and above 255, null the floor
+    const Waterfall two = of(waterfall_row(7, "-110,-110,-110", ",\"simulated\":false") + "," +
+                             waterfall_row(8, " -10 , null , 5 ", ",\"simulated\":false"));
+    CHECK(two.rows == 2 && two.cols == 3 && two.sequence == 8 && !two.simulated);
+    CHECK(two.cells == std::vector<std::uint8_t>({255, 0, 255, 0, 0, 0}));
+
+    // a row that does not say it is measured is taken as simulated
+    CHECK(of(waterfall_row(1, "-60", "")).simulated);
+
+    // rows of another tuning or size than the newest one are left out
+    const Waterfall tuned = of(waterfall_row(1, "-60,-60", ",\"center_hz\":1000") + "," +
+                               waterfall_row(2, "-60,-60", ",\"center_hz\":2000"));
+    CHECK(tuned.rows == 1 && tuned.sequence == 2);
+    CHECK(of(waterfall_row(1, "-60", "") + "," + waterfall_row(2, "-60,-60", "")).rows == 1);
+
+    // a wide spectrum is reduced to the strongest of each stretch, and only the latest rows are kept
+    std::string wide;
+    for (std::size_t i = 0; i < 2 * kWaterfallCols; ++i) {
+        wide += std::string(i == 0 ? "" : ",") + (i == 3 ? "-10" : "-110");
+    }
+    std::string rows;
+    for (int i = 1; i <= static_cast<int>(kWaterfallRows) + 5; ++i) {
+        rows += std::string(i == 1 ? "" : ",") + waterfall_row(i, wide, "");
+    }
+    const Waterfall big = of(rows);
+    CHECK(big.rows == kWaterfallRows && big.cols == kWaterfallCols && big.cells.size() == big.rows * big.cols);
+    CHECK(big.sequence == static_cast<long long>(kWaterfallRows) + 5);
+    CHECK(big.cells[0] == 0 && big.cells[1] == 255 && big.cells[2] == 0);
+}
+
 int main() {
     without_the_system_answer_nothing_is_valid();
     what_is_missing_stays_missing();
@@ -315,6 +417,9 @@ int main() {
     a_change_is_a_command_and_the_answer_is_read();
     a_new_start_or_generation_asks_for_the_configuration_again();
     texts_and_numbers();
+    streaming_stations_show_what_the_server_said();
+    stream_words_and_meters();
+    the_waterfall_is_newest_first_and_of_one_tuning();
     std::printf("%s\n", failures == 0 ? "PASS" : "FAIL");
     return failures == 0 ? 0 : 1;
 }
