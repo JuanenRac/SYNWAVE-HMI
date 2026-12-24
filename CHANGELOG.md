@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 - **The waterfall of the analyzer no longer disappears without a word.** The screen asks the server for it already cut to the 60 rows and 256 columns it draws (needs a SYNWAVE-SERVER that takes `rows` and `cols`); if an answer is still too large for the screen, the card says so in the eight languages and it is not downloaded again for a minute.
 - **The state of the unit is named.** The transmitter page shows it in the eight languages with the code of the server beside it (`TX_ACTIVE`, `ARMED_MUTED`...), from the catalog of SYNWAVE-CORE; a code the catalog does not have is shown as it is. Fonts generated again, with `@fontsource` 5.2 (`tools/make_fonts.py` says so: 5.3.2 does not convert). Host tests and simulator pictures only.
 - **The state of the DAB multiplexer is named and translated.** The streaming stations tab showed "Equipment state: running" with the state in English; it now names the multiplexer and says starting, running, with faults or stopped in the eight languages. A state the screen does not know is shown as the server writes it. The fonts already had every glyph (generated again, no change). Host tests and simulator pictures only.
+- README (eight languages): the number of automated tests is the one the CI of main runs.
 
 ## [0.0.5] - New screen design, DAB+ streaming stations and analyzer waterfall
 
