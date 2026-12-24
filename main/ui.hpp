@@ -18,13 +18,14 @@
 #include "led_effects.hpp"
 #include "lists.hpp"
 #include "lvgl.h"
+#include "monitor.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
 #include "tech_code.hpp"
 
 namespace synwave::hmi {
 
-enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup };
+enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup, History };
 
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
@@ -93,6 +94,9 @@ struct Model {
     WritePhase order = WritePhase::Idle;  // of the last order to arm, confirm, acknowledge or clear
     std::string order_why;
     int commissioned = -1;  // -1 not said, 0 never set up, 1 set up
+    HistoryView history;    // of the chart asked for
+    AnalyzerView analyzer;  // while its tab is open
+    Notices notices;        // while the alarms page is open
     ListState list_state = ListState::Idle;  // of the list the open page shows
     ListPage list;
     bool list_usb = false;  // it comes over the USB link, where nothing is changed
@@ -137,6 +141,7 @@ struct Actions {
     // Once a person signed in asked for it (and confirmed it, to arm or to clear; held the button, to transmit).
     std::function<void(const Order&)> order;
     std::function<void()> set_setup_offered;  // the setup assistant opened by itself
+    std::function<void(const HistoryAsk&)> watch_history;  // which chart the history page shows
     std::function<void(int)> set_setup_step;
 };
 
@@ -159,6 +164,8 @@ public:
     void show_stations(bool inputs);
     // The window that signs a person in, or sets their PIN.
     void account_window(bool set);
+    // The chart of one of the main quantities (kMainQuantities) over one of the spans (kHistorySpans).
+    void show_history(std::size_t quantity, std::size_t span);
     // A group of the settings of the equipment, by its place in the tabs (the last one is the alarm limits).
     void show_config(std::size_t group);
     // The window that changes one setting of the group shown, by its place in the list.
@@ -193,6 +200,10 @@ private:
     void build_setup();
     void build_account();
     void build_air();
+    void build_history();
+    void build_analyzer(bool dab);
+    void build_notices();
+    int watched() const;
     void order_note();
     void hold_button(lv_obj_t* parent, const std::string& text, std::function<void()> action);
     void offer_setup();
@@ -264,6 +275,8 @@ private:
     bool holding_ = false;  // a finger is on the button that is held to transmit: the page is not rebuilt
     lv_obj_t* account_note_ = nullptr;
     std::size_t config_quantity_ = 0;  // whose alarm limits are shown
+    std::size_t history_quantity_ = 0;
+    std::size_t history_span_ = 0;
     // What waits for the technician code and the confirmation.
     std::string pending_key_;
     std::string pending_literal_;
