@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 #include "detail.hpp"
 #include "led_effects.hpp"
@@ -29,6 +30,9 @@ struct Snapshot {
 void start(const Settings& settings);
 void configure(const Settings& settings);
 void mute();
+// Pairing: the SHA-256 fingerprint of the certificate the server at this HTTPS address presents, empty when there is
+// none to read. No token is sent. It blocks, and nothing is trusted until a person confirms it.
+std::string read_fingerprint(const std::string& server_url);
 Snapshot snapshot(std::uint64_t now_ms);
 
 }  // namespace synwave::hmi::net

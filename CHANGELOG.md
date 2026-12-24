@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Pairing with the server.** Over HTTPS, the default, the screen connects only to the certificate whose SHA-256 fingerprint a person confirmed: it reads it, shows it and keeps it after the confirmation. An address typed without a scheme is taken as HTTPS, and another certificate or another address forgets the token. A server behind a certificate of its own can now be used; a saved HTTPS server has to be paired once.
+- Plain HTTP, still off by default, only reaches addresses of the local network.
+- Every password, token and technician code field has a button that shows what is typed.
+- Host tests and simulator pictures only; nothing has run on a display or against a server.
+
 - README (eight languages): the quick facts give the number of automated tests. The list of repositories includes SYNWAVE-IOS.
 
 ### Changed

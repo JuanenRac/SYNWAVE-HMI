@@ -75,6 +75,7 @@ Model sample() {
     Model m;
     m.settings.wifi_ssid = "Studio";
     m.settings.server_url = "https://synwave.local";
+    m.settings.cert_sha256 = std::string(64, 'a');  // made up
     m.settings.update_github = true;
     m.settings.update_package = true;
     m.token_saved = true;
@@ -181,6 +182,16 @@ int main(int argc, char** argv) {
         ui.show_server(true);
         ui.update(m);
         save(out, head + "server");
+        Model unpaired = m;
+        unpaired.settings.cert_sha256.clear();
+        unpaired.pairing = PairPhase::Failed;
+        ui.update(unpaired);
+        save(out, head + "server-unpaired");
+        Model found = m;
+        found.pairing = PairPhase::Found;
+        found.pair_fingerprint = std::string(64, 'b');
+        ui.update(found);
+        save(out, head + "server-pairing");
         ui.show_server(false);
         Model bare = m;
         bare.server_set = false;

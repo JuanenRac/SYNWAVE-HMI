@@ -34,9 +34,14 @@ struct Network {
 
 enum class UpdatePhase { Idle, Checking, UpToDate, Available, Downloading, Ready, Failed, Waiting };
 
+// Pairing: reading the certificate of the server, then a person compares its fingerprint.
+enum class PairPhase { Idle, Reading, Found, Failed };
+
 struct Model {
     Settings settings;  // the password and the token are not read by the screen
     bool token_saved = false;
+    PairPhase pairing = PairPhase::Idle;
+    std::string pair_fingerprint;  // read and not yet confirmed
     bool linked = false;
     EquipmentState state = EquipmentState::Unknown;
     NetMute mute = NetMute::None;
@@ -72,6 +77,8 @@ struct Actions {
     std::function<void()> forget;
     std::function<void(const std::string&, const std::string&)> set_server;  // an empty token keeps the saved one
     std::function<void(bool)> set_allow_http;
+    std::function<void()> pair_read;        // read the certificate of the server set
+    std::function<void(bool)> pair_answer;  // true: it is the one of the server, keep it
     std::function<void(Source)> set_source;
     std::function<void(bool)> set_update_github;
     std::function<void(bool)> set_update_package;
@@ -135,6 +142,9 @@ private:
     lv_obj_t* field(lv_obj_t* parent, const std::string& value, bool secret, std::size_t limit);
     void bind(lv_obj_t* object, lv_event_code_t code, std::function<void(lv_obj_t*)> handler);
     void keyboard_for(lv_obj_t* textarea);
+    // The button that shows and hides what a secret field holds.
+    lv_obj_t* eye(lv_obj_t* parent, lv_obj_t* textarea);
+    void build_pairing();
     void close_dialog();
     void submit_code(bool define, Question next);
     const char* tr(int id) const;

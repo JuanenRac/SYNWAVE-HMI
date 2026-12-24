@@ -134,12 +134,36 @@ lv_obj_t* Ui::field(lv_obj_t* parent, const std::string& value, bool secret, std
     lv_textarea_set_password_mode(object, secret);
     lv_textarea_set_max_length(object, static_cast<std::uint32_t>(limit));
     lv_textarea_set_text(object, value.c_str());
-    lv_obj_set_width(object, 560);
+    lv_obj_set_width(object, secret ? 490 : 560);
     lv_obj_set_style_bg_color(object, lv_color_hex(colors.background), 0);
     lv_obj_set_style_text_color(object, lv_color_hex(colors.text), 0);
     lv_obj_set_style_border_color(object, lv_color_hex(colors.border), 0);
     lv_obj_set_style_text_font(object, &synwave_font_latin_m, 0);
     bind(object, LV_EVENT_CLICKED, [this](lv_obj_t* target) { keyboard_for(target); });
+    if (secret) {
+        eye(parent, object);
+    }
+    return object;
+}
+
+// Every secret field has one (tests/test_build_settings.cpp). The field starts hidden.
+lv_obj_t* Ui::eye(lv_obj_t* parent, lv_obj_t* textarea) {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* object = lv_button_create(parent);
+    lv_obj_set_size(object, 56, 48);
+    lv_obj_set_style_bg_color(object, lv_color_hex(colors.border), 0);
+    lv_obj_set_style_shadow_width(object, 0, 0);
+    lv_obj_set_style_radius(object, 6, 0);
+    lv_obj_t* icon = lv_label_create(object);
+    lv_label_set_text(icon, LV_SYMBOL_EYE_CLOSE);
+    lv_obj_set_style_text_font(icon, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(icon, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_center(icon);
+    bind(object, LV_EVENT_CLICKED, [textarea, icon](lv_obj_t*) {
+        const bool hidden = lv_textarea_get_password_mode(textarea);
+        lv_textarea_set_password_mode(textarea, !hidden);
+        lv_label_set_text(icon, hidden ? LV_SYMBOL_EYE_OPEN : LV_SYMBOL_EYE_CLOSE);
+    });
     return object;
 }
 
@@ -217,8 +241,9 @@ void Ui::keypad(bool define, Question next) {
         lv_textarea_set_password_mode(input, true);
         lv_textarea_set_accepted_chars(input, "0123456789");
         lv_textarea_set_max_length(input, static_cast<std::uint32_t>(kMaxCode));
-        lv_obj_set_size(input, 300, 48);
+        lv_obj_set_size(input, 260, 48);
         lv_obj_set_pos(input, 440, 4 + i * 56);
+        lv_obj_set_pos(eye(dialog_, input), 708, 4 + i * 56);
         lv_obj_set_style_text_font(input, &synwave_font_latin_m, 0);
         bind(input, LV_EVENT_CLICKED, [keys](lv_obj_t* target) { lv_keyboard_set_textarea(keys, target); });
         code_fields_[i] = input;
@@ -420,6 +445,7 @@ std::string Ui::page_key() const {
             add(m.settings.server_url);
             add(std::to_string(m.token_saved) + std::to_string(m.settings.allow_plain_http) +
                 std::to_string(static_cast<int>(m.settings.source)) + std::to_string(m.code_set));
+            add(std::to_string(static_cast<int>(m.pairing)) + m.pair_fingerprint + m.settings.cert_sha256);
             break;
         case Page::Update:
             add(std::to_string(static_cast<int>(m.update)) + std::to_string(m.settings.update_github) +
@@ -625,6 +651,11 @@ void Ui::build_wifi() {
 
 void Ui::build_server() {
     const Palette& colors = theme(model_.settings.theme);
+    // a certificate waiting to be compared has the page to itself, with its two answers in sight
+    if (model_.pairing == PairPhase::Found && is_https(model_.settings.server_url)) {
+        build_pairing();
+        return;
+    }
     label(content_, tr(as_int(Text::data_source)), 1, colors.text);
     lv_obj_t* sources = row(content_);
     for (const Source source : {Source::Usb, Source::Network}) {
@@ -635,7 +666,7 @@ void Ui::build_server() {
     }
     label(content_, tr(as_int(Text::server_url)), 0, colors.muted);
     url_field_ = field(content_, model_.settings.server_url, false, kMaxServerUrl);
-    lv_textarea_set_placeholder_text(url_field_, "https://synwave.local");
+    lv_textarea_set_placeholder_text(url_field_, "synwave.local");
     label(content_, std::string(tr(as_int(Text::token))) + (model_.token_saved ? " - " + std::string(tr(as_int(Text::token_saved))) : ""),
           0, colors.muted);
     lv_obj_t* line = row(content_);
@@ -643,15 +674,20 @@ void Ui::build_server() {
     button(
         line, tr(as_int(Text::save)),
         [this] {
-            const std::string url = lv_textarea_get_text(url_field_);
+            const std::string url = complete_url(lv_textarea_get_text(url_field_));
             const std::string token = lv_textarea_get_text(token_field_);
             if ((!url.empty() && !valid_server_url(url)) || (!token.empty() && !valid_token(token))) {
-                label(content_, tr(as_int(Text::bad_value)), 1, theme(model_.settings.theme).danger);
+                note(tr(as_int(Text::bad_value)), theme(model_.settings.theme).danger);
+                return;
+            }
+            if (plain_http_outside(url)) {
+                note(tr(as_int(Text::http_local)), theme(model_.settings.theme).danger);
                 return;
             }
             actions_.set_server(url, token);
         },
         colors.accent, colors.on_accent);
+    build_pairing();
     // switching plain HTTP on sends the token in clear: it needs the code and a question; switching it off does not
     http_switch_ = toggle(content_, tr(as_int(Text::allow_http)), model_.settings.allow_plain_http, [this](bool on) {
         if (!on) {
@@ -665,6 +701,49 @@ void Ui::build_server() {
             note(tr(as_int(Text::code_needed)), theme(model_.settings.theme).warning);
         }
     });
+}
+
+// Over HTTPS the screen connects only to the certificate a person confirmed here.
+void Ui::build_pairing() {
+    const Palette& colors = theme(model_.settings.theme);
+    const std::string& url = model_.settings.server_url;
+    if (!valid_server_url(url) || !is_https(url)) {
+        return;
+    }
+    const auto words = [this](const std::string& value, std::uint32_t color) {
+        lv_obj_t* object = label(content_, value, 0, color);
+        lv_label_set_long_mode(object, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(object, LV_PCT(100));
+    };
+    const auto print = [this, &colors](const std::string& fingerprint) {
+        lv_obj_t* object = label(content_, pin::shown(fingerprint), 1, colors.text);
+        lv_obj_set_style_text_font(object, &synwave_font_latin_m, 0);
+    };
+    const std::string& pinned = model_.settings.cert_sha256;
+    if (model_.pairing == PairPhase::Found) {
+        words(tr(as_int(Text::pair_compare)), colors.text);
+        print(model_.pair_fingerprint);
+        if (!pinned.empty() && pinned != model_.pair_fingerprint) {
+            words(tr(as_int(Text::pair_changed)), colors.warning);
+        }
+        lv_obj_t* answers = row(content_);
+        button(answers, tr(as_int(Text::cancel)), [this] { actions_.pair_answer(false); }, colors.border, 0xFFFFFF);
+        button(answers, tr(as_int(Text::pair_trust)), [this] { actions_.pair_answer(true); }, colors.accent, colors.on_accent);
+        return;
+    }
+    words(tr(as_int(pinned.empty() ? Text::pair_needed : Text::pair_done)), pinned.empty() ? colors.warning : colors.ok);
+    if (!pinned.empty()) {
+        print(pinned);
+    }
+    if (model_.pairing == PairPhase::Failed) {
+        words(tr(as_int(Text::pair_failed)), colors.danger);
+    }
+    lv_obj_t* actions = row(content_);
+    lv_obj_t* read = button(actions, tr(as_int(model_.pairing == PairPhase::Reading ? Text::pair_reading : Text::pair_read)),
+                            [this] { actions_.pair_read(); }, colors.surface, colors.text);
+    if (model_.pairing == PairPhase::Reading) {
+        lv_obj_add_state(read, LV_STATE_DISABLED);
+    }
 }
 
 void Ui::build_settings() {

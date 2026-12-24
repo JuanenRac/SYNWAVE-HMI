@@ -11,6 +11,7 @@
 
 #include "screen_text.hpp"
 #include "server_client.hpp"
+#include "server_pin.hpp"
 #include "settings.hpp"
 #include "themes.hpp"
 #include "update_trust.hpp"
@@ -29,6 +30,7 @@ static int failures = 0;
 static void settings_defaults_are_off() {
     const Settings s;
     CHECK(!s.allow_plain_http);
+    CHECK(s.cert_sha256.empty());  // nothing is trusted from the factory
     CHECK(!s.update_github);
     CHECK(!s.update_package);
     CHECK(s.source == Source::Usb);
@@ -55,11 +57,88 @@ static void server_address_and_token() {
     s.token = "abc";
     CHECK(!server_usable(s));  // the token does not leave over plain HTTP by default
     s.allow_plain_http = true;
+    CHECK(!server_usable(s));  // a name outside the local network, switch or not
+    s.server_url = "http://192.168.0.10:8470";
     CHECK(server_usable(s));
-    s.server_url = "https://host/";
     s.allow_plain_http = false;
+    CHECK(!server_usable(s));
+    s.server_url = "https://host/";
+    CHECK(!server_usable(s));  // HTTPS needs a paired certificate
+    s.cert_sha256 = std::string(64, 'a');
     CHECK(server_usable(s));
     CHECK(server_base(s) == "https://host");
+}
+
+static void local_addresses() {
+    for (const char* host : {"localhost", "synwave.local", "10.0.0.1", "127.0.0.1", "192.168.1.20", "172.16.0.1", "172.31.255.254", "169.254.3.4"}) {
+        CHECK(local_host(host));
+    }
+    for (const char* host : {"", ".local", "host", "example.org", "8.8.8.8", "172.32.0.1", "172.15.0.1", "192.169.0.1",
+                             "192.168.1", "192.168.1.256", "192.168.1.1.example.org", "10.0.0.1.", "10..0.1", "local"}) {
+        CHECK(!local_host(host));
+    }
+    CHECK(host_of("http://192.168.0.10:8470/") == "192.168.0.10");
+    CHECK(plain_http_outside("http://example.org"));
+    CHECK(!plain_http_outside("http://10.1.2.3"));
+    CHECK(!plain_http_outside("https://example.org"));
+    CHECK(complete_url("192.168.0.10:8443") == "https://192.168.0.10:8443");
+    CHECK(complete_url("http://10.0.0.2") == "http://10.0.0.2");
+    CHECK(complete_url("").empty());
+}
+
+static void pairing() {
+    const std::string first(64, '1');
+    const std::string second(64, '2');
+    Settings s;
+    set_server(s, "https://synwave.local", "abc");
+    pair_server(s, first);
+    CHECK(s.cert_sha256 == first && s.token == "abc");  // the first pairing keeps the token typed with the address
+    set_server(s, "https://synwave.local", "");
+    CHECK(s.cert_sha256 == first && s.token == "abc");
+    pair_server(s, first);
+    CHECK(s.token == "abc");
+    pair_server(s, "nonsense");
+    CHECK(s.cert_sha256 == first);
+    pair_server(s, second);
+    CHECK(s.cert_sha256 == second && s.token.empty());  // another certificate does not get the old token
+    set_server(s, "https://synwave.local", "def");
+    set_server(s, "https://other.local", "");
+    CHECK(s.cert_sha256.empty() && s.token.empty());  // nor another address the certificate or the token
+}
+
+static void certificate_pin() {
+    std::uint8_t digest[pin::kDigestBytes];
+    for (std::size_t i = 0; i < pin::kDigestBytes; ++i) {
+        digest[i] = static_cast<std::uint8_t>(i * 9);
+    }
+    const std::string hex = pin::to_hex(digest, sizeof digest);
+    CHECK(pin::is_valid(hex));
+    CHECK(pin::matches(digest, hex));
+    std::string other = hex;
+    other[63] = other[63] == '0' ? '1' : '0';
+    CHECK(!pin::matches(digest, other));
+    CHECK(!pin::matches(digest, ""));
+    CHECK(!pin::matches(nullptr, hex));
+    CHECK(!pin::is_valid(std::string(64, 'G')));
+    CHECK(pin::shown(hex).substr(0, 11) == "00:09:12:1B");
+    CHECK(pin::shown(hex).find('\n') == 47);
+    CHECK(pin::shown("abc").empty());
+    pin::Context context;
+    CHECK(!context.accept(digest));  // nothing wanted: nothing accepted
+    {
+        pin::Context::Scope scope(context, "", true);
+        CHECK(context.accept(digest));  // pairing only reads it
+        CHECK(scope.seen() == hex);
+    }
+    CHECK(!context.capture && !context.accept(digest));
+    {
+        pin::Context::Scope scope(context, other, false);
+        CHECK(!context.accept(digest));
+    }
+    {
+        pin::Context::Scope scope(context, hex, false);
+        CHECK(context.accept(digest));
+    }
 }
 
 static void texts_and_themes_are_complete() {
@@ -162,6 +241,9 @@ static void releases_and_names() {
 int main() {
     settings_defaults_are_off();
     server_address_and_token();
+    local_addresses();
+    pairing();
+    certificate_pin();
     texts_and_themes_are_complete();
     server_answers();
     update_signature();

@@ -8,7 +8,7 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 - **Transmitter**: state, RF condition, what blocks transmission (the conditions not met in words, SIGNAL_READY among them), the three mute readings and the telemetry.
 - **Audio**, **DAB** and **RDS**: the configuration in force, read only (see below).
 - **Alarms**: the active alarms first, then the past ones, newest first (20 at most). Acknowledging and clearing are done in SYNWAVE-STUDIO.
-- **Network**: Wi-Fi search, join and forget and the cable address (IP101, DHCP); in its second part the data source (USB link, the default, or the server over the network), the server address and the access token.
+- **Network**: Wi-Fi search, join and forget and the cable address (IP101, DHCP); in its second part the data source (USB link, the default, or the server over the network), the server address, the access token and the pairing with the server. Every password and code field has a button that shows what is typed.
 - **System**: version, board, running time and memory of the screen; health, version and configuration generation of the server; restart and reset of the settings.
 - **Update**: see below.
 - **Settings**: eight languages, five themes (the main one is white, silver, red and black) and the brightness.
@@ -26,9 +26,17 @@ Installing an update, restarting the screen, resetting its settings and switchin
 The screen reads `GET /api/v1/me`, `/system`, `/telemetry` and `/alarms` of SYNWAVE-SERVER once a second (`/configs` and `GET /api/info` only when the server has restarted or its configuration generation changed) and sends `POST /api/v1/rf/inhibit`. The RF is shown as silenced only when the server says `CONFIRMED`.
 
 - Give it the token of a user that may read and mute (`operator`), never an administrator.
-- `https` uses the public certificate authorities: a server behind a certificate of your own is not accepted.
-- Plain `http` is refused unless it is switched on in the Server part of the Network page, because the token then travels in clear. The server itself listens outside its own computer only with `SYNWAVE_ALLOW_PLAINTEXT_REMOTE=1`; use that on a bench network only.
-- Changing the server address forgets the saved token.
+- `https` is the default: an address typed without a scheme gets it. The screen connects only to the certificate it was paired with, and a different certificate is refused. SYNWAVE-SERVER speaks plain HTTP on its own computer, so HTTPS needs a TLS proxy in front of it.
+- Plain `http` is refused unless it is switched on in the Server part of the Network page, and even then only to an address of the local network (private, loopback or link-local IPv4, `localhost` or a `.local` name), because the token travels in clear. The server itself listens outside its own computer only with `SYNWAVE_ALLOW_PLAINTEXT_REMOTE=1`; use that on a bench network only.
+- Changing the server address forgets the saved token and the certificate.
+
+### Pairing
+
+1. In the Server part of the Network page, type the address (and the token) and press Save.
+2. Press Pair. The screen reads the certificate of that address, without sending the token, and shows its SHA-256 fingerprint.
+3. Compare it with the one of the server (in a browser, the details of the certificate; on the server, `openssl x509 -in <certificate> -noout -fingerprint -sha256`) and press "It matches: trust it".
+
+Pair again when the certificate of the server is renewed. A certificate other than the one paired before makes the screen forget the token.
 
 The settings, the Wi-Fi password and the token are kept in NVS, which is not encrypted.
 
