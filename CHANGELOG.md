@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### A clearer screen at a glance
+
+- **The transmitter states are said in the eight languages.** The page shows where the unit is in large letters, coloured by what it means, and the state of the transmitter, the RF condition, the permission and the last order in words with the code of the server beside them; alarm severities, station sources and audio input states are translated too. A code the screen does not know is shown as it came.
+- **Readings as large tiles** on the PA / Power page, the FM frequency in large figures with the peak deviation on a bar marked at the 75 kHz limit, level meters on the FM audio input and on each DAB service, and filled spectra and a thicker history line.
+- **Keyboard, text boxes and lists in the colours of the theme** instead of the white ones of the library.
+- `tools/make_fonts.py` stops with the reason when `@fontsource` is not 5.2. Fonts generated again. Host tests and simulator pictures only.
+
 ### Multiplex editor and level meters on the screen
 
 - The streaming tab makes and changes the multiplex: add, edit, reorder and remove stations (name, address, backup, labels, text, service identifier, programme type, language, DAB+ or DAB, bit rate, protection), rename the ensemble, save, load, copy, delete or empty whole multiplexes, and stop or start the output, with an on-screen keyboard, a confirmation that says what is interrupted and the technician code or a person signed in. A sign in without the permission to configure (also a PIN session) only watches.

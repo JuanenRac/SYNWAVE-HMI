@@ -374,6 +374,20 @@ int main(int argc, char** argv) {
         ui.show(Page::Transmitter);
         ui.update(locked);
         save(out, head + "transmitter-locked");
+        // stopped and muted, and a latched fault: the state in large letters
+        Model idle = m;
+        idle.detail.unit_state = "ARMED_MUTED";
+        idle.detail.tx_state = "READY_MUTED";
+        idle.detail.rf = "MUTED";
+        idle.detail.order_kind = "arm";
+        ui.update(idle);
+        save(out, head + "transmitter-ready-muted");
+        idle.detail.unit_state = "FAULT_LATCHED";
+        idle.detail.tx_state = "RECOVERY_REQUIRED";
+        idle.detail.rf = "FAULT-MUTED";
+        idle.detail.order_status = "UNCONFIRMED";
+        ui.update(idle);
+        save(out, head + "transmitter-fault");
         ui.show_config(0);
         ui.update(locked);
         save(out, head + "equipment-locked");

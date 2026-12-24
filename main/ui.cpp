@@ -74,6 +74,8 @@ void free_handlers(std::vector<std::function<void(lv_obj_t*)>*>& handlers) {
 
 Ui::Ui(Model model, Actions actions) : model_(std::move(model)), actions_(std::move(actions)) {}
 
+const lv_font_t* Ui::font_of_screen(int size) const { return font_of(model_.settings.language, size); }
+
 const char* Ui::tr(int id) const { return text(static_cast<Text>(id), model_.settings.language); }
 
 void Ui::start() { rebuild(); }
@@ -514,6 +516,11 @@ void Ui::rebuild() {
     lv_obj_set_style_bg_color(screen, lv_color_hex(colors.background), 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
+    // the widgets of LVGL itself (keyboard, text boxes, roller, drop-down) take the colours of the theme of the screen
+    lv_display_t* display = lv_display_get_default();
+    const bool dark = ((colors.background >> 16) & 0xFF) < 0x80;
+    lv_display_set_theme(display, lv_theme_default_init(display, lv_color_hex(colors.accent), lv_color_hex(colors.border), dark,
+                                                        LV_FONT_DEFAULT));
     building_fixed_ = true;
 
     lv_obj_t* bar = lv_obj_create(screen);

@@ -68,7 +68,12 @@ void Ui::list_rows(ListKind kind) {
         if (stations) {
             label(state, tr(as_int(Text::list_in_use)), 0, colors.muted);
         }
-        as_data(label(state, item.state, 0, item.level == 2 ? colors.danger : (item.level == 1 ? colors.warning : colors.muted)));
+        const std::string word = server_word(item.state, model_.settings.language);
+        lv_obj_t* now = label(state, word.empty() ? item.state : word, 0,
+                              item.level == 2 ? colors.danger : (item.level == 1 ? colors.warning : colors.muted));
+        if (word.empty()) {
+            as_data(now);
+        }
         if (!stations || model_.list_usb) {
             continue;
         }

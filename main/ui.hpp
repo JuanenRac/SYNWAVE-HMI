@@ -206,6 +206,8 @@ private:
     void wave_tabs(const std::vector<Text>& names, std::size_t shown, std::function<void(std::size_t)> open);
     std::size_t channel_tabs(const std::vector<int>& numbers);
     void wave_head(bool fm, std::size_t at);
+    void fm_hero(std::size_t at);
+    const lv_font_t* font_of_screen(int size) const;
     void wave_cards(bool fm, std::size_t at, std::size_t tab);
     void spectrum(std::size_t at);
     void build_alarms();
@@ -258,7 +260,7 @@ private:
     void reading_tile(lv_obj_t* parent, const char* id, Text short_name);
     void menu_item(lv_obj_t* menu, Page page, Text name, const char* symbol);
     void build_menu(lv_obj_t* screen);
-    void reading_line(lv_obj_t* parent, const Reading& reading);
+    void reading_box(lv_obj_t* parent, const Reading& reading);
     lv_obj_t* card(const std::string& title, std::uint32_t edge);
     void line(lv_obj_t* parent, const std::string& name, const std::string& value, std::uint32_t color);
     void note(const std::string& value, std::uint32_t color);
