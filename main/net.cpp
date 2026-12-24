@@ -31,10 +31,12 @@ namespace {
 
 constexpr const char* TAG = "net";
 constexpr std::size_t kMaxAnswer = 128 * 1024;  // one reading for each quantity and instance
+constexpr std::size_t kMaxWaterfall = 1024 * 1024;  // 60 spectra of 1024 levels take less than half of it
 constexpr std::uint32_t kPollMs = 1000;
 constexpr std::uint32_t kHistoryMs = 10000;
 constexpr std::uint32_t kAnalyzerMs = 2000;
 constexpr std::uint32_t kNoticesMs = 5000;
+constexpr std::uint32_t kStreamsMs = 1000;  // the meters of the streaming stations
 constexpr std::uint32_t kPanelMs = 10000;       // how often the settings of the server for the screen are asked
 constexpr std::uint32_t kOrderShownMs = 15000;  // what was said about an order is forgotten after
 
@@ -61,6 +63,7 @@ HistoryAsk g_history_ask;
 HistoryView g_history;
 AnalyzerView g_analyzer;
 Notices g_notices;
+StreamsView g_streams;
 struct Write {
     std::string key;
     std::string literal;
@@ -123,7 +126,7 @@ void use_pin(esp_http_client_config_t& config) {
 
 // The body of the answer when its status is the wanted one (0: whatever it is), otherwise empty. A redirect is never followed: the token
 // goes only to the address that was set, and over HTTPS only to the certificate that was paired.
-std::string ask(const Settings& s, const char* path, const std::string* body, int wanted) {
+std::string ask(const Settings& s, const char* path, const std::string* body, int wanted, std::size_t most = kMaxAnswer) {
     const std::string url = server_base(s) + path;
     esp_http_client_config_t config = {};
     config.url = url.c_str();
@@ -151,7 +154,7 @@ std::string ask(const Settings& s, const char* path, const std::string* body, in
         esp_http_client_fetch_headers(client) >= 0 && (esp_http_client_get_status_code(client) == wanted || wanted == 0)) {
         char chunk[1024];
         int got = 0;
-        while ((got = esp_http_client_read(client, chunk, sizeof chunk)) > 0 && answer.size() < kMaxAnswer) {
+        while ((got = esp_http_client_read(client, chunk, sizeof chunk)) > 0 && answer.size() < most) {
             answer.append(chunk, static_cast<std::size_t>(got));
         }
         if (got != 0 || !esp_http_client_is_complete_data_received(client)) {
@@ -265,7 +268,7 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::lock_guard<std::mutex> lock(g_lock);
         ask_for = g_history_ask;
     }
-    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 ? kNoticesMs : kAnalyzerMs);
+    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 ? kNoticesMs : (watched == 8 ? kStreamsMs : kAnalyzerMs));
     const std::uint64_t now = now_ms();
     if (watched < 4 || (watched == last.watched && generation == last.generation && (watched != 4 || ask_for == last.asked) &&
                         now - last.at < every)) {
@@ -287,9 +290,17 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::string programme = ask(s, "/api/v1/programme", nullptr, 200);
         const std::string preview = ask(s, "/api/v1/programme/preview", nullptr, 200);
         Notices notices = parse_notices(programme, preview, ask(s, "/api/v1/rds", nullptr, 200));
+        StreamsView streams = parse_streams(ask(s, "/api/stations", nullptr, 200));
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation == g_generation) {
             g_notices = std::move(notices);
+            g_streams = std::move(streams);
+        }
+    } else if (watched == 8) {
+        StreamsView streams = parse_streams(ask(s, "/api/stations", nullptr, 200));
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            g_streams = std::move(streams);
         }
     } else {
         const bool dab = watched == 6;
@@ -297,6 +308,18 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::string spectrum = ask(s, "/api/v1/analyzer/spectrum", nullptr, 200);
         const std::string figures = ask(s, dab ? "/api/v1/analyzer/dab" : "/api/v1/analyzer/fm", nullptr, 200);
         AnalyzerView view = parse_analyzer(summary, spectrum, figures, dab);
+        if (view.has_reading) {
+            // half a megabyte: asked for only when the analyzer has measured another block
+            {
+                const std::lock_guard<std::mutex> lock(g_lock);
+                if (generation == g_generation && g_analyzer.waterfall.sequence == view.sequence) {
+                    view.waterfall = g_analyzer.waterfall;
+                }
+            }
+            if (view.waterfall.rows == 0) {
+                view.waterfall = parse_waterfall(ask(s, "/api/v1/analyzer/waterfall", nullptr, 200, kMaxWaterfall));
+            }
+        }
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation == g_generation) {
             g_analyzer = std::move(view);
@@ -587,6 +610,7 @@ void configure(const Settings& settings) {
         g_history = HistoryView();
         g_analyzer = AnalyzerView();
         g_notices = Notices();
+        g_streams = StreamsView();
         g_order.reset();
         g_order_state = 0;
         g_order_why.clear();
@@ -764,6 +788,7 @@ Snapshot snapshot(std::uint64_t now) {
         out.history = g_history;
         out.analyzer = g_analyzer;
         out.notices = g_notices;
+        out.streams = g_streams;
     }
     return out;
 }

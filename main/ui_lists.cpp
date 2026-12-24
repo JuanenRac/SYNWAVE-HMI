@@ -10,6 +10,7 @@
 #include "screen_text.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
+#include "wave.hpp"
 
 LV_FONT_DECLARE(synwave_font_latin_s);
 LV_FONT_DECLARE(synwave_font_latin_m);
@@ -125,14 +126,124 @@ void Ui::build_stations() {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* tabs = row(content_);
     for (const bool inputs : {false, true}) {
-        const bool here = inputs_tab_ == inputs;
+        const bool here = !streams_tab_ && inputs_tab_ == inputs;
         button(tabs, tr(as_int(inputs ? Text::tab_inputs : Text::tab_stations)), [this, inputs] { show_stations(inputs); },
                here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
+    }
+    button(tabs, tr(as_int(Text::tab_streaming)), [this] { show_streams(); }, streams_tab_ ? colors.accent : colors.surface,
+           streams_tab_ ? colors.on_accent : colors.text);
+    if (streams_tab_) {
+        build_streams();
+        return;
     }
     if (!inputs_tab_ && (model_.write == WritePhase::Refused)) {
         note(std::string(tr(as_int(Text::sign_failed))) + " " + model_.write_why, colors.danger);
     }
     list_rows(inputs_tab_ ? ListKind::Inputs : ListKind::Stations);
+}
+
+std::string Ui::station_alarm_words(const StationAlarm& alarm) const {
+    const Text word = station_alarm_text(alarm.code);
+    return word == Text::count ? alarm.code : std::string(tr(as_int(word)));
+}
+
+// One side of the audio of a station: its letter, the bar at the RMS level and the peak in figures.
+void Ui::meter(lv_obj_t* parent, std::size_t at, bool right) {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* holder = row(parent);
+    lv_obj_set_flex_flow(holder, LV_FLEX_FLOW_ROW);
+    as_data(label(holder, right ? "R" : "L", 0, colors.muted));
+    lv_obj_t* bar = lv_bar_create(holder);
+    lv_obj_set_height(bar, 16);
+    lv_obj_set_flex_grow(bar, 1);
+    lv_bar_set_range(bar, 0, 100);
+    lv_obj_set_style_radius(bar, 3, LV_PART_MAIN);
+    lv_obj_set_style_radius(bar, 3, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(colors.background), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_t* said = label(holder, "-", 0, colors.text);
+    as_data(said);
+    lv_obj_set_width(said, 130);
+    live_.push_back([this, bar, said, at, right, &colors] {
+        if (at >= model_.streams.stations.size()) {
+            return;
+        }
+        const StreamStation& station = model_.streams.stations[at];
+        const std::optional<float>& rms = right ? station.rms_right : station.rms_left;
+        const std::optional<float>& peak = right ? station.peak_right : station.peak_left;
+        const std::uint32_t color = peak && *peak >= -1.0f ? colors.danger : (peak && *peak >= -6.0f ? colors.warning : colors.ok);
+        lv_bar_set_value(bar, meter_of(rms), LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(bar, lv_color_hex(color), LV_PART_INDICATOR);
+        const std::string words = peak ? wave::number(*peak, 1) + " dBFS" : std::string(tr(as_int(Text::stream_no_level)));
+        if (words != lv_label_get_text(said)) {
+            lv_obj_set_style_text_font(said, peak ? &synwave_font_latin_s : lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+            lv_label_set_text(said, words.c_str());
+        }
+    });
+    live_.back()();
+}
+
+// The DAB+ streaming stations, only shown: they are added and changed in Studio.
+void Ui::build_streams() {
+    const Palette& colors = theme(model_.settings.theme);
+    if (!server_page()) {
+        return;
+    }
+    const StreamsView& s = model_.streams;
+    if (!s.loaded) {
+        note(tr(as_int(Text::list_unavailable)), colors.warning);
+        return;
+    }
+    if (!s.enabled) {
+        note(tr(as_int(Text::stream_not_set)), colors.muted);
+        return;
+    }
+    note(tr(as_int(Text::stream_software)), colors.muted);
+    lv_obj_t* head = card(tr(as_int(Text::ensemble)), s.alarms.empty() ? colors.border : colors.danger);
+    const auto said = [this, head, &colors](Text name, const std::string& value) {
+        line(head, tr(as_int(name)), value.empty() ? std::string("-") : value, colors.text);
+        as_data(lv_obj_get_child(lv_obj_get_child(head, -1), 1));
+    };
+    said(Text::w_label, s.ensemble);
+    said(Text::w_block, s.block);
+    said(Text::w_capacity, s.used_cu < 0 || s.total_cu < 0 ? std::string() : std::to_string(s.used_cu) + " / " + std::to_string(s.total_cu) + " CU");
+    said(Text::unit_state, s.chain);
+    for (const StationAlarm& alarm : s.alarms) {
+        label(head, station_alarm_words(alarm), 0, alarm.critical ? colors.danger : colors.warning);
+    }
+    if (s.stations.empty()) {
+        note(tr(as_int(Text::stream_empty)), colors.muted);
+    }
+    for (std::size_t at = 0; at < s.stations.size(); ++at) {
+        const StreamStation& station = s.stations[at];
+        bool critical = false;
+        for (const StationAlarm& alarm : station.alarms) {
+            critical = critical || alarm.critical;
+        }
+        lv_obj_t* box = card("", critical ? colors.danger : (station.alarms.empty() ? colors.border : colors.warning));
+        lv_obj_t* top = row(box);
+        as_data(label(top, station.name, 0, colors.text));
+        const Text source = source_text(station.on_air);
+        label(top, source == Text::count ? station.on_air : std::string(tr(as_int(source))), 0,
+              station.on_air == "main" ? colors.ok : (station.on_air == "off" ? colors.muted : colors.warning));
+        if (!station.enabled) {
+            label(top, tr(as_int(Text::st_disabled)), 0, colors.muted);
+        }
+        if (!station.title.empty()) {
+            lv_obj_t* title = label(box, station.title, 0, colors.muted);
+            as_data(title);
+            lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
+            lv_obj_set_width(title, LV_PCT(100));
+        }
+        meter(box, at, false);
+        meter(box, at, true);
+        if (!station.alarms.empty()) {
+            lv_obj_t* alarms = row(box);
+            for (const StationAlarm& alarm : station.alarms) {
+                label(alarms, station_alarm_words(alarm), 0, alarm.critical ? colors.danger : colors.warning);
+            }
+        }
+    }
 }
 
 void Ui::build_account() {

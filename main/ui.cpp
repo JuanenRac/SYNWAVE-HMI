@@ -450,6 +450,7 @@ int Ui::watched() const {
         case Page::Config: return 3;
         case Page::History: return 4;
         case Page::Alarms: return 7;
+        case Page::Stations: return streams_tab_ ? 8 : 0;
         default: return 0;
     }
 }
@@ -461,7 +462,7 @@ void Ui::show_history(std::size_t quantity, std::size_t span) {
 }
 
 ListKind Ui::page_list() const {
-    if (page_ == Page::Stations) {
+    if (page_ == Page::Stations && !streams_tab_) {
         return inputs_tab_ ? ListKind::Inputs : ListKind::Stations;
     }
     // with a server the alarms page has its own, fuller, reading
@@ -479,6 +480,13 @@ void Ui::open_list(std::size_t offset) {
 
 void Ui::show_stations(bool inputs) {
     inputs_tab_ = inputs;
+    streams_tab_ = false;
+    show(Page::Stations);
+}
+
+void Ui::show_streams() {
+    inputs_tab_ = false;
+    streams_tab_ = true;
     show(Page::Stations);
 }
 
@@ -760,7 +768,21 @@ std::string Ui::page_key() const {
             // the analyzer: what there is to show; its figures and trace are written live
             add(std::to_string(m.analyzer.loaded) + std::to_string(m.analyzer.enabled) + m.analyzer.link +
                 std::to_string(m.analyzer.has_reading) + std::to_string(m.analyzer.stale) + std::to_string(m.analyzer.simulated) +
-                std::to_string(m.analyzer.dab) + m.analyzer.status + m.analyzer.span + std::to_string(m.analyzer.spectrum.size()));
+                std::to_string(m.analyzer.dab) + m.analyzer.status + m.analyzer.span + std::to_string(m.analyzer.spectrum.size()) + std::to_string(m.analyzer.waterfall.rows == 0) +
+                std::to_string(m.analyzer.waterfall.simulated));
+            // the streaming stations: what there is; their levels are written live
+            const StreamsView& s = m.streams;
+            add(std::to_string(streams_tab_) + std::to_string(s.loaded) + std::to_string(s.enabled) + s.block + s.ensemble + s.chain +
+                std::to_string(s.used_cu) + "/" + std::to_string(s.total_cu));
+            for (const StationAlarm& alarm : s.alarms) {
+                add(alarm.code);
+            }
+            for (const StreamStation& station : s.stations) {
+                add(std::to_string(station.id) + station.name + station.on_air + station.title + std::to_string(station.enabled));
+                for (const StationAlarm& alarm : station.alarms) {
+                    add(alarm.code + std::to_string(alarm.critical));
+                }
+            }
             for (const WaveCard& card : m.analyzer.cards) {
                 add(std::to_string(static_cast<int>(card.title)) + std::to_string(card.lines.size()));
             }
