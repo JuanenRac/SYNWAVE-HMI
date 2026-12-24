@@ -374,6 +374,20 @@ int main(int argc, char** argv) {
         ui.show(Page::Transmitter);
         ui.update(locked);
         save(out, head + "transmitter-locked");
+        // stopped and muted, and a latched fault: the state in large letters
+        Model idle = m;
+        idle.detail.unit_state = "ARMED_MUTED";
+        idle.detail.tx_state = "READY_MUTED";
+        idle.detail.rf = "MUTED";
+        idle.detail.order_kind = "arm";
+        ui.update(idle);
+        save(out, head + "transmitter-ready-muted");
+        idle.detail.unit_state = "FAULT_LATCHED";
+        idle.detail.tx_state = "RECOVERY_REQUIRED";
+        idle.detail.rf = "FAULT-MUTED";
+        idle.detail.order_status = "UNCONFIRMED";
+        ui.update(idle);
+        save(out, head + "transmitter-fault");
         ui.show_config(0);
         ui.update(locked);
         save(out, head + "equipment-locked");
@@ -500,7 +514,7 @@ int main(int argc, char** argv) {
         ui.update(m);
         save(out, head + "history-waiting");
         Model measured = m;
-        const char* const summary = R"({"status":"ok","data":{"enabled":true,"link":"ok","mask":{"exceeded":false,"worst_margin_db":3.5,"worst_offset_hz":970000}}})";
+        const char* const summary = R"({"status":"ok","data":{"enabled":true,"link":"ok","reading":{"tuning":{"frequency_hz":101300000,"sample_rate_hz":2048000,"gain_db":28,"tunable":true,"spans_hz":[1024000,2048000,2400000]}},"mask":{"exceeded":false,"worst_margin_db":3.5,"worst_offset_hz":970000}}})";
         const char* const trace = R"({"status":"ok","data":{"reading":{"spectrum":{"first_offset_hz":-4000,"bin_hz":1000,"levels":[-90,-70,-30,-12,-10,-12,-31,-72,-90]}}}})";
         measured.analyzer = parse_analyzer(summary, trace,
             R"({"status":"ok","data":{"reading":{"simulated":true,"fm":{"status":"ok","carrier_offset_hz":12,"peak_deviation_hz":68000,"over_deviation":false,"pilot_deviation_hz":6750,"mpx_power_dbr":-1.5,"rds":{"pi":"2C01","ps":"SYNWAVE"}}}}})",
@@ -517,6 +531,9 @@ int main(int argc, char** argv) {
         ui.update(large);
         lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
         save(out, head + "fm-analyzer-waterfall-too-large");
+        ui.update(measured);
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+        save(out, head + "fm-analyzer-tuner");
         measured.analyzer = parse_analyzer(summary, trace,
             R"({"status":"ok","data":{"reading":{"simulated":true,"dab":{"status":"ok","mer_db":31.5,"sync":{"frequency_offset_hz":4},"occupancy":{"occupied_bandwidth_hz":1536000}}}}})",
             true);

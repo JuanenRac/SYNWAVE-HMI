@@ -46,6 +46,7 @@ struct Snapshot {
     StreamsView streams;    // while the streaming tab or the alarms page is open
     int streams_write = 0;  // of the last order that changes the multiplex: as write
     std::string streams_code, streams_field;
+    int tune_write = 0;  // of the last order to tune the analyzer: as write
     RenewNote renew_note = RenewNote::None;  // of the last renewal of the time without a reference
     int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
     std::string write_why;
@@ -78,6 +79,8 @@ void history(const HistoryAsk& ask);
 void write(const std::string& key, const std::string& literal, long long generation, bool confirm);
 // Changes the multiplex of streaming stations; called only once a person confirmed it. The server checks who asks.
 void stations(const std::string& path, const std::string& body);
+// Where the receiver of the analyzer listens; called only once a person confirmed it.
+void tune(const std::string& body);
 // The list the open page shows, from which row; ListKind::None closes it.
 void open_list(ListKind kind, std::size_t offset);
 // Which source feeds a station; called only once a person confirmed it. The server checks who asks.

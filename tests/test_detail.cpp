@@ -413,6 +413,30 @@ static void a_waterfall_too_large_is_said_and_a_state_is_named() {
     CHECK(state_name("NEW_STATE", 0).empty() && state_name("", 0).empty());
 }
 
+static void the_words_of_the_server_are_said_in_the_language_of_the_screen() {
+    for (const char* code : {"STOPPED", "VALIDATING", "PREPARING", "READY_MUTED", "STOPPING", "FAULT_MUTED",
+                             "RECOVERY_REQUIRED", "MUTED", "ACTIVE", "FAULT-MUTED", "UNKNOWN", "inhibited", "arm",
+                             "activate", "REQUESTED", "CONFIRMED", "UNCONFIRMED", "REFUSED", "INFO", "WARNING", "ERROR",
+                             "CRITICAL", "primary", "backup", "emergency", "none", "ok", "lost", "blocked"}) {
+        for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
+            CHECK(!server_word(code, language).empty());
+        }
+    }
+    CHECK(server_word("STOPPED", 1) == "Detenido");
+    CHECK(server_word("TX_ACTIVE", 1).empty() && !state_name("TX_ACTIVE", 1).empty());  // the catalog has it
+    CHECK(server_word("NEW_WORD", 0).empty() && server_word("", 0).empty());
+}
+
+static void the_meters_take_only_the_levels_the_server_said() {
+    const auto fm = parse_fm(answer("{\"channels\":[{\"channel\":1,\"input\":{\"level_left_dbfs\":-12,\"peak_left_dbfs\":-6}},"
+                                    "{\"channel\":2,\"input\":{}}]}"));
+    CHECK(fm.size() == 2);
+    CHECK(fm[0].audio.front().meters);
+    CHECK(fm[0].audio.front().level[0] == -12.0f && fm[0].audio.front().peak[0] == -6.0f);
+    CHECK(!fm[0].audio.front().level[1].has_value() && !fm[0].audio.front().peak[1].has_value());
+    CHECK(!fm[1].audio.front().meters);
+}
+
 static void the_waterfall_is_newest_first_and_of_one_tuning() {
     const auto of = [](const std::string& rows) { return parse_waterfall(answer("{\"reading\":{\"rows\":[" + rows + "]}}")); };
     CHECK(parse_waterfall("").rows == 0);
@@ -454,7 +478,22 @@ static void the_waterfall_is_newest_first_and_of_one_tuning() {
     CHECK(big.cells[0] == 0 && big.cells[1] == 255 && big.cells[2] == 0);
 }
 
+void the_tuner_says_and_asks_only_what_the_analyzer_takes() {
+    const char* const summary = R"({"status":"ok","data":{"enabled":true,"link":"ok","reading":{"tuning":{"frequency_hz":101300000,"sample_rate_hz":2048000,"gain_db":28,"tunable":true,"spans_hz":[1024000,2048000]}}}})";
+    const AnalyzerView a = parse_analyzer(summary, "", "", false);
+    CHECK(a.tuning.known && a.tuning.tunable && a.tuning.spans_hz.size() == 2);
+    CHECK(!parse_analyzer(R"({"status":"ok","data":{"enabled":true,"link":"ok"}})", "", "", false).tuning.known);
+    CHECK(tune_step(101300000, 100000) == 101400000);
+    CHECK(tune_step(kLowestTuneHz, -1e6) == kLowestTuneHz && tune_step(kHighestTuneHz, 1e6) == kHighestTuneHz);
+    CHECK(std::string(dab_block_beside(220352000, true).name) == "11D");
+    CHECK(std::string(dab_block_beside(220352000, false).name) == "11B");
+    CHECK(std::string(dab_block_beside(100e6, false).name) == "5A" && std::string(dab_block_beside(300e6, true).name) == "13F");
+    CHECK(tuning_body(std::nullopt, std::nullopt, std::nullopt).empty());
+    CHECK(tuning_body(101400000.0, std::nullopt, 30.0) == R"({"frequency_hz":101400000,"gain_db":30.0})");
+}
+
 int main() {
+    the_tuner_says_and_asks_only_what_the_analyzer_takes();
     without_the_system_answer_nothing_is_valid();
     what_is_missing_stays_missing();
     the_transmitter_and_its_readings();
@@ -473,6 +512,8 @@ int main() {
     stream_words_and_meters();
     the_waterfall_is_newest_first_and_of_one_tuning();
     a_waterfall_too_large_is_said_and_a_state_is_named();
+    the_words_of_the_server_are_said_in_the_language_of_the_screen();
+    the_meters_take_only_the_levels_the_server_said();
     std::printf("%s\n", failures == 0 ? "PASS" : "FAIL");
     return failures == 0 ? 0 : 1;
 }

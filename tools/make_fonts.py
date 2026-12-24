@@ -9,6 +9,7 @@ core/screen_text.hpp and core/catalog_data.hpp use. Needs node with lv_font_conv
 @fontsource/noto-sans-sc installed in the folder SYNWAVE_FONT_MODULES names (their node_modules), and fontTools. Install the @fontsource packages
 at 5.2: with 5.3.2 lv_font_conv stops with "Data error"."""
 import glob
+import json
 import os
 import re
 import subprocess
@@ -57,7 +58,17 @@ def convert(name: str, size: int, sources: list) -> None:
         handle.write(body)
 
 
+def check_versions() -> None:
+    """lv_font_conv does not convert the files of @fontsource 5.3: only 5.2 is taken."""
+    for package in ("inter", "noto-sans-jp", "noto-sans-sc"):
+        with open(os.path.join(MODULES, "@fontsource", package, "package.json"), encoding="utf-8") as handle:
+            version = json.load(handle)["version"]
+        if not version.startswith("5.2."):
+            sys.exit(f"@fontsource/{package} {version} is installed: install 5.2 (npm install @fontsource/{package}@5.2)")
+
+
 def main() -> int:
+    check_versions()
     text = ""
     for name in ("screen_text.hpp", "catalog_data.hpp"):
         with open(os.path.join(ROOT, "core", name), encoding="utf-8") as handle:

@@ -74,6 +74,8 @@ void free_handlers(std::vector<std::function<void(lv_obj_t*)>*>& handlers) {
 
 Ui::Ui(Model model, Actions actions) : model_(std::move(model)), actions_(std::move(actions)) {}
 
+const lv_font_t* Ui::font_of_screen(int size) const { return font_of(model_.settings.language, size); }
+
 const char* Ui::tr(int id) const { return text(static_cast<Text>(id), model_.settings.language); }
 
 void Ui::start() { rebuild(); }
@@ -351,6 +353,7 @@ void Ui::ask(Question question) {
         case Question::Reset: words = Text::reset_q; break;
         case Question::Source: words = Text::source_q; break;
         case Question::Streams: words = pending_question_; break;
+        case Question::Tune: words = Text::tn_question; break;
         case Question::Arm: words = Text::arm_q; break;
         case Question::ClearFault: words = Text::clear_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
@@ -385,6 +388,14 @@ void Ui::ask(Question question) {
                 case Question::Streams:
                     if (actions_.stations) {
                         actions_.stations(pending_key_, pending_literal_);
+                    }
+                    break;
+                case Question::Tune:
+                    if (actions_.tune) {
+                        actions_.tune(pending_literal_);
+                        tune_hz_.reset();
+                        tune_span_.reset();
+                        tune_gain_.reset();
                     }
                     break;
                 case Question::Source:
@@ -514,6 +525,11 @@ void Ui::rebuild() {
     lv_obj_set_style_bg_color(screen, lv_color_hex(colors.background), 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
+    // the widgets of LVGL itself (keyboard, text boxes, roller, drop-down) take the colours of the theme of the screen
+    lv_display_t* display = lv_display_get_default();
+    const bool dark = ((colors.background >> 16) & 0xFF) < 0x80;
+    lv_display_set_theme(display, lv_theme_default_init(display, lv_color_hex(colors.accent), lv_color_hex(colors.border), dark,
+                                                        LV_FONT_DEFAULT));
     building_fixed_ = true;
 
     lv_obj_t* bar = lv_obj_create(screen);
@@ -779,6 +795,11 @@ std::string Ui::page_key() const {
                 std::to_string(m.analyzer.has_reading) + std::to_string(m.analyzer.stale) + std::to_string(m.analyzer.simulated) +
                 std::to_string(m.analyzer.dab) + m.analyzer.status + m.analyzer.span + std::to_string(m.analyzer.spectrum.size()) + std::to_string(m.analyzer.waterfall.rows == 0) +
                 std::to_string(m.analyzer.waterfall.simulated) + std::to_string(m.analyzer.waterfall.too_large));
+            const Tuning& t = m.analyzer.tuning;
+            add(std::to_string(t.known) + std::to_string(t.tunable) + std::to_string(t.frequency_hz) + "," +
+                std::to_string(t.sample_rate_hz) + "," + std::to_string(t.gain_db) + "," + std::to_string(t.spans_hz.size()) +
+                std::to_string(static_cast<int>(m.tune_write)) + std::to_string(m.may_configure) + std::to_string(tune_hz_.value_or(0)) +
+                "," + std::to_string(tune_span_.value_or(0)) + "," + std::to_string(tune_gain_.value_or(0)));
             // the streaming stations: what there is; their levels are written live
             const StreamsView& s = m.streams;
             add(std::to_string(streams_tab_) + std::to_string(s.loaded) + std::to_string(s.enabled) + s.block + s.ensemble + s.chain +

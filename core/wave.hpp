@@ -39,6 +39,10 @@ struct WaveCard {
     Text title;
     std::string of;
     std::vector<WaveLine> lines;
+    // audio levels for the meters, left and right, in dBFS; absent: the server did not say
+    std::optional<float> level[2] = {};
+    std::optional<float> peak[2] = {};
+    bool meters = false;
 };
 
 struct FmChannel {
@@ -144,6 +148,23 @@ inline std::string both(const json::Value* object, std::string_view left, std::s
     return l == "-" && r == "-" ? std::string("-") : l + " / " + r + " " + std::string(unit);
 }
 
+// The levels of an input or a service, for the meters. A side the server does not say stays without a number.
+inline void meters(WaveCard& card, const json::Value* object) {
+    constexpr const char* kLevel[2] = {"level_left_dbfs", "level_right_dbfs"};
+    constexpr const char* kPeak[2] = {"peak_left_dbfs", "peak_right_dbfs"};
+    for (int side = 0; side < 2; ++side) {
+        const json::Value* level = at(object, kLevel[side]);
+        const json::Value* peak = at(object, kPeak[side]);
+        if (level != nullptr && level->kind == Kind::Number) {
+            card.level[side] = static_cast<float>(level->number);
+        }
+        if (peak != nullptr && peak->kind == Kind::Number) {
+            card.peak[side] = static_cast<float>(peak->number);
+        }
+        card.meters = card.meters || card.level[side].has_value() || card.peak[side].has_value();
+    }
+}
+
 inline const std::vector<json::Value>* channel_list(const std::optional<json::Value>& doc) {
     if (!doc || doc->string_at("status") != "ok") {
         return nullptr;
@@ -195,6 +216,7 @@ inline std::vector<FmChannel> parse_fm(std::string_view body) {
                             line(Text::w_levels, both(input, "level_left_dbfs", "level_right_dbfs", "dBFS")),
                             line(Text::w_peaks, both(input, "peak_left_dbfs", "peak_right_dbfs", "dBFS")),
                             flag(Text::w_silence, input, "silence", true)}});
+        meters(c.audio.back(), input);
         std::string alternatives;
         const json::Value* af = at(rds, "af_hz");
         if (af != nullptr && af->kind == Kind::Array) {
@@ -307,6 +329,7 @@ inline std::vector<DabChannel> parse_dab(std::string_view body) {
                       line(Text::w_levels, both(audio, "level_left_dbfs", "level_right_dbfs", "dBFS")),
                       flag(Text::w_silence, audio, "silence", true), line(Text::w_dls, said(&service, "dls")),
                       flag(Text::w_slideshow, &service, "slideshow")}});
+                meters(c.services.back(), audio);
             }
         }
 

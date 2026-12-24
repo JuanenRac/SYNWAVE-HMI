@@ -7,6 +7,7 @@
 // Only the equipment settings write to the server, after the technician code and a confirmation. What the server does not report is said to be missing.
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <string_view>
 
 #include "config_form.hpp"
@@ -26,6 +27,13 @@ namespace synwave::hmi {
 namespace {
 
 int as_int(Text id) { return static_cast<int>(id); }
+
+// The points of a spectrum side by side without gaps, so that the area under it is filled.
+void filled(lv_obj_t* chart) {
+    lv_obj_set_style_pad_column(chart, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(chart, 0, LV_PART_ITEMS);
+    lv_obj_set_style_radius(chart, 0, LV_PART_ITEMS);
+}
 
 // Words of the server (states, codes, settings) are Latin text in every language of the screen.
 void as_data(lv_obj_t* object) { lv_obj_set_style_text_font(object, &synwave_font_latin_s, 0); }
@@ -183,23 +191,66 @@ void Ui::build_tiles() {
     }
 }
 
-// One reading with its name, its value as it arrives and what has to be said about it.
-void Ui::reading_line(lv_obj_t* parent, const Reading& reading) {
+// One reading as a tile: its name, its value in large figures as it arrives and what has to be said about it.
+void Ui::reading_box(lv_obj_t* parent, const Reading& reading) {
     const Palette& colors = theme(model_.settings.theme);
     const std::string id = reading.id;
     const std::string instance = reading.instance;
-    line(parent, quantity_name(id, model_.settings.language) + (instance.empty() ? "" : "  " + instance), "-", colors.text);
-    lv_obj_t* value = lv_obj_get_child(lv_obj_get_child(parent, -1), 1);
-    live(value, [this, id, instance, &colors] {
-        const int language = model_.settings.language;
+    lv_obj_t* box = lv_obj_create(parent);
+    lv_obj_set_size(box, 260, LV_SIZE_CONTENT);
+    lv_obj_set_style_min_height(box, 124, 0);
+    lv_obj_set_style_bg_color(box, lv_color_hex(colors.surface), 0);
+    lv_obj_set_style_border_color(box, lv_color_hex(colors.accent), 0);
+    lv_obj_set_style_border_width(box, 3, 0);
+    lv_obj_set_style_border_side(box, LV_BORDER_SIDE_TOP, 0);
+    lv_obj_set_style_radius(box, 10, 0);
+    lv_obj_set_style_pad_all(box, 10, 0);
+    lv_obj_set_style_pad_row(box, 6, 0);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    const auto wrapped = [](lv_obj_t* object) {
+        lv_label_set_long_mode(object, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(object, LV_PCT(100));
+    };
+    wrapped(label(box, quantity_name(id, model_.settings.language) + (instance.empty() ? "" : "  " + instance), 0, colors.muted));
+    const auto found = [this, id, instance]() -> const Reading* {
         for (const Reading& r : model_.detail.readings) {
             if (r.id == id && r.instance == instance) {
-                const std::string note = reading_note(r, language);
-                return std::make_pair(reading_value(r, language) + (note.empty() ? "" : "  (" + note + ")"),
-                                      r.quality == "VALID" ? colors.text : colors.warning);
+                return &r;
             }
         }
-        return std::make_pair(std::string("-"), colors.warning);
+        return nullptr;
+    };
+    lv_obj_t* value = label(box, "-", 1, colors.text);
+    wrapped(value);
+    live(value, [this, value, found, &colors] {
+        const Reading* r = found();
+        const std::string words = r == nullptr ? std::string("-") : reading_value(*r, model_.settings.language);
+        // the large figures of LVGL have only ASCII and the degree sign; anything else in the fonts of the screen
+        bool plain_figures = r == nullptr || !r->flag;
+        for (const char c : words) {
+            const auto byte = static_cast<unsigned char>(c);
+            plain_figures = plain_figures && (byte < 0x80 || byte == 0xC2 || byte == 0xB0);
+        }
+        lv_obj_set_style_text_font(value, plain_figures ? &lv_font_montserrat_32 : font_of_screen(1), 0);
+        return std::make_pair(words, r != nullptr && r->quality == "VALID" ? colors.text : colors.warning);
+    });
+    lv_obj_t* said = label(box, "", 0, colors.warning);
+    wrapped(said);
+    live(said, [this, found, &colors] {
+        const int language = model_.settings.language;
+        const Reading* r = found();
+        if (r == nullptr) {
+            return std::make_pair(std::string(tr(as_int(Text::not_reported))), colors.warning);
+        }
+        std::string note = reading_note(*r, language);
+        // one word for simulated: the long one takes the whole tile
+        const std::string longer = tr(as_int(Text::simulated));
+        const std::size_t at = note.find(longer);
+        if (at != std::string::npos) {
+            note.replace(at, longer.size(), tr(as_int(Text::tile_simulated)));
+        }
+        return std::make_pair(note, colors.warning);
     });
 }
 
@@ -237,27 +288,62 @@ void Ui::build_transmitter() {
         line(box, tr(as_int(name)), value, colors.text);
         as_data(lv_obj_get_child(lv_obj_get_child(box, -1), 1));
     };
+    const int language = model_.settings.language;
+    // where the unit is, at a glance: the name in the language of the screen, large, and the code of the server
+    if (!d.unit_state.empty()) {
+        const std::uint32_t tone = d.unit_state == "TX_ACTIVE"       ? colors.ok
+                                   : d.unit_state == "FAULT_LATCHED" ? colors.danger
+                                   : (d.unit_state == "ARM_PENDING" || d.unit_state == "ARMED_MUTED" ||
+                                      d.unit_state == "RECOVERY_CHECK")
+                                       ? colors.warning
+                                       : colors.border;
+        lv_obj_t* banner = card("", tone);
+        lv_obj_set_style_border_width(banner, 3, 0);
+        label(banner, tr(as_int(Text::unit_state)), 0, colors.muted);
+        const std::string unit_name = state_name(d.unit_state, language);
+        lv_obj_t* big = label(banner, unit_name.empty() ? d.unit_state : unit_name, 2,
+                              tone == colors.border ? colors.text : tone);
+        if (unit_name.empty()) {
+            lv_obj_set_style_text_font(big, &synwave_font_latin_m, 0);
+        }
+        lv_label_set_long_mode(big, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(big, LV_PCT(100));
+        as_data(label(banner, d.unit_state, 0, colors.muted));
+    }
     lv_obj_t* box = card("", colors.border);
-    said(box, Text::tx_state, d.tx_state);
-    // where the unit is: its name in the language of the screen with the code of the server beside it
-    const std::string unit_name = state_name(d.unit_state, model_.settings.language);
-    if (unit_name.empty()) {
-        said(box, Text::unit_state, d.unit_state);
-    } else {
-        line(box, tr(as_int(Text::unit_state)), unit_name, colors.text);
-        lv_obj_t* holder = lv_obj_get_child(box, -1);
+    // a word of the server in the language of the screen with its code beside it; an unknown one only as it came
+    const auto coded = [this, &colors, &said, language](lv_obj_t* into, Text name, const std::string& code) {
+        std::string word = server_word(code, language);
+        if (word.empty()) {
+            word = state_name(code, language);
+        }
+        if (word.empty()) {
+            said(into, name, code);
+            return;
+        }
+        line(into, tr(as_int(name)), word, colors.text);
+        lv_obj_t* holder = lv_obj_get_child(into, -1);
         lv_obj_set_flex_flow(holder, LV_FLEX_FLOW_ROW_WRAP);
-        lv_obj_t* name = lv_obj_get_child(holder, 1);
-        lv_obj_set_flex_grow(name, 0);
-        lv_obj_set_width(name, LV_SIZE_CONTENT);
-        lv_obj_set_style_max_width(name, LV_PCT(52), 0);
-        as_data(label(holder, d.unit_state, 0, colors.muted));
+        lv_obj_t* value = lv_obj_get_child(holder, 1);
+        lv_obj_set_flex_grow(value, 0);
+        lv_obj_set_width(value, LV_SIZE_CONTENT);
+        lv_obj_set_style_max_width(value, LV_PCT(52), 0);
+        as_data(label(holder, code, 0, colors.muted));
+    };
+    coded(box, Text::tx_state, d.tx_state);
+    if (d.unit_state.empty()) {
+        said(box, Text::unit_state, d.unit_state);
     }
     if (!d.order_kind.empty()) {
-        said(box, Text::last_order, d.order_kind + " " + d.order_status + (d.order_detail.empty() ? "" : "\n" + d.order_detail));
+        const auto worded = [language](const std::string& code) {
+            const std::string word = server_word(code, language);
+            return word.empty() ? code : word;
+        };
+        line(box, tr(as_int(Text::last_order)),
+             worded(d.order_kind) + ": " + worded(d.order_status) + (d.order_detail.empty() ? "" : "\n" + d.order_detail), colors.text);
     }
-    said(box, Text::rf_condition, d.rf);
-    said(box, Text::tx_permission, d.transmit);
+    coded(box, Text::rf_condition, d.rf);
+    coded(box, Text::tx_permission, d.transmit);
     std::string blockers;
     for (const std::string& blocker : d.blockers) {
         blockers += (blockers.empty() ? "" : "\n") + condition_text(blocker, model_.settings.language);
@@ -441,12 +527,14 @@ void Ui::build_power() {
     }
     button(content_, tr(as_int(Text::hi_title)), [this] { show_history(history_quantity_, history_span_); }, colors.surface,
            colors.text);
-    lv_obj_t* values = card("", colors.border);
+    lv_obj_t* values = row(content_);
+    lv_obj_set_style_pad_column(values, 10, 0);
+    lv_obj_set_flex_align(values, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     bool any = false;
     for (const Reading& r : model_.detail.readings) {
         if (in_part(r, kPowerParts[power_part_])) {
             any = true;
-            reading_line(values, r);
+            reading_box(values, r);
         }
     }
     if (!any) {
@@ -535,6 +623,24 @@ void Ui::wave_cards(bool fm, std::size_t at, std::size_t tab) {
             title += "  " + shown.of;
         }
         lv_obj_t* box = card(title, colors.border);
+        if (shown.meters) {
+            for (const bool right : {false, true}) {
+                auto levels = std::make_shared<StreamStation>();
+                meter(
+                    box,
+                    [cards, i, levels]() -> const StreamStation* {
+                        const std::vector<WaveCard>* list = cards();
+                        const WaveCard empty{};
+                        const WaveCard& c = list != nullptr && i < list->size() ? (*list)[i] : empty;
+                        levels->peak_left = c.peak[0] ? c.peak[0] : c.level[0];
+                        levels->peak_right = c.peak[1] ? c.peak[1] : c.level[1];
+                        levels->rms_left = c.level[0];
+                        levels->rms_right = c.level[1];
+                        return levels.get();
+                    },
+                    right, live_, 560);
+            }
+        }
         for (std::size_t j = 0; j < shown.lines.size(); ++j) {
             line(box, tr(as_int(shown.lines[j].name)), "-", colors.text);
             lv_obj_t* value = lv_obj_get_child(lv_obj_get_child(box, -1), 1);
@@ -561,7 +667,8 @@ void Ui::spectrum(std::size_t at) {
     lv_obj_t* box = card(tr(as_int(Text::w_spectrum)), colors.border);
     lv_obj_t* chart = lv_chart_create(box);
     lv_obj_set_size(chart, LV_PCT(100), 160);
-    lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_type(chart, LV_CHART_TYPE_BAR);
+    filled(chart);
     lv_chart_set_range(chart, LV_CHART_AXIS_PRIMARY_Y, -80, 0);
     lv_chart_set_point_count(chart, static_cast<std::uint32_t>(model_.detail.fm[at].spectrum.size()));
     lv_chart_set_div_line_count(chart, 5, 7);
@@ -585,6 +692,49 @@ void Ui::spectrum(std::size_t at) {
     live_.back()();
 }
 
+// The frequency in large figures and the peak deviation on a scale with the 75 kHz limit of FM broadcasting.
+void Ui::fm_hero(std::size_t at) {
+    const Palette& colors = theme(model_.settings.theme);
+    if (at >= model_.detail.fm.size()) {
+        return;
+    }
+    lv_obj_t* box = card("", colors.accent);
+    const auto value_of = [this, at](Text name) {
+        if (at < model_.detail.fm.size() && !model_.detail.fm[at].signal.empty()) {
+            for (const WaveLine& line : model_.detail.fm[at].signal.front().lines) {
+                if (line.name == name) {
+                    return line.value;
+                }
+            }
+        }
+        return std::string("-");
+    };
+    lv_obj_t* frequency = label(box, "-", 2, colors.text);
+    lv_obj_set_style_text_font(frequency, &synwave_font_latin_l, 0);
+    live(frequency, [value_of, &colors] { return std::make_pair(value_of(Text::w_frequency), colors.text); });
+    lv_obj_t* head = row(box);
+    label(head, tr(as_int(Text::w_deviation)), 0, colors.muted);
+    lv_obj_t* said = label(head, "-", 0, colors.text);
+    as_data(said);
+    live(said, [value_of, &colors] { return std::make_pair(value_of(Text::w_deviation), colors.text); });
+    constexpr int kScale = 100000;  // Hz at the right end of the bar
+    lv_obj_t* bar = lv_bar_create(box);
+    lv_obj_set_size(bar, LV_PCT(100), 22);
+    lv_bar_set_range(bar, 0, kScale);
+    lv_obj_set_style_radius(bar, 6, LV_PART_MAIN);
+    lv_obj_set_style_radius(bar, 6, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(colors.background), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+    live_.push_back([bar, value_of, &colors] {
+        const std::string words = value_of(Text::w_deviation);
+        const long hz = std::strtol(words.c_str(), nullptr, 10);  // "68210 Hz"; a dash reads as nothing
+        lv_bar_set_value(bar, static_cast<std::int32_t>(std::clamp(hz, 0L, static_cast<long>(kScale))), LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(bar, lv_color_hex(hz > 75000 ? colors.danger : colors.ok), LV_PART_INDICATOR);
+    });
+    live_.back()();
+    label(box, tr(as_int(Text::w_peak_scale)), 0, colors.muted);
+}
+
 void Ui::build_fm() {
     wave_tabs({Text::tab_signal, Text::audio_in, Text::nav_rds, Text::an_tab}, fm_tab_, [this](std::size_t tab) { show_fm(tab); });
     if (!server_page()) {
@@ -592,6 +742,7 @@ void Ui::build_fm() {
     }
     if (fm_tab_ == 3) {
         build_analyzer(false);
+        build_tuner(false);
         return;
     }
     std::vector<int> numbers;
@@ -600,6 +751,9 @@ void Ui::build_fm() {
     }
     const std::size_t at = channel_tabs(numbers);
     wave_head(true, at);
+    if (fm_tab_ == 0) {
+        fm_hero(at);
+    }
     wave_cards(true, at, fm_tab_);
     if (fm_tab_ == 0) {
         spectrum(at);
@@ -614,6 +768,7 @@ void Ui::build_dab() {
     }
     if (dab_tab_ == 3) {
         build_analyzer(true);
+        build_tuner(true);
         return;
     }
     std::vector<int> numbers;
@@ -889,7 +1044,12 @@ void Ui::build_alarms() {
          colors.muted);
     for (const AlarmRow& a : d.alarms) {
         lv_obj_t* box = card("", a.active ? severity_color(colors, a.severity) : colors.border);
-        as_data(label(box, a.code + "   " + a.severity + "   " + a.source, 0, colors.text));
+        const std::string severity = server_word(a.severity, model_.settings.language);
+        lv_obj_t* head = row(box);
+        as_data(label(head, a.code, 0, colors.text));
+        label(head, severity.empty() ? a.severity : severity, 0,
+              severity_color(colors, a.severity) == colors.border ? colors.muted : severity_color(colors, a.severity));
+        as_data(label(head, a.source, 0, colors.muted));
         std::string state = tr(as_int(a.active ? Text::al_active : Text::al_closed));
         if (a.latched) {
             state += std::string("  -  ") + tr(as_int(Text::al_latched));
@@ -1030,7 +1190,8 @@ void Ui::build_analyzer(bool dab) {
     }
     lv_obj_t* chart = lv_chart_create(box);
     lv_obj_set_size(chart, LV_PCT(100), 180);
-    lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_type(chart, LV_CHART_TYPE_BAR);
+    filled(chart);
     lv_chart_set_range(chart, LV_CHART_AXIS_PRIMARY_Y, -120, 0);
     lv_chart_set_point_count(chart, static_cast<std::uint32_t>(a.spectrum.size()));
     lv_chart_set_div_line_count(chart, 5, 7);
@@ -1053,6 +1214,100 @@ void Ui::build_analyzer(bool dab) {
     lv_label_set_long_mode(levels, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(levels, LV_PCT(100));
     waterfall();
+}
+
+// Where the receiver of the analyzer listens. The buttons change what is shown; nothing is sent until "Tune" and its
+// confirmation. Reception only.
+void Ui::build_tuner(bool dab) {
+    const Palette& colors = theme(model_.settings.theme);
+    const AnalyzerView& a = model_.analyzer;
+    const Tuning& t = a.tuning;
+    if (!a.loaded || a.dab != dab || !a.enabled || !t.known) {
+        return;
+    }
+    const bool permitted = model_.may_configure && (!model_.user.empty() || !model_.pin_mode);
+    const bool open = t.tunable && permitted && model_.tune_write != WritePhase::Sending;
+    const double hz = tune_hz_.value_or(t.frequency_hz);
+    const double span = tune_span_.value_or(t.sample_rate_hz);
+    const double gain = tune_gain_.value_or(t.gain_db);
+    const bool changed = tune_hz_ || tune_span_ || tune_gain_;
+    lv_obj_t* box = card(tr(as_int(Text::tn_title)), changed ? colors.accent : colors.border);
+    label(box, tr(as_int(Text::tn_receive_only)), 0, colors.muted);
+    char text[64];
+    std::snprintf(text, sizeof text, "%.3f MHz", hz / 1e6);
+    lv_obj_set_style_text_font(label(box, text, 2, changed ? colors.warning : colors.text), &lv_font_montserrat_32, 0);
+    const auto key = [this, &colors, open](lv_obj_t* parent, const std::string& words, std::function<void()> run, bool here) {
+        lv_obj_t* item = button(parent, words, [this, run = std::move(run)] {
+            run();
+            rebuild();
+        }, here ? colors.accent : colors.background, here ? colors.on_accent : colors.text);
+        lv_obj_set_style_min_height(item, 52, 0);
+        lv_obj_set_style_min_width(item, 84, 0);
+        if (!open) {
+            lv_obj_add_state(item, LV_STATE_DISABLED);
+        }
+        return item;
+    };
+    lv_obj_t* steps = row(box);
+    for (const double step : {-1e6, -1e5, 1e5, 1e6}) {
+        std::snprintf(text, sizeof text, "%+.1f", step / 1e6);
+        key(steps, text, [this, hz, step] { tune_hz_ = tune_step(hz, step); }, false);
+    }
+    if (dab) {
+        for (const bool up : {false, true}) {
+            const DabBlock& block = dab_block_beside(hz, up);
+            const std::string words = std::string(up ? "" : "< ") + block.name + (up ? " >" : "");
+            key(steps, words, [this, &block] { tune_hz_ = block.khz * 1000.0; }, false);
+        }
+    }
+    if (!t.spans_hz.empty()) {
+        label(box, tr(as_int(Text::tn_width)), 0, colors.muted);
+        lv_obj_t* widths = row(box);
+        for (const double offered : t.spans_hz) {
+            std::snprintf(text, sizeof text, "%.3f", offered / 1e6);
+            key(widths, text, [this, offered] { tune_span_ = offered; }, offered == span);
+        }
+    }
+    label(box, tr(as_int(Text::tn_gain)), 0, colors.muted);
+    lv_obj_t* gains = row(box);
+    key(gains, "-2", [this, gain] { tune_gain_ = std::max(0.5, gain - 2); }, false);
+    std::snprintf(text, sizeof text, "%.1f dB", gain);
+    as_data(label(gains, text, 1, colors.text));
+    key(gains, "+2", [this, gain] { tune_gain_ = std::min(kHighestGainDb, gain + 2); }, false);
+    lv_obj_t* send = row(box);
+    lv_obj_t* apply = button(send, tr(as_int(Text::tn_apply)), [this] {
+        const std::string body = tuning_body(tune_hz_, tune_span_, tune_gain_);
+        if (!body.empty()) {
+            pending_literal_ = body;
+            protect(Question::Tune);
+        }
+    }, colors.accent, colors.on_accent);
+    lv_obj_t* undo = button(send, tr(as_int(Text::tn_undo)), [this] {
+        tune_hz_.reset();
+        tune_span_.reset();
+        tune_gain_.reset();
+        rebuild();
+    }, colors.background, colors.text);
+    for (lv_obj_t* item : {apply, undo}) {
+        lv_obj_set_style_min_height(item, 52, 0);
+        if (!open || !changed) {
+            lv_obj_add_state(item, LV_STATE_DISABLED);
+        }
+    }
+    const auto said = [this, box](Text words, std::uint32_t color) {
+        lv_obj_t* why = label(box, tr(as_int(words)), 0, color);
+        lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(why, LV_PCT(100));
+    };
+    if (!t.tunable) {
+        said(Text::tn_not_tunable, colors.muted);
+    } else if (!permitted) {
+        said(Text::tn_not_allowed, colors.muted);
+    } else if (model_.tune_write == WritePhase::Done) {
+        said(Text::tn_sent, colors.ok);
+    } else if (model_.tune_write == WritePhase::Refused) {
+        said(Text::tn_refused, colors.danger);
+    }
 }
 
 // The latest spectra of the analyzer, one line of the picture each, the newest on top.
@@ -1179,7 +1434,8 @@ void Ui::build_history() {
     lv_obj_set_style_bg_color(chart, lv_color_hex(colors.background), 0);
     lv_obj_set_style_border_color(chart, lv_color_hex(colors.border), 0);
     lv_obj_set_style_line_color(chart, lv_color_hex(colors.border), LV_PART_MAIN);
-    lv_obj_set_style_size(chart, 3, 3, LV_PART_INDICATOR);
+    lv_obj_set_style_size(chart, 5, 5, LV_PART_INDICATOR);
+    lv_obj_set_style_line_width(chart, 3, LV_PART_ITEMS);
     lv_chart_series_t* series = lv_chart_add_series(chart, lv_color_hex(colors.accent), LV_CHART_AXIS_PRIMARY_Y);
     // the lowest and the highest are a little inside the frame; a flat line is in the middle
     const double margin = h.high > h.low ? (h.high - h.low) * 0.05 : 1.0;
