@@ -134,7 +134,7 @@ Model sample() {
     // made-up answers in the shape of the server, read by the same code as the real ones
     m.detail = parse_details(
         R"({"status":"ok","data":{"health":"ONLINE","simulated":true,"config_generation":7,"transmitter":{"state":"TX_ACTIVE",
-"rf_condition":"ACTIVE","transmit":"inhibited","blockers":["REFERENCE_LOCKED"],
+"rf_condition":"ACTIVE","transmit":"inhibited","blockers":["REFERENCE_OK"],
 "mute_feedback":{"command_mute":false,"rf_permit":true,"rf_silent":null},
 "reference":{"source":"NONE","lost_at":"2030-01-02T10:00:00Z","remaining_s":{"fm":3540,"dab":1740}},
 "local_only":{"locked":false,"readable":true}}}})",
