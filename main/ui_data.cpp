@@ -110,10 +110,17 @@ void Ui::reading_tile(lv_obj_t* parent, const char* id, Text short_name) {
     lv_obj_t* value = label(box, "", 1, colors.text);
     live(value, [this, id, value, &colors] {
         const std::string words = tile_of(model_.detail, id, model_.settings.language).value;
-        // the large figures only for what fits in them
-        lv_point_t size;
-        lv_text_get_size(&size, words.c_str(), &lv_font_montserrat_32, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        lv_obj_set_style_text_font(value, size.x <= 172 ? &lv_font_montserrat_32 : &synwave_font_latin_s, 0);
+        // the largest figures that fit
+        const auto fits = [&words](const lv_font_t* font) {
+            lv_point_t size;
+            lv_text_get_size(&size, words.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            return size.x <= 174;
+        };
+        lv_obj_set_style_text_font(value,
+                                   fits(&lv_font_montserrat_32)   ? &lv_font_montserrat_32
+                                   : fits(&lv_font_montserrat_24) ? &lv_font_montserrat_24
+                                                                  : &synwave_font_latin_s,
+                                   0);
         return std::make_pair(words, colors.text);
     });
     lv_obj_align(value, LV_ALIGN_TOP_LEFT, 0, 41);
@@ -124,7 +131,13 @@ void Ui::reading_tile(lv_obj_t* parent, const char* id, Text short_name) {
         if (readings_of(model_.detail, id).empty()) {
             return std::make_pair(std::string(), colors.muted);
         }
-        const Tile tile = tile_of(model_.detail, id, model_.settings.language);
+        Tile tile = tile_of(model_.detail, id, model_.settings.language);
+        // one word for simulated: the long one does not fit in a tile
+        const std::string longer = tr(as_int(Text::simulated));
+        const std::size_t at = tile.note.find(longer);
+        if (at != std::string::npos) {
+            tile.note.replace(at, longer.size(), tr(as_int(Text::tile_simulated)));
+        }
         return std::make_pair(tile.note, tile.warn ? colors.warning : colors.muted);
     });
     lv_obj_align(said, LV_ALIGN_BOTTOM_LEFT, 0, 2);
@@ -142,7 +155,7 @@ void Ui::build_tiles() {
         {group_name("pa", language), {{{"pa.forward_power", Text::tile_fwd}, {"pa.reflected_power", Text::tile_ref}, {"pa.vswr", Text::tile_vswr}, {"pa.module_temperature", Text::tile_temp}}}},
         {group_name("psu", language), {{{"supply.input_voltage", Text::tile_vin}, {"supply.input_current", Text::tile_iin}, {"supply.total_power", Text::tile_load}, {"pa.drain_voltage", Text::tile_drain}}}},
         {"FM", {{{"frequency.carrier", Text::tile_carrier}, {"frequency.reference_error", Text::tile_referr}, {"fm.deviation_peak", Text::tile_peak}, {"fm.pilot_deviation", Text::tile_pilot}}}},
-        {"DAB \xC2\xB7 ETI \xC2\xB7 EDI", {{{"dab.capacity_used", Text::tile_cu}, {"dab.lost_frames", Text::tile_eti}, {"dab.edi_lost_packets", Text::tile_edi}, {"dab.mer", Text::tile_mer}}}},
+        {"DAB / ETI / EDI", {{{"dab.capacity_used", Text::tile_cu}, {"dab.lost_frames", Text::tile_eti}, {"dab.edi_lost_packets", Text::tile_edi}, {"dab.mer", Text::tile_mer}}}},
     };
     lv_obj_t* grid = row(content_);
     lv_obj_set_style_pad_column(grid, 8, 0);

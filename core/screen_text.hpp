@@ -356,6 +356,7 @@ enum class Text : std::size_t {
     tile_eti,
     tile_edi,
     tile_mer,
+    tile_simulated,
     count
 };
 
@@ -709,6 +710,7 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"tile_eti", {"Lost ETI frames", "Tramas ETI perdidas", "Verlorene ETI-Rahmen", "Trames ETI perdues", "Trame ETI perse", "ETI欠落フレーム", "ETI丢帧", "Tramas ETI perdidas"}},
     {"tile_edi", {"Lost EDI packets", "Paquetes EDI perdidos", "Verlorene EDI-Pakete", "Paquets EDI perdus", "Pacchetti EDI persi", "EDI欠落パケット", "EDI丢包", "Pacotes EDI perdidos"}},
     {"tile_mer", {"MER", "MER", "MER", "MER", "MER", "MER", "MER", "MER"}},
+    {"tile_simulated", {"Simulated", "Simulado", "Simuliert", "Simulé", "Simulato", "シミュレーション", "模拟", "Simulado"}},
 }};
 
 // An unknown language reads as English.
