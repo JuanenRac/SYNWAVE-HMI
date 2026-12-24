@@ -239,7 +239,20 @@ void Ui::build_transmitter() {
     };
     lv_obj_t* box = card("", colors.border);
     said(box, Text::tx_state, d.tx_state);
-    said(box, Text::unit_state, d.unit_state);
+    // where the unit is: its name in the language of the screen with the code of the server beside it
+    const std::string unit_name = state_name(d.unit_state, model_.settings.language);
+    if (unit_name.empty()) {
+        said(box, Text::unit_state, d.unit_state);
+    } else {
+        line(box, tr(as_int(Text::unit_state)), unit_name, colors.text);
+        lv_obj_t* holder = lv_obj_get_child(box, -1);
+        lv_obj_set_flex_flow(holder, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_t* name = lv_obj_get_child(holder, 1);
+        lv_obj_set_flex_grow(name, 0);
+        lv_obj_set_width(name, LV_SIZE_CONTENT);
+        lv_obj_set_style_max_width(name, LV_PCT(52), 0);
+        as_data(label(holder, d.unit_state, 0, colors.muted));
+    }
     if (!d.order_kind.empty()) {
         said(box, Text::last_order, d.order_kind + " " + d.order_status + (d.order_detail.empty() ? "" : "\n" + d.order_detail));
     }
@@ -1048,10 +1061,16 @@ void Ui::waterfall() {
     constexpr int kHigh = static_cast<int>(kWaterfallRows) * kLine;
     const Palette& colors = theme(model_.settings.theme);
     const AnalyzerView& a = model_.analyzer;
-    if (a.waterfall.rows == 0) {
+    if (a.waterfall.rows == 0 && !a.waterfall.too_large) {
         return;
     }
     lv_obj_t* box = card(tr(as_int(Text::an_waterfall)), colors.border);
+    if (a.waterfall.too_large) {
+        lv_obj_t* why = label(box, tr(as_int(Text::an_waterfall_large)), 0, colors.warning);
+        lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(why, LV_PCT(100));
+        return;
+    }
     if (a.simulated || a.waterfall.simulated) {
         label(box, tr(as_int(Text::tile_simulated)), 0, colors.warning);
     }

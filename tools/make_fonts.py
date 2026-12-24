@@ -6,7 +6,8 @@
 # =============================================================================
 """Writes main/fonts/*.c: Inter for the Latin text and, for Japanese and Chinese, only the glyphs that
 core/screen_text.hpp and core/catalog_data.hpp use. Needs node with lv_font_conv, @fontsource/inter, @fontsource/noto-sans-jp and
-@fontsource/noto-sans-sc installed in the folder SYNWAVE_FONT_MODULES names (their node_modules), and fontTools."""
+@fontsource/noto-sans-sc installed in the folder SYNWAVE_FONT_MODULES names (their node_modules), and fontTools. Install the @fontsource packages
+at 5.2: with 5.3.2 lv_font_conv stops with "Data error"."""
 import glob
 import os
 import re
