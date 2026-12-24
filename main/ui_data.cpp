@@ -1235,7 +1235,7 @@ void Ui::build_tuner(bool dab) {
     label(box, tr(as_int(Text::tn_receive_only)), 0, colors.muted);
     char text[64];
     std::snprintf(text, sizeof text, "%.3f MHz", hz / 1e6);
-    as_data(label(box, text, 2, changed ? colors.warning : colors.text));
+    lv_obj_set_style_text_font(label(box, text, 2, changed ? colors.warning : colors.text), &lv_font_montserrat_32, 0);
     const auto key = [this, &colors, open](lv_obj_t* parent, const std::string& words, std::function<void()> run, bool here) {
         lv_obj_t* item = button(parent, words, [this, run = std::move(run)] {
             run();
