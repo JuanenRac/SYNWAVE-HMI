@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnologia | C++17, ESP-IDF 5.5 |
 | Destino | Ecrã tátil ESP32-P4 |
 | Licença | GPL-3.0-or-later |
-| Testes | 33 (`ctest`) |
+| Testes | 32 (`ctest`) |
 
 ## 📡 O que é
 
@@ -74,7 +74,7 @@ Chega ao módulo de computação por uma ligação USB dedicada, a predefinida, 
 
 Firmware para um ecrã ESP32-P4 de 7 polegadas (1024 x 600) com páginas de estado, emissor, áudio, DAB, RDS, alarmes, rede, sistema, atualizações e definições, cinco temas e oito idiomas; um núcleo C++ testado no computador com a regra de atualidade, o controlo dos LED frontais (com simulador) e a ligação USB ao módulo de computação (`USB_PROTOCOL.md`). É compilado em CI e os seus ecrãs são desenhados por um simulador: não foi experimentado num ecrã e ainda não há controlador para as fitas de LED reais.
 
-No ecrã alteram-se também as definições RDS, o nível de saída com o seu horário e o múltiplex DAB+, cada tipo de alteração com o seu interruptor nas definições. É precisa uma pessoa com permissão para configurar (uma sessão por PIN não a tem), e o servidor recusa um nível acima do limite licenciado. Experimentado apenas com testes no computador e com o simulador.
+No ecrã alteram-se também as definições RDS, o nível de saída com o seu horário e o múltiplex DAB+, cada tipo de alteração com o seu interruptor nas definições. É precisa uma pessoa com permissão para configurar (uma sessão por PIN não a tem), e o servidor recusa um nível acima do limite licenciado. Experimentado apenas com testes no computador e com o simulador. Nele definem-se também as entradas e saídas de rede do múltiplex DAB e o codificador externo de uma estação.
 
 ## 📸 Capturas de ecrã
 
