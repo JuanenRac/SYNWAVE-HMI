@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Streaming stations: the certificate check of `https` addresses is switched for each station, in its window and in the check of an address, with a warning when it is off and for HLS playlists, and the alarm of a bad certificate. Needs a station service that offers it; eight languages.
+
 ## [0.0.6] - All outputs, DAB network, RDS and level editing, and RF analyzer screens
 
 - New page "Outputs": the 8 FM stations and 4 DAB multiplexes at once, each switched on or off with the technician code and a confirmation, with the RF off; eight languages. Needs a server with `GET /api/v1/outputs`; tried in the simulator only.

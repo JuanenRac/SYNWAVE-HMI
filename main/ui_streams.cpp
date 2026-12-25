@@ -294,6 +294,11 @@ void Ui::build_streams() {
             label(line, tr(as_int(Text::mx_f_external)), 0, colors.muted);
             as_data(label(line, std::string(external_name(external.kind)) + "  " + external.address + ":" + std::to_string(external.port), 0, colors.text));
         }
+        if (station.tls == "off" || station.tls == "address_only") {
+            lv_obj_t* said = label(box, tr(as_int(station.tls == "off" ? Text::mx_tls_off : Text::mx_tls_hls)), 0, colors.warning);
+            lv_label_set_long_mode(said, LV_LABEL_LONG_WRAP);
+            lv_obj_set_width(said, LV_PCT(100));
+        }
         if (!station.alarms.empty()) {
             lv_obj_t* alarms = row(box);
             for (const StationAlarm& alarm : station.alarms) {
@@ -510,6 +515,24 @@ void Ui::station_window(int id) {
         lv_label_set_long_mode(about, LV_LABEL_LONG_WRAP);
         lower += 168;
     }
+    station_verify_ = nullptr;
+    if (s.tls_switch) {
+        const Palette& shades = theme(model_.settings.theme);
+        station_verify_ = lv_switch_create(body);
+        lv_obj_set_size(station_verify_, 72, 36);
+        lv_obj_set_style_bg_color(station_verify_, lv_color_hex(shades.accent), LV_PART_INDICATOR | LV_STATE_CHECKED);
+        lv_obj_set_pos(station_verify_, 174, 344 + lower);
+        if (start.tls_verify) {
+            lv_obj_add_state(station_verify_, LV_STATE_CHECKED);
+        }
+        lv_obj_t* named = label(body, words(Text::mx_f_tls), 0, shades.muted);
+        lv_obj_set_pos(named, 260, 342 + lower);
+        lv_obj_t* about = label(body, words(Text::mx_tls_hls), 0, shades.muted);
+        lv_obj_set_pos(about, 260, 366 + lower);
+        lv_obj_set_width(about, 720);
+        lv_label_set_long_mode(about, LV_LABEL_LONG_WRAP);
+        lower += 72;
+    }
     station_enabled_ = lv_switch_create(body);
     lv_obj_set_size(station_enabled_, 72, 36);
     lv_obj_set_style_bg_color(station_enabled_, lv_color_hex(theme(model_.settings.theme).accent), LV_PART_INDICATOR | LV_STATE_CHECKED);
@@ -530,7 +553,8 @@ void Ui::stream_check(lv_obj_t* body, int lower) {
         hide_editor_keys(body);
         const std::string url = lv_textarea_get_text(station_fields_[1]);
         if (!url.empty() && actions_.stations) {
-            actions_.stations("/api/stations/preview", "{\"url\":" + json::quote(url) + "}");
+            const bool unchecked = station_verify_ != nullptr && !lv_obj_has_state(station_verify_, LV_STATE_CHECKED);
+            actions_.stations("/api/stations/preview", "{\"url\":" + json::quote(url) + (unchecked ? ",\"tls_verify\":false}" : "}"));
             lv_obj_scroll_to_y(body, LV_COORD_MAX, LV_ANIM_OFF);
         }
     }, colors.surface, colors.text);
@@ -572,7 +596,8 @@ void Ui::stream_check(lv_obj_t* body, int lower) {
             return;
         }
         const Text source = found == nullptr ? Text::mx_refused : source_text(found->on_air);
-        const std::string said = source == Text::count ? found->on_air : std::string(tr(as_int(source)));
+        const std::string said = found != nullptr && found->certificate_refused ? std::string(tr(as_int(Text::al_certificate)))
+                                 : source == Text::count ? found->on_air : std::string(tr(as_int(source)));
         if (said != lv_label_get_text(state)) {
             lv_label_set_text(state, said.c_str());
         }
@@ -657,6 +682,12 @@ void Ui::submit_station() {
     }
     if (adding || language != was.language) {
         put("language", std::to_string(language));
+    }
+    if (station_verify_ != nullptr) {
+        const bool verify = lv_obj_has_state(station_verify_, LV_STATE_CHECKED);
+        if (adding ? !verify : verify != was.tls_verify) {
+            put("tls_verify", verify ? "true" : "false");
+        }
     }
     if (adding || enabled != was.enabled) {
         put("enabled", enabled ? "true" : "false");

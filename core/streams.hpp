@@ -42,6 +42,9 @@ struct StreamStation {
     std::string name;
     std::string channel_mode;  // empty when the service does not say it
     std::string external_encoder;  // "zmq|tcp|udp:ADDRESS:PORT" of an encoder of the user; empty: none
+    bool tls_verify = true;      // the certificate of its https addresses has to be good
+    std::string tls;             // none, verified, address_only (HLS) or off; empty when the service does not say
+    bool certificate_refused = false;  // of the stream under test
     std::string mux_input;     // state of its input in the multiplexer, empty without one
     std::string on_air;  // main, backup, file, silence, external or off
     std::string title;   // what the stream says it plays
@@ -107,6 +110,7 @@ struct StreamsView {
     std::vector<StreamStation> stations;
     // a stream being checked before it is part of the multiplex: what is heard of it, for a short while
     std::optional<StreamStation> preview;
+    bool tls_switch = false;  // stations take tls_verify
 };
 
 // The words of the screen for the input of a station in the multiplexer; Text::count: shown as the server writes it.
@@ -150,6 +154,7 @@ inline Text station_alarm_text(std::string_view code) {
     if (code == "CHAIN") return Text::al_chain;
     if (code == "ZMQ_OFF") return Text::al_zmq_off;
     if (code == "PORT_TAKEN") return Text::al_port_taken;
+    if (code == "CERTIFICATE") return Text::al_certificate;
     return Text::count;
 }
 
@@ -233,6 +238,7 @@ inline StreamsView parse_streams(std::string_view body) {
         read("dab+", out.modes_dabplus);
         read("dab", out.modes_dab);
     }
+    out.tls_switch = detail::flag_of(report, "tls_switch") == Flag::Yes;
     if (const json::Value* inputs = detail::member(report, "external_inputs", Kind::Array)) {
         for (const json::Value& kind : inputs->items) {
             if (kind.kind == Kind::String && (kind.text == "zmq" || kind.text == "tcp" || kind.text == "udp") && out.external_inputs.size() < 3) {
@@ -315,6 +321,8 @@ inline StreamsView parse_streams(std::string_view body) {
         station.channel_mode = shown_text(item.string_at("channel_mode"), 24);
         station.mux_input = shown_text(item.string_at("mux_input"), 24);
         station.external_encoder = shown_text(item.string_at("external_encoder"), 40);
+        station.tls_verify = detail::flag_of(&item, "tls_verify") != Flag::No;
+        station.tls = shown_text(item.string_at("tls"), 16);
         station.bitrate = detail::count_of(&item, "bitrate_kbps");
         station.protection = detail::count_of(&item, "protection");
         station.capacity_units = detail::count_of(&item, "capacity_units");
@@ -359,6 +367,8 @@ inline bool apply_levels(std::string_view body, StreamsView& view) {
         preview.url = std::string(heard->string_at("url").substr(0, 500));
         preview.on_air = shown_text(heard->string_at("on_air"), 16);
         preview.title = shown_text(heard->string_at("title"), 96);
+        preview.tls = shown_text(heard->string_at("tls"), 16);
+        preview.certificate_refused = detail::flag_of(heard, "certificate_refused") == Flag::Yes;
         detail::levels_into(*heard, preview);
         view.preview = std::move(preview);
     }

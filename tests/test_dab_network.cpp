@@ -46,6 +46,16 @@ static void the_stations_report_what_the_multiplex_uses() {
     CHECK(!bare.network && bare.external_inputs.empty() && bare.switches.network && bare.stations[0].external_encoder.empty());
 }
 
+static void the_certificate_check_of_a_station_is_read() {
+    const StreamsView view = parse_streams(answer("{\"enabled\":true,\"report\":{\"tls_switch\":true,\"stations\":[{\"tls_verify\":false,\"tls\":\"off\","
+                                                  "\"alarms\":[{\"code\":\"CERTIFICATE\"}]},{\"tls\":\"address_only\"}]}}"));
+    CHECK(view.tls_switch && !view.stations[0].tls_verify && view.stations[0].tls == "off");
+    CHECK(view.stations[1].tls_verify && view.stations[1].tls == "address_only");
+    CHECK(station_alarm_text("CERTIFICATE") == Text::al_certificate);
+    const StreamsView bare = parse_streams(answer("{\"enabled\":true,\"report\":{\"stations\":[{}]}}"));
+    CHECK(!bare.tls_switch && bare.stations[0].tls_verify && bare.stations[0].tls.empty());
+}
+
 static void what_is_written_is_what_the_server_takes() {
     const std::string source = answer(std::string("{\"network\":") + kNetwork + "}");
     const auto doc = json::parse(source);
@@ -120,6 +130,7 @@ static void an_external_encoder_is_written_as_the_station_takes_it() {
 
 int main() {
     the_stations_report_what_the_multiplex_uses();
+    the_certificate_check_of_a_station_is_read();
     what_is_written_is_what_the_server_takes();
     what_would_be_refused_is_said_first();
     the_chain_says_what_became_of_an_order();

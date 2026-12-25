@@ -901,7 +901,7 @@ std::string Ui::page_key() const {
             }
             for (const StreamStation& station : s.stations) {
                 add(std::to_string(station.id) + station.name + station.on_air + station.title + std::to_string(station.enabled) +
-                    station.codec + std::to_string(station.bitrate) + std::to_string(station.protection) + station.external_encoder);
+                    station.codec + std::to_string(station.bitrate) + std::to_string(station.protection) + station.external_encoder + station.tls);
                 for (const StationAlarm& alarm : station.alarms) {
                     add(alarm.code + std::to_string(alarm.critical));
                 }
