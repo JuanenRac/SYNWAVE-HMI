@@ -2,6 +2,7 @@
   "about": "What the screen has of SYNWAVE-STUDIO and what it leaves out, with the reason. Checked by tools/check_studio_parity.py.",
   "areas": {
     "dashboard": "Status",
+    "outputs": "Outputs",
     "broadcast": "Dab",
     "fm": "Fm",
     "dab": "Dab",
@@ -104,6 +105,9 @@
     "RdsTimetable": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"change_pi": "Kept as it is when the screen saves; set in Studio"}},
     "RdsSource": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"url": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "topic": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "path": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "file": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "insecure": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "ps_template": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "rt_template": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "refresh_s": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "max_age_s": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "fallback_ps": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "fallback_rt": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "blocked_words": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "replacements": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it", "title_case": "Set where the data source is set up, in Studio; the screen only switches it on and off and keeps it"}},
     "RdsSourcesView": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"types": "New data sources are added in Studio"}},
+    "Outputs": {"in": ["core/outputs.hpp"]},
+    "FmOutput": {"in": ["core/outputs.hpp"]},
+    "DabOutput": {"in": ["core/outputs.hpp"]},
     "StationOutputs": {"in": ["core/streams.hpp"]},
     "Station": {
       "in": ["core/streams.hpp"],
@@ -149,7 +153,10 @@
         "action": "Only the network settings are handed over from the screen",
         "request_id": "The screen follows the state of the last order",
         "revision": "Which multiplex is in use is shown in Studio, where it is edited",
-        "can_revert": "Going back to the earlier configuration is done in Studio, where the multiplex is edited"
+        "can_revert": "Going back to the earlier configuration is done in Studio, where the multiplex is edited",
+        "channel": "The screen sets the network of the first multiplex; the others are set in Studio",
+        "takes_sources": "The audio sources of the DAB chain are chosen, with their settings, in Studio",
+        "sources_on": "The audio sources of the DAB chain are chosen, with their settings, in Studio"
       }
     },
     "Reading": {
@@ -271,6 +278,8 @@
     }
   },
   "types_left_out": {
+    "ChainAudioSetting": "The audio sources of the DAB chain are chosen, with their settings, in Studio",
+    "ChosenSource": "The audio sources of the DAB chain are chosen, with their settings, in Studio",
     "RdsShown": "What a data source would show is tried in Studio",
     "RdsSourceTest": "A data source is tried in Studio, where it is set up",
     "LevelCeiling": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",

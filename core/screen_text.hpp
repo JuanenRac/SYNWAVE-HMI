@@ -666,6 +666,10 @@ enum class Text : std::size_t {
     rf_question,
     rf_accepted,
     rf_refused,
+    nav_outputs,
+    out_switch_on,
+    out_switch_off,
+    out_chain,
     count
 };
 
@@ -1329,6 +1333,10 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"rf_question", {"Change this on the RF analyzer?", "¿Cambiar esto en el analizador RF?", "Das am HF-Analysator ändern?", "Modifier ceci sur l'analyseur RF ?", "Modificare questo sull'analizzatore RF?", "RFアナライザーのこの項目を変更しますか？", "要在射频分析仪上做此修改吗？", "Alterar isto no analisador RF?"}},
     {"rf_accepted", {"The change was accepted.", "El cambio se aceptó.", "Die Änderung wurde angenommen.", "La modification a été acceptée.", "La modifica è stata accettata.", "変更が受け付けられました。", "修改已接受。", "A alteração foi aceite."}},
     {"rf_refused", {"The change was not accepted.", "El cambio no se aceptó.", "Die Änderung wurde nicht angenommen.", "La modification n'a pas été acceptée.", "La modifica non è stata accettata.", "変更は受け付けられませんでした。", "修改未被接受。", "A alteração não foi aceite."}},
+    {"nav_outputs", {"Outputs", "Salidas", "Ausgänge", "Sorties", "Uscite", "出力", "输出", "Saídas"}},
+    {"out_switch_on", {"Switch on", "Activar", "Einschalten", "Activer", "Attiva", "有効にする", "启用", "Ativar"}},
+    {"out_switch_off", {"Switch off", "Desactivar", "Ausschalten", "Désactiver", "Disattiva", "無効にする", "停用", "Desativar"}},
+    {"out_chain", {"Chain service", "Servicio de cadena", "Kettendienst", "Service de chaîne", "Servizio della catena", "チェーンサービス", "链路服务", "Serviço da cadeia"}},
 }};
 
 // An unknown language reads as English.
