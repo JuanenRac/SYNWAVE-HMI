@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
-  <img src="https://img.shields.io/badge/Version-0.0.6-D90429.svg" alt="Version: 0.0.6">
+  <img src="https://img.shields.io/badge/Version-0.0.7-D90429.svg" alt="Version: 0.0.7">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,7 +40,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Versión | `0.0.6` |
+| Versión | `0.0.7` |
 | Madurez | Fase inicial |
 | Tecnología | C++17, ESP-IDF 5.5 |
 | Destino | Pantalla táctil ESP32-P4 |
@@ -74,7 +74,7 @@ Llega al módulo de cómputo por un enlace USB dedicado, el predeterminado, o le
 
 Firmware para una pantalla ESP32-P4 de 7 pulgadas (1024 x 600) con páginas de estado, transmisor, audio, DAB, RDS, alarmas, red, sistema, actualizaciones y ajustes, cinco temas y ocho idiomas; un núcleo C++ probado en el ordenador con la regla de caducidad, el control de los LED del frontal (con simulador) y el enlace USB con el módulo de cómputo (`USB_PROTOCOL.md`). Se compila en CI y sus pantallas las dibuja un simulador: no se ha probado en una pantalla y todavía no hay controlador para las tiras de LED reales.
 
-Desde la pantalla se cambian además los ajustes RDS, el nivel de salida con su horario y el múltiplex DAB+, cada tipo de cambio con su propio interruptor en los ajustes. Hace falta una persona con permiso de configurar (una sesión de PIN no lo tiene) y el servidor rechaza un nivel por encima del límite de licencia. Probado solo con pruebas en el ordenador y el simulador. Desde ella se fijan también las entradas y salidas de red del múltiplex DAB y el codificador externo de una emisora.
+Desde la pantalla se cambian además los ajustes RDS, el nivel de salida con su horario y el múltiplex DAB+, cada tipo de cambio con su propio interruptor en los ajustes. Hace falta una persona con permiso de configurar (una sesión de PIN no lo tiene) y el servidor rechaza un nivel por encima del límite de licencia. Probado solo con pruebas en el ordenador y el simulador. Desde ella se fijan también las entradas y salidas de red del múltiplex DAB y el codificador externo de una emisora. Su página de salidas muestra las 8 salidas FM y las 4 DAB, simuladas, y enciende o apaga cada una con el código de técnico y una confirmación.
 
 ## 📸 Capturas de pantalla
 

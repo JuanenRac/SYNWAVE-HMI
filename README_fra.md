@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
-  <img src="https://img.shields.io/badge/Version-0.0.6-D90429.svg" alt="Version: 0.0.6">
+  <img src="https://img.shields.io/badge/Version-0.0.7-D90429.svg" alt="Version: 0.0.7">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,7 +40,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.0.6` |
+| Version | `0.0.7` |
 | Maturité | Phase initiale |
 | Technologies | C++17, ESP-IDF 5.5 |
 | Cible | Écran tactile ESP32-P4 |
@@ -74,7 +74,7 @@ Elle atteint le module de calcul par une liaison USB dédiée, choisie par défa
 
 Micrologiciel pour un écran ESP32-P4 de 7 pouces (1024 x 600) avec des pages d'état, d'émetteur, d'audio, de DAB, de RDS, d'alarmes, de réseau, de système, de mises à jour et de réglages, cinq thèmes et huit langues ; un cœur C++ testé sur ordinateur avec la règle de fraîcheur, la commande des LED de la façade (avec simulateur) et la liaison USB avec le module de calcul (`USB_PROTOCOL.md`). Il est compilé en CI et ses écrans sont dessinés par un simulateur : il n'a pas été essayé sur un écran, et il n'y a pas encore de pilote pour les vrais bandeaux de LED.
 
-Les réglages RDS, le niveau de sortie avec sa programmation et le multiplex DAB+ se modifient aussi depuis l'écran, chaque sorte de modification ayant son interrupteur dans les réglages. Il faut une personne autorisée à configurer (une session par PIN ne l'est pas), et le serveur refuse un niveau au-dessus de la limite de licence. Essayé seulement avec des tests sur ordinateur et le simulateur. On y règle aussi les entrées et sorties réseau du multiplex DAB et l'encodeur externe d'une station.
+Les réglages RDS, le niveau de sortie avec sa programmation et le multiplex DAB+ se modifient aussi depuis l'écran, chaque sorte de modification ayant son interrupteur dans les réglages. Il faut une personne autorisée à configurer (une session par PIN ne l'est pas), et le serveur refuse un niveau au-dessus de la limite de licence. Essayé seulement avec des tests sur ordinateur et le simulateur. On y règle aussi les entrées et sorties réseau du multiplex DAB et l'encodeur externe d'une station. Sa page des sorties montre les 8 sorties FM et les 4 DAB, simulées, et active ou coupe chacune avec le code technicien et une confirmation.
 
 ## 📸 Captures d'écran
 

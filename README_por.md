@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
-  <img src="https://img.shields.io/badge/Version-0.0.6-D90429.svg" alt="Version: 0.0.6">
+  <img src="https://img.shields.io/badge/Version-0.0.7-D90429.svg" alt="Version: 0.0.7">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,7 +40,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Versão | `0.0.6` |
+| Versão | `0.0.7` |
 | Maturidade | Fase inicial |
 | Tecnologia | C++17, ESP-IDF 5.5 |
 | Destino | Ecrã tátil ESP32-P4 |
@@ -74,7 +74,7 @@ Chega ao módulo de computação por uma ligação USB dedicada, a predefinida, 
 
 Firmware para um ecrã ESP32-P4 de 7 polegadas (1024 x 600) com páginas de estado, emissor, áudio, DAB, RDS, alarmes, rede, sistema, atualizações e definições, cinco temas e oito idiomas; um núcleo C++ testado no computador com a regra de atualidade, o controlo dos LED frontais (com simulador) e a ligação USB ao módulo de computação (`USB_PROTOCOL.md`). É compilado em CI e os seus ecrãs são desenhados por um simulador: não foi experimentado num ecrã e ainda não há controlador para as fitas de LED reais.
 
-No ecrã alteram-se também as definições RDS, o nível de saída com o seu horário e o múltiplex DAB+, cada tipo de alteração com o seu interruptor nas definições. É precisa uma pessoa com permissão para configurar (uma sessão por PIN não a tem), e o servidor recusa um nível acima do limite licenciado. Experimentado apenas com testes no computador e com o simulador. Nele definem-se também as entradas e saídas de rede do múltiplex DAB e o codificador externo de uma estação.
+No ecrã alteram-se também as definições RDS, o nível de saída com o seu horário e o múltiplex DAB+, cada tipo de alteração com o seu interruptor nas definições. É precisa uma pessoa com permissão para configurar (uma sessão por PIN não a tem), e o servidor recusa um nível acima do limite licenciado. Experimentado apenas com testes no computador e com o simulador. Nele definem-se também as entradas e saídas de rede do múltiplex DAB e o codificador externo de uma estação. A página de saídas mostra as 8 saídas FM e as 4 DAB, simuladas, e liga ou desliga cada uma com o código de técnico e uma confirmação.
 
 ## 📸 Capturas de ecrã
 
