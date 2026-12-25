@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.6] - All outputs, DAB network, RDS and level editing, and RF analyzer screens
+
 - New page "Outputs": the 8 FM stations and 4 DAB multiplexes at once, each switched on or off with the technician code and a confirmation, with the RF off; eight languages. Needs a server with `GET /api/v1/outputs`; tried in the simulator only.
 - **RF analyzer screens**: the analyzer tab of the FM and DAB pages is split into parts. New: the spectrum mask with its limit and the measured curve, the constellation with the MER, the impulse response with the echoes beyond the guard interval, the transmitter identification (TII), and the limits that raise alarms, each with its switch and figure, with the parts of the measurement and the simulated faults of the analyzer. Always marked when simulated; levels are relative. A change is sent only after a confirmation and moves nothing on the transmitter. In the eight languages; host tests and simulator pictures only. Needs a SYNWAVE-SERVER with `/api/analyzer/alarms`.
 - **Switches in Settings**: the RF analyzer screens (on as shipped; off, nothing of the analyzer is read) and changing the analyzer from the screen, tuner included.
