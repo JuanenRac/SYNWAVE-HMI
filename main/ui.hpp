@@ -409,6 +409,7 @@ private:
     lv_obj_t* station_fields_[8] = {};
     lv_obj_t* station_choices_[4] = {};
     lv_obj_t* station_enabled_ = nullptr;
+    lv_obj_t* station_verify_ = nullptr;  // certificate check of the station; null when the service has no switch
     lv_obj_t* station_modes_ = nullptr;  // the channel mode, when the service takes one
     std::vector<std::string> mode_list_;
     lv_obj_t* station_external_[3] = {nullptr, nullptr, nullptr};  // transport, address, port

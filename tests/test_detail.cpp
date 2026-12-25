@@ -362,7 +362,7 @@ static void streaming_stations_show_what_the_server_said() {
 
     // both lists have a limit
     std::string many = "{\"enabled\":true,\"report\":{\"stations\":[";
-    for (int i = 0; i < 20; ++i) {
+    for (int i = 0; i < 40; ++i) {
         many += std::string(i == 0 ? "" : ",") + "{\"id\":" + std::to_string(i) + ",\"alarms\":[";
         for (int j = 0; j < 12; ++j) {
             many += std::string(j == 0 ? "" : ",") + "{\"code\":\"X\"}";

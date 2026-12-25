@@ -22,7 +22,7 @@
 namespace synwave::hmi {
 
 constexpr std::size_t kMaxDestinations = 16;
-constexpr std::size_t kMaxZmqInputs = 16;  // the screen keeps no more
+constexpr std::size_t kMaxZmqInputs = 32;   // the screen keeps no more
 constexpr int kMaxFec = 5;
 
 struct NetDestination {
