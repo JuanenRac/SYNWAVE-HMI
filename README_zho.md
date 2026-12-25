@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
-  <img src="https://img.shields.io/badge/Version-0.0.7-D90429.svg" alt="Version: 0.0.7">
+  <img src="https://img.shields.io/badge/Version-0.0.8-D90429.svg" alt="Version: 0.0.8">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| 版本 | `0.0.7` |
+| 版本 | `0.0.8` |
 | 成熟度 | 初期阶段 |
 | 技术栈 | C++17, ESP-IDF 5.5 |
 | 目标环境 | ESP32-P4 触摸屏 |
 | 许可证 | GPL-3.0-or-later |
-| 测试 | 37 (`ctest`) |
+| 测试 | 32 (`ctest`) |
 
 ## 📡 项目简介
 
@@ -75,8 +75,6 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 用于 7 英寸 ESP32-P4 屏幕（1024 x 600）的固件，包含状态、发射机、音频、DAB、RDS、告警、网络、系统、更新和设置页面，五种主题和八种语言；经过主机测试的 C++ 核心包含时效规则、前面板 LED 控制（带模拟器）以及与计算模块的 USB 链路（`USB_PROTOCOL.md`）。固件在 CI 中编译，界面由模拟器绘制：尚未在实际屏幕上试过，也还没有真实 LED 灯带的驱动。
 
 屏幕上还可以修改 RDS 设置、输出电平及其时间表和 DAB+ 复用，每类修改在设置中都有自己的开关。需要有配置权限的人员（PIN 会话没有该权限），超过许可上限的电平会被服务器拒绝。仅用主机测试和模拟器试验过。DAB 复用的网络输入输出和电台的外部编码器也可在屏幕上设置。输出页面显示 8 路 FM 和 4 路 DAB 输出（模拟），输入技术员代码并确认后可逐一开关。
-
-没有数据时，屏幕会说明原因（Wi-Fi、地址、路由、路由器、名称、证书、令牌或服务器本身）。电平表是以 dBFS 为单位的分段立体声表，带峰值保持，使用服务器的快速电平流；没有数据时保持熄灭，模拟电平会加标记。RDS 页面有四种编辑配置，屏幕还显示 EDI 接收及其开关、射频分析仪的校准配置和服务器的程序。仅经过主机测试和模拟器图片验证。
 
 ## 📸 屏幕截图
 

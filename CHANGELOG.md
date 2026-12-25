@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.8] - Encoder and language of each station, preflight and emergency warning screen
+
 - Screen pictures of the README taken again from the current screen simulator (all values simulated), with new ones of reception, stations, outputs, RDS profiles, output level and sign-in.
 
 - When there is no data the screen says why instead of only "no answer": no Wi-Fi network, network not seen or password refused, no address, no route to the server, a silent router, a name that is not found, a server that does not take the connection, a certificate that is not the confirmed one, a refused token, a role that may not read, or an error of the server.
