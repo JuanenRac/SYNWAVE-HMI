@@ -10,13 +10,17 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "config_form.hpp"
 #include "detail.hpp"
 #include "editing.hpp"
+#include "extras.hpp"
 #include "led_effects.hpp"
+#include "link_reason.hpp"
 #include "lists.hpp"
+#include "live_levels.hpp"
 #include "monitor.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
@@ -27,6 +31,8 @@ namespace synwave::hmi::net {
 
 struct Snapshot {
     bool linked = false;
+    LinkWhy why = LinkWhy::None;  // why there is no data of the server, when a server is meant
+    std::string why_detail;
     EquipmentState state = EquipmentState::Unknown;
     NetMute mute = NetMute::None;
     bool may_mute = false;
@@ -53,6 +59,10 @@ struct Snapshot {
     std::shared_ptr<const edit::LevelDoc> level;      // while the RDS or the level page is open
     int edit_write = 0;  // of the last change of RDS or of the level timetable: as write
     edit::Answer edit_answer;
+    int rds_profile = 3;          // how much of the RDS editor is shown (kRdsProfiles)
+    ReceptionView reception;      // while the outputs of the DAB page are open
+    CalibrationView calibration;  // while the analyzer tab is open
+    ProgramsView programs;        // while the system page is open
     StreamsView streams;    // while the streaming tab or the alarms page is open
     int streams_write = 0;  // of the last order that changes the multiplex: as write
     std::string streams_code, streams_field;
@@ -84,7 +94,8 @@ void touch();
 void renew_holdover();
 // What the open page needs read besides the usual: 0 nothing, 1 the FM snapshots, 2 the DAB ones, 3 the settings,
 // 4 the history, 5 the analyzer (FM), 6 the analyzer (DAB), 7 programme and RDS, 8 the streaming stations, 9 the output
-// level, 10 the RDS to change, 11 the level timetable to change (with the settings).
+// level, 10 the RDS to change, 11 the level timetable to change (with the settings), 12 the outputs of the DAB page,
+// 13 every output, 14 the system page.
 void watch(int what);
 // Which chart the history page shows.
 void history(const HistoryAsk& ask);
@@ -99,8 +110,8 @@ void chain_network(const NetSettings& wanted);
 void change(const edit::Change& change);
 // Where the receiver of the analyzer listens; called only once a person confirmed it.
 void tune(const std::string& body);
-// Changes the limits or the parts of the report of the analyzer (rf::kAlarmsPath or rf::kOptionsPath); called only once
-// a person confirmed it. The server checks who asks.
+// Changes the limits or the parts of the report of the analyzer (rf::kAlarmsPath or rf::kOptionsPath), its calibration
+// (kCalibrationPath) or a switch of the EDI reception (kReceptionSwitchPath); called only once a person confirmed it. The server checks who asks.
 void analyzer(const std::string& path, const std::string& body);
 // The list the open page shows, from which row; ListKind::None closes it.
 void open_list(ListKind kind, std::size_t offset);
@@ -113,6 +124,10 @@ void set_pin(const std::string& user, const std::string& password, const std::st
 // Pairing: the SHA-256 fingerprint of the certificate the server at this HTTPS address presents, empty when there is
 // none to read. No token is sent. It blocks, and nothing is trusted until a person confirms it.
 std::string read_fingerprint(const std::string& server_url);
+// How much of the RDS editor to show; kept by the server for whoever is signed in (or the screen).
+void rds_profile(int profile);
 Snapshot snapshot(std::uint64_t now_ms);
+// The newest level of this meter from the level stream, while it is fresh.
+std::optional<live::Meter> live_level(const std::string& id, std::uint64_t now_ms);
 
 }  // namespace synwave::hmi::net

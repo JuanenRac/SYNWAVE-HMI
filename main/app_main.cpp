@@ -234,6 +234,11 @@ Actions actions() {
             net::analyzer(path, body);
         }
     };
+    a.set_rds_profile = [](int profile) { net::rds_profile(profile); };
+    a.set_live_meters = [](bool on) {
+        change([on](Settings& s) { s.live_meters = on; });
+    };
+    a.live_level = [](const std::string& id) { return net::live_level(id, now_ms()); };
     a.set_analyzer_screens = [](bool on) {
         change([on](Settings& s) { s.analyzer_screens = on; });
     };
@@ -414,6 +419,8 @@ Model model_of(const PanelView& usb, unsigned dropped) {
         m.server_set = server_usable(g_settings);
     }
     m.detail = std::move(s.detail);
+    m.why = s.why;
+    m.why_detail = std::move(s.why_detail);
     m.can_stop = s.may_mute;
     m.stop_failed = s.mute == NetMute::Failed;
     m.can_renew = s.may_arm;
@@ -440,6 +447,10 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.notices = std::move(s.notices);
     m.power = std::move(s.power);
     m.streams = std::move(s.streams);
+    m.reception = std::move(s.reception);
+    m.rds_profile = s.rds_profile;
+    m.calibration = std::move(s.calibration);
+    m.programs = std::move(s.programs);
     m.chain_network = std::move(s.chain_network);
     m.chain_write = static_cast<WritePhase>(s.chain_write);
     m.chain_answer = std::move(s.chain_answer);

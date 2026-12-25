@@ -43,6 +43,7 @@ struct WaveCard {
     std::optional<float> level[2] = {};
     std::optional<float> peak[2] = {};
     bool meters = false;
+    std::string live_id = {};  // of the meter of the level stream that is this audio
 };
 
 struct FmChannel {
@@ -217,6 +218,7 @@ inline std::vector<FmChannel> parse_fm(std::string_view body) {
                             line(Text::w_peaks, both(input, "peak_left_dbfs", "peak_right_dbfs", "dBFS")),
                             flag(Text::w_silence, input, "silence", true)}});
         meters(c.audio.back(), input);
+        c.audio.back().live_id = "fm:" + std::to_string(c.number) + ":audio";
         std::string alternatives;
         const json::Value* af = at(rds, "af_hz");
         if (af != nullptr && af->kind == Kind::Array) {
@@ -330,6 +332,9 @@ inline std::vector<DabChannel> parse_dab(std::string_view body) {
                       flag(Text::w_silence, audio, "silence", true), line(Text::w_dls, said(&service, "dls")),
                       flag(Text::w_slideshow, &service, "slideshow")}});
                 meters(c.services.back(), audio);
+                if (ids != nullptr && ids->kind == Kind::Array && !ids->items.empty() && ids->items[0].kind == Kind::Number) {
+                    c.services.back().live_id = "chain:" + std::to_string(c.number) + ":" + wave::number(ids->items[0].number, 0);
+                }
             }
         }
 

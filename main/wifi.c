@@ -30,6 +30,20 @@ static bool s_started = false;
 static volatile bool s_join = false;  // a network was asked for: keep trying to join it
 static volatile bool s_scanning = false;
 static esp_netif_t* s_station = NULL;
+static volatile wave_wifi_state_t s_state = WAVE_WIFI_JOINING;
+
+wave_wifi_state_t wave_wifi_state(void) { return s_state; }
+
+// Only the causes a person can act on are told apart; any other cut is a join that is being tried again.
+static wave_wifi_state_t state_of_cut(uint8_t reason) {
+  switch (reason) {
+    case WIFI_REASON_NO_AP_FOUND: return WAVE_WIFI_NOT_FOUND;
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT: return WAVE_WIFI_REFUSED;
+    default: return WAVE_WIFI_JOINING;
+  }
+}
 
 static void set_address(const char* text) {
   portENTER_CRITICAL(&s_lock);
@@ -54,10 +68,12 @@ static void on_event(void* arg, esp_event_base_t base, int32_t id, void* data) {
     apply_options();
     if (s_join) esp_wifi_connect();
   } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
+    s_state = WAVE_WIFI_JOINED;
     apply_options();
   } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
     set_address("");
     if (s_join && !s_scanning) {
+      s_state = state_of_cut(((const wifi_event_sta_disconnected_t*)data)->reason);
       s_failures = s_failures + 1;
       const uint32_t wait = wifi_retry_delay_ms(s_failures);
       ESP_LOGW(TAG, "network cut: joining again in %u ms", (unsigned)wait);
@@ -106,6 +122,7 @@ static esp_err_t radio_ready(void) {
 
 void wave_wifi_leave(void) {
   s_join = false;
+  s_state = WAVE_WIFI_JOINING;
   if (s_started) esp_wifi_disconnect();
   set_address("");
 }

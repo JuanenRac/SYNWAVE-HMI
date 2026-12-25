@@ -254,10 +254,21 @@ void Ui::reading_box(lv_obj_t* parent, const Reading& reading) {
     });
 }
 
+std::string Ui::why_words() const {
+    if (model_.why == LinkWhy::None) {
+        return {};
+    }
+    const std::size_t at = static_cast<std::size_t>(Text::why_no_server) + static_cast<std::size_t>(model_.why) - 1;
+    std::string words = tr(as_int(static_cast<Text>(at)));
+    return model_.why_detail.empty() ? words : words + "\n" + model_.why_detail;
+}
+
 bool Ui::server_page() {
     const Palette& colors = theme(model_.settings.theme);
     if (!model_.server_set) {
-        note(tr(as_int(Text::net_needed)), colors.warning);
+        // without an address it is the plain invitation to set one up; with one, what is still missing
+        const bool more = model_.why != LinkWhy::None && model_.why != LinkWhy::NoServer;
+        note(more ? why_words() : std::string(tr(as_int(Text::net_needed))), colors.warning);
         return false;
     }
     if (model_.audit_only) {
@@ -266,6 +277,9 @@ bool Ui::server_page() {
     }
     if (!model_.detail.valid) {
         note(tr(as_int(Text::no_answer)), colors.warning);
+        if (model_.why != LinkWhy::None) {
+            note(why_words(), colors.text);
+        }
         return false;
     }
     if (model_.detail.simulated) {
@@ -678,7 +692,10 @@ void Ui::wave_cards(bool fm, std::size_t at, std::size_t tab) {
                         levels->rms_right = c.level[1];
                         return levels.get();
                     },
-                    right, live_, 560);
+                    right, live_, 560, [cards, i]() {
+                        const std::vector<WaveCard>* list = cards();
+                        return list != nullptr && i < list->size() ? (*list)[i].live_id : std::string();
+                    });
             }
         }
         for (std::size_t j = 0; j < shown.lines.size(); ++j) {
@@ -761,6 +778,7 @@ void Ui::fm_hero(std::size_t at) {
     lv_obj_t* bar = lv_bar_create(box);
     lv_obj_set_size(bar, LV_PCT(100), 22);
     lv_bar_set_range(bar, 0, kScale);
+    lv_obj_set_style_anim_duration(bar, 250, 0);  // the bar glides between the readings instead of jumping
     lv_obj_set_style_radius(bar, 6, LV_PART_MAIN);
     lv_obj_set_style_radius(bar, 6, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(bar, lv_color_hex(colors.background), LV_PART_MAIN);
@@ -768,7 +786,7 @@ void Ui::fm_hero(std::size_t at) {
     live_.push_back([bar, value_of, &colors] {
         const std::string words = value_of(Text::w_deviation);
         const long hz = std::strtol(words.c_str(), nullptr, 10);  // "68210 Hz"; a dash reads as nothing
-        lv_bar_set_value(bar, static_cast<std::int32_t>(std::clamp(hz, 0L, static_cast<long>(kScale))), LV_ANIM_OFF);
+        lv_bar_set_value(bar, static_cast<std::int32_t>(std::clamp(hz, 0L, static_cast<long>(kScale))), LV_ANIM_ON);
         lv_obj_set_style_bg_color(bar, lv_color_hex(hz > 75000 ? colors.danger : colors.ok), LV_PART_INDICATOR);
     });
     live_.back()();
@@ -829,6 +847,7 @@ void Ui::build_dab() {
     wave_cards(false, at, dab_tab_);
     if (dab_tab_ == 2) {
         build_chain_network();
+        build_reception();
     }
 }
 
@@ -839,6 +858,25 @@ void Ui::show_config(std::size_t group) {
 
 // Every FM and DAB output at once. A switch writes the setting of that output through the same code and confirmation as
 // the settings page; nothing here arms or transmits.
+void Ui::build_programs() {
+    const Palette& colors = theme(model_.settings.theme);
+    if (model_.programs.units.empty()) {
+        return;
+    }
+    lv_obj_t* box = card(tr(as_int(Text::sv_title)), colors.border);
+    for (const ProgramState& program : model_.programs.units) {
+        std::string words = tr(as_int(!program.known ? Text::not_reported : (program.running ? Text::sv_running : Text::sv_stopped)));
+        if (program.running && program.memory_mb >= 0) {
+            words += "  " + std::to_string(static_cast<int>(program.memory_mb + 0.5)) + " MB";
+        }
+        if (program.running && program.cpu_percent >= 0) {
+            words += "  CPU " + std::to_string(static_cast<int>(program.cpu_percent + 0.5)) + " %";
+        }
+        line(box, program.unit, words, program.running ? colors.ok : colors.muted);
+        data_text(lv_obj_get_child(lv_obj_get_child(box, -1), 0));
+    }
+}
+
 void Ui::build_outputs() {
     const Palette& colors = theme(model_.settings.theme);
     if (!server_page()) {
@@ -1601,6 +1639,7 @@ void Ui::build_history() {
 
 void Ui::build_system() {
     const Palette& colors = theme(model_.settings.theme);
+    build_programs();
     lv_obj_t* screen = card(tr(as_int(Text::sys_screen)), colors.border);
     line(screen, tr(as_int(Text::version)), model_.version, colors.text);
     line(screen, tr(as_int(Text::about_board)), model_.board, colors.text);
@@ -1611,7 +1650,9 @@ void Ui::build_system() {
     lv_obj_t* server = card(tr(as_int(Text::nav_server)), colors.border);
     const Details& d = model_.detail;
     if (!model_.server_set || !d.valid) {
-        lv_obj_t* why = label(server, tr(as_int(model_.server_set ? Text::no_answer : Text::net_needed)), 0, colors.muted);
+        const std::string cause = why_words();
+        const std::string plain = tr(as_int(model_.server_set ? Text::no_answer : Text::net_needed));
+        lv_obj_t* why = label(server, cause.empty() || model_.why == LinkWhy::NoServer ? plain : cause, 0, colors.muted);
         lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(why, LV_PCT(100));
     } else {
