@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
-  <img src="https://img.shields.io/badge/Version-0.0.6-D90429.svg" alt="Version: 0.0.6">
+  <img src="https://img.shields.io/badge/Version-0.0.7-D90429.svg" alt="Version: 0.0.7">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,7 +40,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Versione | `0.0.6` |
+| Versione | `0.0.7` |
 | Maturità | Fase iniziale |
 | Tecnologie | C++17, ESP-IDF 5.5 |
 | Destinazione | Display touch ESP32-P4 |
@@ -74,7 +74,7 @@ Raggiunge il modulo di calcolo con un collegamento USB dedicato, quello predefin
 
 Firmware per un display ESP32-P4 da 7 pollici (1024 x 600) con pagine di stato, trasmettitore, audio, DAB, RDS, allarmi, rete, sistema, aggiornamenti e impostazioni, cinque temi e otto lingue; un nucleo C++ testato sul computer con la regola di validità temporale, il controllo dei LED del frontale (con simulatore) e il collegamento USB con il modulo di calcolo (`USB_PROTOCOL.md`). È compilato in CI e le sue schermate sono disegnate da un simulatore: non è stato provato su un display e non c'è ancora un driver per le strisce LED reali.
 
-Dallo schermo si modificano anche le impostazioni RDS, il livello di uscita con il suo orario e il multiplex DAB+, ogni tipo di modifica con il proprio interruttore nelle impostazioni. Serve una persona con il permesso di configurare (una sessione con PIN non lo ha) e il server rifiuta un livello oltre il limite di licenza. Provato solo con test su computer e con il simulatore. Da esso si impostano anche gli ingressi e le uscite di rete del multiplex DAB e il codificatore esterno di un'emittente.
+Dallo schermo si modificano anche le impostazioni RDS, il livello di uscita con il suo orario e il multiplex DAB+, ogni tipo di modifica con il proprio interruttore nelle impostazioni. Serve una persona con il permesso di configurare (una sessione con PIN non lo ha) e il server rifiuta un livello oltre il limite di licenza. Provato solo con test su computer e con il simulatore. Da esso si impostano anche gli ingressi e le uscite di rete del multiplex DAB e il codificatore esterno di un'emittente. La pagina delle uscite mostra le 8 uscite FM e le 4 DAB, simulate, e accende o spegne ciascuna con il codice tecnico e una conferma.
 
 ## 📸 Schermate
 
