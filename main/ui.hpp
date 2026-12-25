@@ -18,13 +18,16 @@
 #include "dab_network.hpp"
 #include "detail.hpp"
 #include "editing.hpp"
+#include "ews.hpp"
 #include "extras.hpp"
+#include "languages.hpp"
 #include "led_effects.hpp"
 #include "lists.hpp"
 #include "link_reason.hpp"
 #include "live_levels.hpp"
 #include "lvgl.h"
 #include "monitor.hpp"
+#include "preflight.hpp"
 #include "screen_text.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
@@ -38,7 +41,7 @@ enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, 
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow };
 
 struct Network {
     std::string ssid;
@@ -117,6 +120,10 @@ struct Model {
     ReceptionView reception;      // while the outputs of the DAB page are open
     CalibrationView calibration;  // while the analyzer tab is open
     ProgramsView programs;        // while the system page is open
+    EwsView ews;                  // while the alarms page is open and EWS from the screen is on
+    WritePhase ews_write = WritePhase::Idle;  // of the last order of the warning
+    std::string ews_why;
+    PreflightView preflight;      // while the transmitter page is open
     Notices notices;        // while the alarms page is open
     PowerView power;        // output level, while the amplifier page is open
     bool may_change = false;  // the permission to configure itself: RDS, timetables, multiplex, tuner
@@ -172,6 +179,9 @@ struct Actions {
     std::function<void(const std::string& path, const std::string& body)> analyzer;
     std::function<void(bool on)> set_analyzer_screens;
     std::function<void(bool on)> set_live_meters;
+    std::function<void(bool on)> set_ews;  // whether the warning may be launched from the screen
+    // Once confirmed, and as write. The server decides.
+    std::function<void(bool start)> ews;
     std::function<void(int)> set_rds_profile;
     // The newest level of the stream of this meter (live_levels.hpp); nothing when the stream does not say.
     std::function<std::optional<live::Meter>(const std::string& id)> live_level;
@@ -262,6 +272,9 @@ private:
     void wave_cards(bool fm, std::size_t at, std::size_t tab);
     void spectrum(std::size_t at);
     void build_alarms();
+    void build_ews();
+    void build_preflight();
+    void build_about();
     void build_stations();
     void build_streams();
     // RDS, the output level and their editors (ui_edit.cpp).
@@ -428,6 +441,7 @@ private:
     lv_obj_t* station_enabled_ = nullptr;
     lv_obj_t* station_verify_ = nullptr;  // certificate check of the station; null when the service has no switch
     lv_obj_t* station_modes_ = nullptr;  // the channel mode, when the service takes one
+    lv_obj_t* station_encoder_ = nullptr;  // the encoder, when the service offers a choice
     std::vector<std::string> mode_list_;
     lv_obj_t* station_external_[3] = {nullptr, nullptr, nullptr};  // transport, address, port
     NetSettings net_draft_;     // what the network windows change before it is sent

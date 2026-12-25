@@ -235,6 +235,14 @@ Actions actions() {
         }
     };
     a.set_rds_profile = [](int profile) { net::rds_profile(profile); };
+    a.ews = [](bool start) {
+        if (may_write()) {
+            net::ews(start);
+        }
+    };
+    a.set_ews = [](bool on) {
+        change([on](Settings& s) { s.ews_screen = on; });
+    };
     a.set_live_meters = [](bool on) {
         change([on](Settings& s) { s.live_meters = on; });
     };
@@ -451,6 +459,10 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.rds_profile = s.rds_profile;
     m.calibration = std::move(s.calibration);
     m.programs = std::move(s.programs);
+    m.ews = std::move(s.ews);
+    m.ews_write = static_cast<WritePhase>(s.ews_write);
+    m.ews_why = std::move(s.ews_why);
+    m.preflight = std::move(s.preflight);
     m.chain_network = std::move(s.chain_network);
     m.chain_write = static_cast<WritePhase>(s.chain_write);
     m.chain_answer = std::move(s.chain_answer);

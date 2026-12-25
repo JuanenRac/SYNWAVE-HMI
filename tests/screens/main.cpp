@@ -210,9 +210,9 @@ ListPage sample_list(ListKind kind) {
 StreamsView sample_streams() {
     return parse_streams(R"json({"status":"ok","data":{"enabled":true,"report":{"on_air_rf":false,"channel":"5A","encoder":"odr","ensemble":{"id":"4FFF","label":"Simulated","short_label":"Simul","ecc":"E2"},
 "capacity":{"used":288,"total":864},"output":true,"setup":{"name":"Sunday","modified":true},"setups":[{"name":"Sunday","stations":4,"used_cu":288},{"name":"Laboratory","stations":10,"used_cu":720}],"chain":{"state":"running","frames":1000},"alarms":[],
-"external_inputs":["zmq","tcp","udp"],"network":{"zmq_enabled":false,"watch_multiplex":true,"inputs":[],"destinations":[{"id":1,"kind":"udp","address":"239.100.100.100","port":65000,"pft":true,"fec":5,"enabled":true},{"id":2,"kind":"tcp","address":"192.168.100.100","port":65001,"pft":false,"fec":null,"enabled":false}]},
+"encoders":{"synwave":true,"odr":true},"external_inputs":["zmq","tcp","udp"],"network":{"zmq_enabled":false,"watch_multiplex":true,"inputs":[],"destinations":[{"id":1,"kind":"udp","address":"239.100.100.100","port":65000,"pft":true,"fec":5,"enabled":true},{"id":2,"kind":"tcp","address":"192.168.100.100","port":65001,"pft":false,"fec":null,"enabled":false}]},
 "channel_modes":{"dab+":["stereo","mono","parametric_stereo"],"dab":["stereo","joint_stereo","dual_mono","mono"]},"outputs":{"eti_file":"","eti_tcp_listen":"0.0.0.0:9200","edi_file":"","edi_tcp_listen":"","edi_udp":"239.0.0.1:12000"},"stations":[
-{"id":0,"name":"Station One","on_air":"main","label":"Station One","short_label":"Station","sid":"E501","url":"http://radio.example/one","bitrate_kbps":96,"codec":"dab+","channel_mode":"mono","mux_input":"ok","protection":3,"language":10,"genre":10,"title":"Simulated artist - Simulated song","enabled":true,"capacity_units":72,"levels":{"peak_l":-7.5,"peak_r":-8.1,"rms_l":-18.2,"rms_r":-19.0,"hold_l":-5.0,"hold_r":-6.5,"clip_l":false,"clip_r":false},"alarms":[]},
+{"id":0,"name":"Station One","on_air":"main","encoder_in_use":"synwave","label":"Station One","short_label":"Station","sid":"E501","url":"http://radio.example/one","bitrate_kbps":96,"codec":"dab+","channel_mode":"mono","mux_input":"ok","protection":3,"language":10,"genre":10,"title":"Simulated artist - Simulated song","enabled":true,"capacity_units":72,"levels":{"peak_l":-7.5,"peak_r":-8.1,"rms_l":-18.2,"rms_r":-19.0,"hold_l":-5.0,"hold_r":-6.5,"clip_l":false,"clip_r":false},"alarms":[]},
 {"id":1,"name":"Station Two","on_air":"backup","title":"","enabled":true,"capacity_units":72,"levels":{"peak_l":-0.4,"peak_r":-3.0,"rms_l":-9.0,"rms_r":-12.0,"hold_l":0.0,"hold_r":-2.0,"clip_l":true,"clip_r":false},"alarms":[{"code":"BACKUP","severity":"warning"},{"code":"MUX_INPUT","severity":"warning"}]},
 {"id":2,"name":"Station Three","on_air":"silence","title":"","enabled":true,"capacity_units":72,"levels":{"peak_l":null,"peak_r":null,"rms_l":null,"rms_r":null},"alarms":[{"code":"SILENCE","severity":"critical"},{"code":"DEAD_AIR","severity":"warning"},{"code":"ENCODER","severity":"critical"}]},
 {"id":3,"name":"Station Four","on_air":"off","title":"","enabled":false,"levels":null,"alarms":[]},
@@ -425,6 +425,21 @@ void draw_extras(Ui& ui, const Model& base, const std::string& out, const std::s
     lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
     save(out, head + "calibration");
     ui.show_dab(0);
+    Model warning = m;
+    warning.settings.ews_screen = true;
+    warning.user = "maria";
+    warning.ews = parse_ews(R"({"status":"ok","data":{"enabled":true,"active":false,"simulated":true}})");
+    ui.show(Page::Alarms);
+    ui.update(warning);
+    save(out, head + "ews");
+    ui.ask(Question::EwsStart);
+    save(out, head + "ews-question");
+    warning.preflight = parse_preflight(
+        R"({"status":"ok","data":{"ready":false,"simulated":true,"checks":[{"id":"NO_LATCHED_FAULT","result":"PASS"},{"id":"TX_REQUEST","result":"NOT_EVALUATED"},{"id":"TELEMETRY_FRESH","result":"PASS"},{"id":"NO_OTHER_ALARM","result":"WARNING"},{"id":"LOCAL_LOCK_OPEN","result":"BLOCK"},{"id":"SCHEDULED_BACKUP","result":"NOT_APPLICABLE"}]}})");
+    ui.show(Page::Transmitter);
+    ui.update(warning);
+    lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+    save(out, head + "preflight");
     ui.show(Page::System);
     ui.update(m);
     lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);

@@ -1,3 +1,6 @@
 # Draft, not yet tried on Linux. Native USB port of the display (303a:1001): fixed name, only for the service
 # user, and ModemManager keeps away from it. With more than one such device, match the physical port as well.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", SYMLINK+="synwave-hmi", GROUP="synwave-hmi", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"
+# To tie the name to one physical port instead, remove the line above and use this one with the port of this computer
+# (udevadm info -q property -n /dev/ttyACM0 | grep ID_PATH=):
+# SUBSYSTEM=="tty", ENV{ID_PATH}=="platform-xhci-hcd.0-usb-0:1:1.0", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", SYMLINK+="synwave-hmi", GROUP="synwave-hmi", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"

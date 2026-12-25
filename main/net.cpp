@@ -88,6 +88,11 @@ CalibrationView g_calibration;
 ProgramsView g_programs;
 int g_rds_profile = 3;                // shown until the server says otherwise
 std::optional<int> g_profile_order;  // waiting
+EwsView g_ews;
+std::optional<bool> g_ews_order;  // start or end, waiting
+int g_ews_write = 0;
+std::string g_ews_why;
+PreflightView g_preflight;
 ChainNetworkView g_chain;
 std::optional<NetSettings> g_chain_order;  // waiting
 int g_chain_write = 0;
@@ -446,8 +451,11 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::string preview = ask(s, "/api/v1/programme/preview", nullptr, 200);
         Notices notices = parse_notices(programme, preview, ask(s, "/api/v1/rds", nullptr, 200));
         StreamsView streams = parse_streams(ask(s, "/api/stations", nullptr, 200));
+        // read only when the screen may launch it
+        EwsView warning = s.ews_screen ? parse_ews(ask(s, kEwsPath, nullptr, 200)) : EwsView();
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation == g_generation) {
+            g_ews = std::move(warning);
             g_notices = std::move(notices);
             g_streams = std::move(streams);
         }
@@ -488,6 +496,12 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         }
     } else if (watched == 13) {
         // every output is read with the state (below)
+    } else if (watched == 15) {
+        PreflightView check = parse_preflight(ask(s, "/api/v1/preflight", nullptr, 200));
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            g_preflight = std::move(check);
+        }
     } else if (watched == 14) {
         ProgramsView programs = parse_programs(ask(s, "/api/mux-status", nullptr, 200));
         const std::lock_guard<std::mutex> lock(g_lock);
@@ -713,6 +727,25 @@ void run(void*) {
                 g_edit_answer = result;
             }
             extra.at = 0;  // what was changed is read again at once
+            continue;
+        }
+        std::optional<bool> warning;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            warning.swap(g_ews_order);
+        }
+        if (warning) {
+            WriteResult result;
+            const std::string body = ews_command(new_command_id(), actor, server_time, *warning);
+            if (!need_person && !body.empty()) {
+                result = parse_write(ask(writer, kEwsPath, &body, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_ews_write = result.done ? 2 : 3;
+                g_ews_why = result.why;
+            }
+            extra.at = 0;  // the state of the warning is read again at once
             continue;
         }
         std::optional<int> profile;
@@ -1052,6 +1085,11 @@ void configure(const Settings& settings) {
         g_programs = ProgramsView();
         g_rds_profile = 3;
         g_profile_order.reset();
+        g_ews = EwsView();
+        g_ews_order.reset();
+        g_ews_write = 0;
+        g_ews_why.clear();
+        g_preflight = PreflightView();
         g_chain = ChainNetworkView();
         g_chain_order.reset();
         g_chain_write = 0;
@@ -1129,6 +1167,16 @@ void analyzer_order(const char* path, const std::string& body) {
 }
 
 }  // namespace
+
+void ews(bool start) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_ews_write == 1 || !g_settings.ews_screen) {
+        return;
+    }
+    g_ews_order = start;
+    g_ews_write = 1;
+    g_ews_why.clear();
+}
 
 void rds_profile(int profile) {
     const std::lock_guard<std::mutex> lock(g_lock);
@@ -1326,6 +1374,10 @@ Snapshot snapshot(std::uint64_t now) {
         out.rds_profile = g_rds_profile;
         out.calibration = g_calibration;
         out.programs = g_programs;
+        out.ews = g_ews;
+        out.ews_write = g_ews_write;
+        out.ews_why = g_ews_why;
+        out.preflight = g_preflight;
         out.chain_network = g_chain;
     }
     return out;

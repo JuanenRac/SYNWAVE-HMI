@@ -418,6 +418,7 @@ void Ui::build_transmitter() {
         label(content_, tr(as_int(Text::mute_failed)), 0, colors.warning);
     }
     build_air();
+    build_preflight();
 }
 
 // What became of the last order of a person.
@@ -1184,6 +1185,7 @@ void Ui::build_alarms() {
         return;
     }
     const Details& d = model_.detail;
+    build_ews();
     order_note();
     if (d.alarms.empty()) {
         note(tr(as_int(Text::al_none)), colors.ok);
@@ -1637,6 +1639,71 @@ void Ui::build_history() {
     }
 }
 
+// The emergency warning: only with the switch of the screen on. What it says is what the server says.
+void Ui::build_ews() {
+    if (!model_.settings.ews_screen) {
+        return;
+    }
+    const Palette& colors = theme(model_.settings.theme);
+    const EwsView& e = model_.ews;
+    lv_obj_t* box = card(tr(as_int(Text::ews_title)), e.active ? colors.danger : colors.border);
+    if (!e.offered) {
+        wrapped(box, tr(as_int(e.loaded ? Text::ews_server_off : Text::ews_no_server)), colors.muted);
+        return;
+    }
+    label(box, tr(as_int(e.active ? Text::ews_active : Text::ews_idle)), 1, e.active ? colors.danger : colors.text);
+    if (e.simulated) {
+        label(box, tr(as_int(Text::simulated)), 0, colors.warning);
+    }
+    if (e.active && !e.actor.empty()) {
+        as_data(label(box, e.actor + (e.until.empty() ? "" : "  >  " + e.until), 0, colors.muted));
+    }
+    if (model_.ews_write == WritePhase::Refused) {
+        wrapped(box, tr(as_int(Text::mx_refused)), colors.warning);
+        if (!model_.ews_why.empty()) {
+            as_data(wrapped(box, model_.ews_why, colors.muted));
+        }
+    }
+    if (model_.user.empty() && model_.pin_mode) {
+        wrapped(box, tr(as_int(Text::ews_sign_in)), colors.muted);
+        return;
+    }
+    button(box, tr(as_int(e.active ? Text::ews_end : Text::ews_launch)),
+           [this, active = e.active] { protect(active ? Question::EwsStop : Question::EwsStart); },
+           e.active ? colors.accent : colors.danger, e.active ? colors.on_accent : 0xFFFFFF);
+}
+
+// The check before putting the unit to work, as the Validation screen of Studio.
+void Ui::build_preflight() {
+    const PreflightView& p = model_.preflight;
+    if (!p.loaded) {
+        return;
+    }
+    const Palette& colors = theme(model_.settings.theme);
+    const int language = model_.settings.language;
+    lv_obj_t* box = card(tr(as_int(Text::val_title)), colors.border);
+    label(box, tr(as_int(p.ready ? Text::val_ready : Text::val_not_ready)), 1, p.ready ? colors.ok : colors.warning);
+    if (p.simulated) {
+        label(box, tr(as_int(Text::simulated)), 0, colors.warning);
+    }
+    for (const PreflightCheck& check : p.checks) {
+        const Text name = check_text(check.id);
+        const std::string said = name == Text::count ? condition_text(check.id, language) : std::string(tr(as_int(name)));
+        const Text result = result_text(check.result);
+        line(box, said, result == Text::count ? check.result : std::string(tr(as_int(result))),
+             check.result == "PASS" ? colors.ok : (check.result == "BLOCK" ? colors.danger : colors.muted));
+    }
+}
+
+// Who made the software of the screen and where its source is.
+void Ui::build_about() {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* box = card(tr(as_int(Text::nav_about)), colors.border);
+    line(box, tr(as_int(Text::ab_author)), "JuanenRac (Electro Hobby 3D)", colors.text);
+    line(box, tr(as_int(Text::ab_license)), "GPL-3.0-or-later", colors.text);
+    line(box, tr(as_int(Text::ab_source)), "github.com/JuanenRac/SYNWAVE-HMI", colors.text);
+}
+
 void Ui::build_system() {
     const Palette& colors = theme(model_.settings.theme);
     build_programs();
@@ -1646,6 +1713,7 @@ void Ui::build_system() {
     line(screen, tr(as_int(Text::uptime)), shown_uptime(model_.uptime_s), colors.text);
     line(screen, tr(as_int(Text::memory)), std::to_string(model_.free_kb), colors.text);
     line(screen, tr(as_int(Text::about_link)), std::to_string(model_.dropped_frames), colors.text);
+    build_about();
 
     lv_obj_t* server = card(tr(as_int(Text::nav_server)), colors.border);
     const Details& d = model_.detail;
