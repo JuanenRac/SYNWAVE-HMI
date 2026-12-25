@@ -135,6 +135,7 @@ void Ui::build_rf(bool dab) {
     wave_tabs(parts, rf_part_, [this](std::size_t part) { show_rf(part); });
     if (rf_part_ == 0) {
         build_analyzer(dab);
+        build_calibration();
         build_tuner(dab);
         return;
     }
@@ -374,6 +375,77 @@ void Ui::rf_order(const char* path, const std::string& body) {
     pending_key_ = path;
     pending_literal_ = body;
     protect(Question::Analyzer);
+}
+
+// Which calibration profile turns the dBFS figures into dBm. Measuring one needs a reference signal and is done in Studio.
+void Ui::build_calibration() {
+    const Palette& colors = theme(model_.settings.theme);
+    const CalibrationView& calibration = model_.calibration;
+    if (!calibration.loaded) {
+        return;
+    }
+    lv_obj_t* box = card(tr(as_int(Text::cal_title)), colors.border);
+    const bool may = may_edit(Editing::Analyzer) && model_.tune_write != WritePhase::Sending;
+    switch_row(box, tr(as_int(Text::cal_use)), calibration.enabled, may,
+               [this](bool on) { rf_order(kCalibrationPath, calibration_enable_body(on)); });
+    if (calibration.profiles.empty()) {
+        label(box, tr(as_int(Text::cal_none)), 0, colors.muted);
+        return;
+    }
+    lv_obj_t* choices = row(box);
+    for (const std::string& name : calibration.profiles) {
+        const bool here = name == calibration.profile;
+        lv_obj_t* choice = edit_button(choices, name, may && !here,
+                                       [this, name] { rf_order(kCalibrationPath, calibration_select_body(name)); }, here);
+        data_text(lv_obj_get_child(choice, 0));
+    }
+}
+
+// The EDI stream this computer receives, and what is passed on to the network. Data only: no radio is involved.
+void Ui::build_reception() {
+    const Palette& colors = theme(model_.settings.theme);
+    const ReceptionView& rx = model_.reception;
+    if (!rx.enabled) {
+        return;
+    }
+    lv_obj_t* box = card(tr(as_int(Text::rx_title)), colors.border);
+    if (rx.link != "ok") {
+        label(box, tr(as_int(Text::rx_no_link)), 0, colors.warning);
+        return;
+    }
+    const bool receiving = rx.status == "receiving";
+    label(box, tr(as_int(receiving ? Text::rx_receiving : (rx.status == "silent" ? Text::rx_silent : Text::rx_waiting))), 0,
+          receiving ? colors.ok : colors.warning);
+    if (!rx.ensemble.empty()) {
+        lv_obj_t* name = label(box, rx.ensemble, 0, colors.text);
+        data_text(name);
+    }
+    if (model_.tune_write == WritePhase::Refused) {
+        label(box, tr(as_int(Text::rf_refused)), 0, colors.danger);
+    }
+    edit_reason(Editing::ChainNetwork);
+    const bool may = rx.control && may_edit(Editing::ChainNetwork) && model_.tune_write != WritePhase::Sending;
+    const auto flip = [this, box, may](Text name, const char* key, bool on) {
+        switch_row(box, tr(as_int(name)), on, may, [this, key](bool wanted) { rf_order(kReceptionSwitchPath, reception_body(key, wanted)); });
+    };
+    flip(Text::rx_multicast, "multicast", rx.multicast);
+    flip(Text::rx_announce, "announce", rx.announce);
+    flip(Text::rx_labels, "read_labels", rx.read_labels);
+    flip(Text::rx_pcm, "format", rx.pcm);
+    for (const ReceivedService& service : rx.services) {
+        std::string name = service.label.empty() ? service.sid : service.label;
+        if (!service.what.empty()) {
+            name += "  " + service.what;
+        }
+        const std::string sid = service.sid;
+        switch_row(box, name, service.selected, may,
+                   [this, sid](bool wanted) { rf_order(kReceptionSwitchPath, reception_body("send", wanted, sid)); });
+        data_text(lv_obj_get_child(lv_obj_get_child(box, -1), 0));
+        if (!service.problem.empty()) {
+            lv_obj_t* problem = label(box, service.problem, 0, colors.warning);
+            data_text(problem);
+        }
+    }
 }
 
 void Ui::rf_limits(bool dab) {

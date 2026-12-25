@@ -76,6 +76,8 @@ Firmware para una pantalla ESP32-P4 de 7 pulgadas (1024 x 600) con páginas de e
 
 Desde la pantalla se cambian además los ajustes RDS, el nivel de salida con su horario y el múltiplex DAB+, cada tipo de cambio con su propio interruptor en los ajustes. Hace falta una persona con permiso de configurar (una sesión de PIN no lo tiene) y el servidor rechaza un nivel por encima del límite de licencia. Probado solo con pruebas en el ordenador y el simulador. Desde ella se fijan también las entradas y salidas de red del múltiplex DAB y el codificador externo de una emisora. Su página de salidas muestra las 8 salidas FM y las 4 DAB, simuladas, y enciende o apaga cada una con el código de técnico y una confirmación.
 
+Cuando no hay datos, la pantalla dice por qué (Wi-Fi, dirección, ruta, router, nombre, certificado, token o el propio servidor). Los vúmetros son estéreo segmentados en dBFS con retención de pico, alimentados por el flujo rápido de niveles del servidor; sin datos quedan apagados y los niveles simulados van marcados. La página RDS tiene los cuatro perfiles del editor, y la pantalla muestra además la recepción EDI con sus interruptores, el perfil de calibración del analizador de RF y los programas del servidor. Solo pruebas de host e imágenes del simulador.
+
 ## 📸 Capturas de pantalla
 
 Dibujadas por el simulador de pantalla de este repositorio (`tests/screens`, workflow `Screen pictures (simulator)`): el código real de la interfaz ejecutado en un ordenador con datos inventados. No son fotos de un panel; la pantalla no se ha ejecutado en una placa.

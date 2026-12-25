@@ -18,8 +18,11 @@
 #include "dab_network.hpp"
 #include "detail.hpp"
 #include "editing.hpp"
+#include "extras.hpp"
 #include "led_effects.hpp"
 #include "lists.hpp"
+#include "link_reason.hpp"
+#include "live_levels.hpp"
 #include "lvgl.h"
 #include "monitor.hpp"
 #include "screen_text.hpp"
@@ -57,6 +60,8 @@ struct Model {
     PairPhase pairing = PairPhase::Idle;
     std::string pair_fingerprint;  // read and not yet confirmed
     bool linked = false;
+    LinkWhy why = LinkWhy::None;  // why the server gives no data
+    std::string why_detail;
     EquipmentState state = EquipmentState::Unknown;
     NetMute mute = NetMute::None;
     bool can_mute = false;
@@ -108,6 +113,10 @@ struct Model {
     WritePhase chain_write = WritePhase::Idle;    // of the last network order of the DAB chain
     edit::Answer chain_answer;
     WritePhase tune_write = WritePhase::Idle;     // of the last order to tune the analyzer
+    int rds_profile = 3;          // how much of the RDS editor is shown (kRdsProfiles)
+    ReceptionView reception;      // while the outputs of the DAB page are open
+    CalibrationView calibration;  // while the analyzer tab is open
+    ProgramsView programs;        // while the system page is open
     Notices notices;        // while the alarms page is open
     PowerView power;        // output level, while the amplifier page is open
     bool may_change = false;  // the permission to configure itself: RDS, timetables, multiplex, tuner
@@ -162,6 +171,10 @@ struct Actions {
     // Limits or parts of the RF analyzer, by their route; once confirmed. Nothing on the transmitter moves.
     std::function<void(const std::string& path, const std::string& body)> analyzer;
     std::function<void(bool on)> set_analyzer_screens;
+    std::function<void(bool on)> set_live_meters;
+    std::function<void(int)> set_rds_profile;
+    // The newest level of the stream of this meter (live_levels.hpp); nothing when the stream does not say.
+    std::function<std::optional<live::Meter>(const std::string& id)> live_level;
     // A change of RDS or of the level timetable; once confirmed, and as write.
     std::function<void(const edit::Change&)> edit;
     std::function<void(int what, bool on)> set_editing;  // what may be changed from the screen (Editing)
@@ -288,7 +301,7 @@ private:
     lv_obj_t* edit_row(lv_obj_t* parent, const std::string& name, const std::string& value, bool is_data = false);
     void switch_row(lv_obj_t* parent, const std::string& name, bool on, bool may, std::function<void(bool)> change);
     void meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool right,
-               std::vector<std::function<void()>>& into, int width);
+               std::vector<std::function<void()>>& into, int width, std::function<std::string()> live_id = {});
     bool streams_writable() const;
     void stations_order(const std::string& path, const std::string& body, Text question);
     void move_station(std::size_t at, int step);
@@ -301,6 +314,9 @@ private:
     void stream_check(lv_obj_t* body, int lower);
     void fill_modes(const StreamStation& was);
     void build_chain_network();
+    void build_reception();
+    void build_calibration();
+    void build_programs();
     void network_summary(lv_obj_t* parent, const NetSettings& net);
     void network_save();
     void waterfall();
@@ -345,6 +361,7 @@ private:
     void keypad(bool define, Question next);
     // False, with the reason on the page, when there is nothing of the server to show.
     bool server_page();
+    std::string why_words() const;  // why there is no data, with the figure that helps; empty when there is no cause to name
     // What changes with every reading: its label is written again without rebuilding the page, so that a press is never
     // lost under a finger.
     void live(lv_obj_t* object, std::function<std::pair<std::string, std::uint32_t>()> read);

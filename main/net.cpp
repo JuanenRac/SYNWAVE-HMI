@@ -15,15 +15,21 @@
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_netif.h"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "link/server_state.hpp"
+#include "lwip/netdb.h"
+#include "lwip/sockets.h"
 #include "mbedtls/sha256.h"
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509_crt.h"
+#include "ping/ping_sock.h"
 #include "server_pin.hpp"
+#include "wifi.h"
 
 namespace synwave::hmi::net {
 
@@ -40,6 +46,7 @@ constexpr std::uint32_t kNoticesMs = 5000;
 constexpr std::uint32_t kStreamsMs = 1000;  // the streaming stations
 constexpr std::uint32_t kEditMs = 3000;     // what is being changed: RDS and the level timetable
 constexpr std::uint32_t kLevelsMs = 200;    // and their meters
+constexpr std::uint32_t kDiagnoseMs = 5000;     // how often the way to a silent server is looked at
 constexpr std::uint32_t kPanelMs = 10000;       // how often the settings of the server for the screen are asked
 constexpr std::uint32_t kOrderShownMs = 15000;  // what was said about an order is forgotten after
 
@@ -49,6 +56,8 @@ unsigned g_generation = 0;
 std::optional<StateReport> g_report;
 Details g_detail;
 std::uint64_t g_report_ms = 0;
+LastAsk g_last_ask;          // how the last question for the state ended
+int g_gateway_answers = -1;  // to a ping, asked only while the server is silent
 NetMute g_mute = NetMute::None;
 Identity g_identity;
 std::atomic<bool> g_mute_asked{false};
@@ -74,6 +83,11 @@ std::optional<edit::Change> g_edit_order;
 int g_edit_write = 0;
 edit::Answer g_edit_answer;
 StreamsView g_streams;
+ReceptionView g_reception;
+CalibrationView g_calibration;
+ProgramsView g_programs;
+int g_rds_profile = 3;                // shown until the server says otherwise
+std::optional<int> g_profile_order;  // waiting
 ChainNetworkView g_chain;
 std::optional<NetSettings> g_chain_order;  // waiting
 int g_chain_write = 0;
@@ -143,11 +157,109 @@ void use_pin(esp_http_client_config_t& config) {
     config.skip_cert_common_name_check = true;  // an address of the local network is no name to check
 }
 
+// Where the server is, taken from its address: the port is that of the scheme when none is written.
+std::pair<std::string, std::string> host_port(const Settings& s) {
+    const std::string base = server_base(s);
+    const std::string host(host_of(base));
+    const std::size_t after = base.find(host, base.find("://") + 3) + host.size();
+    const std::string port = after < base.size() && base[after] == ':' ? base.substr(after + 1) : (is_https(base) ? "443" : "80");
+    return {host, port};
+}
+
+// Looks at the way to a server that did not answer: its name first, then whether it takes a connection.
+Reached probe(const Settings& s) {
+    const auto [host, port] = host_port(s);
+    addrinfo hints = {};
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    addrinfo* found = nullptr;
+    if (getaddrinfo(host.c_str(), port.c_str(), &hints, &found) != 0 || found == nullptr) {
+        return Reached::NameFailed;
+    }
+    bool open = false;
+    const int fd = socket(found->ai_family, found->ai_socktype, 0);
+    if (fd >= 0) {
+        fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+        if (connect(fd, found->ai_addr, found->ai_addrlen) == 0) {
+            open = true;
+        } else if (errno == EINPROGRESS) {
+            fd_set writable;
+            FD_ZERO(&writable);
+            FD_SET(fd, &writable);
+            timeval limit = {1, 500000};
+            int error = 0;
+            socklen_t size = sizeof error;
+            open = select(fd + 1, nullptr, &writable, nullptr, &limit) == 1 &&
+                   getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &size) == 0 && error == 0;
+        }
+        close(fd);
+    }
+    freeaddrinfo(found);
+    // a connection that opens and still gives no answer over HTTPS failed in the handshake
+    return open && is_https(s.server_url) ? Reached::TlsFailed : Reached::ConnectFailed;
+}
+
+void ping_done(esp_ping_handle_t, void* done) { xSemaphoreGive(static_cast<SemaphoreHandle_t>(done)); }
+
+// Whether the router of the network answers: 1 yes, 0 no, -1 there is none to ask or it could not be tried.
+int ping_gateway() {
+    esp_netif_t* netif = esp_netif_get_default_netif();
+    esp_netif_ip_info_t info = {};
+    if (netif == nullptr || esp_netif_get_ip_info(netif, &info) != ESP_OK || info.gw.addr == 0) {
+        return -1;
+    }
+    static SemaphoreHandle_t done = xSemaphoreCreateBinary();
+    esp_ping_config_t config = ESP_PING_DEFAULT_CONFIG();
+    config.target_addr.type = IPADDR_TYPE_V4;
+    config.target_addr.u_addr.ip4.addr = info.gw.addr;
+    config.count = 3;
+    config.interval_ms = 200;
+    config.timeout_ms = 700;
+    esp_ping_callbacks_t calls = {};
+    calls.cb_args = done;
+    calls.on_ping_end = ping_done;
+    esp_ping_handle_t session = nullptr;
+    if (done == nullptr || esp_ping_new_session(&config, &calls, &session) != ESP_OK) {
+        return -1;
+    }
+    xSemaphoreTake(done, 0);
+    std::uint32_t replies = 0;
+    const bool ran = esp_ping_start(session) == ESP_OK && xSemaphoreTake(done, pdMS_TO_TICKS(4000)) == pdTRUE &&
+                     esp_ping_get_profile(session, ESP_PING_PROF_REPLY, &replies, sizeof replies) == ESP_OK;
+    esp_ping_stop(session);
+    esp_ping_delete_session(session);
+    return ran ? (replies > 0 ? 1 : 0) : -1;
+}
+
+// What the screen sees of its own network: the interface that carries the traffic, cable first.
+LinkFacts facts_of_network() {
+    LinkFacts facts;
+    esp_netif_t* netif = esp_netif_get_default_netif();
+    esp_netif_ip_info_t info = {};
+    if (netif != nullptr && esp_netif_get_ip_info(netif, &info) == ESP_OK && info.ip.addr != 0) {
+        const auto text = [](const esp_ip4_addr_t& address) {
+            char out[16];
+            std::snprintf(out, sizeof out, IPSTR, IP2STR(&address));
+            return std::string(out);
+        };
+        facts.address = text(info.ip);
+        facts.netmask = text(info.netmask);
+        facts.gateway = text(info.gw);
+    }
+    switch (wave_wifi_state()) {
+        case WAVE_WIFI_JOINED: facts.radio = Radio::Joined; break;
+        case WAVE_WIFI_NOT_FOUND: facts.radio = Radio::NotFound; break;
+        case WAVE_WIFI_REFUSED: facts.radio = Radio::Refused; break;
+        default: facts.radio = Radio::Joining; break;
+    }
+    return facts;
+}
+
 // The body of the answer when its status is the wanted one (0: whatever it is), otherwise empty. A redirect is never followed: the token
 // goes only to the address that was set, and over HTTPS only to the certificate that was paired. `too_long` says that the answer was left
 // out because it is longer than `most`.
 std::string ask(const Settings& s, const char* path, const std::string* body, int wanted, std::size_t most = kMaxAnswer,
-                bool* too_long = nullptr) {
+                bool* too_long = nullptr, LastAsk* outcome = nullptr) {
     const std::string url = server_base(s) + path;
     esp_http_client_config_t config = {};
     config.url = url.c_str();
@@ -163,6 +275,7 @@ std::string ask(const Settings& s, const char* path, const std::string* body, in
     if (client == nullptr) {
         return {};
     }
+    LastAsk ended;
     const std::string bearer = "Bearer " + s.token;
     esp_http_client_set_header(client, "Authorization", bearer.c_str());
     if (body != nullptr) {
@@ -170,9 +283,13 @@ std::string ask(const Settings& s, const char* path, const std::string* body, in
     }
     std::string answer;
     const int length = body == nullptr ? 0 : static_cast<int>(body->size());
-    if (esp_http_client_open(client, length) == ESP_OK &&
-        (length == 0 || esp_http_client_write(client, body->data(), length) == length) &&
-        esp_http_client_fetch_headers(client) >= 0 && (esp_http_client_get_status_code(client) == wanted || wanted == 0)) {
+    const bool heard = esp_http_client_open(client, length) == ESP_OK &&
+                       (length == 0 || esp_http_client_write(client, body->data(), length) == length) &&
+                       esp_http_client_fetch_headers(client) >= 0;
+    if (heard) {
+        ended = {Reached::Status, esp_http_client_get_status_code(client)};
+    }
+    if (heard && (ended.status == wanted || wanted == 0)) {
         char chunk[1024];
         int got = 0;
         while ((got = esp_http_client_read(client, chunk, sizeof chunk)) > 0 && answer.size() < most) {
@@ -183,9 +300,17 @@ std::string ask(const Settings& s, const char* path, const std::string* body, in
         }
         if (got != 0 || !esp_http_client_is_complete_data_received(client)) {
             answer.clear();  // cut or too long
+            ended.reached = Reached::Unreadable;
         }
     }
     esp_http_client_cleanup(client);
+    if (outcome != nullptr) {
+        if (!heard) {
+            const bool other_certificate = scope && !scope->seen().empty() && scope->seen() != s.cert_sha256;
+            ended = {other_certificate ? Reached::CertMismatch : probe(s), 0};
+        }
+        *outcome = ended;
+    }
     return answer;
 }
 
@@ -333,6 +458,16 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         if (watched == 10) {
             rds = std::make_shared<const edit::RdsDoc>(edit::parse_rds(ask(s, "/api/v1/rds", nullptr, 200)));
             sources = std::make_shared<const edit::SourcesDoc>(edit::parse_sources(ask(s, "/api/rds/sources", nullptr, 200)));
+            Session session;
+            {
+                const std::lock_guard<std::mutex> lock(g_lock);
+                session = g_session;
+            }
+            const int profile = parse_rds_profile(ask(as_person(s, session), kPreferencesPath, nullptr, 200));
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation && profile >= 0 && !g_profile_order) {
+                g_rds_profile = profile;
+            }
         }
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation == g_generation) {
@@ -345,9 +480,19 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
     } else if (watched == 12) {
         const std::string multiplex = ask(s, "/api/v1/dab/multiplex", nullptr, 200);
         ChainNetworkView chain = parse_chain_network(multiplex, ask(s, "/api/v1/telemetry/dab", nullptr, 200));
+        ReceptionView reception = parse_reception(ask(s, "/api/reception", nullptr, 200));
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation == g_generation) {
             g_chain = std::move(chain);
+            g_reception = std::move(reception);
+        }
+    } else if (watched == 13) {
+        // every output is read with the state (below)
+    } else if (watched == 14) {
+        ProgramsView programs = parse_programs(ask(s, "/api/mux-status", nullptr, 200));
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            g_programs = std::move(programs);
         }
     } else if (watched == 8) {
         StreamsView streams = parse_streams(ask(s, "/api/stations", nullptr, 200));
@@ -362,6 +507,13 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::string figures = ask(s, dab ? "/api/v1/analyzer/dab" : "/api/v1/analyzer/fm", nullptr, 200);
         const std::string alarms = ask(s, rf::kAlarmsPath, nullptr, 200);
         AnalyzerView view = parse_analyzer(summary, spectrum, figures, dab, alarms);
+        {
+            CalibrationView calibration = parse_calibration(ask(s, kCalibrationPath, nullptr, 200));
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_calibration = std::move(calibration);
+            }
+        }
         if (view.has_reading) {
             // half a megabyte: asked for only when the analyzer has measured another block
             {
@@ -406,6 +558,7 @@ void run(void*) {
     unsigned panel_of = 0;
     std::uint64_t panel_ms = 0;
     std::uint64_t levels_at = 0;
+    std::uint64_t diagnosed_ms = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(50));
         Settings s;
@@ -562,6 +715,16 @@ void run(void*) {
             extra.at = 0;  // what was changed is read again at once
             continue;
         }
+        std::optional<int> profile;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            profile.swap(g_profile_order);
+        }
+        if (profile && !actor.empty()) {
+            const std::string body = rds_profile_command(new_command_id(), actor, server_time, *profile);
+            ask(writer, kPreferencesPath, &body, 0);  // a preference: refused or not, the screen keeps the choice
+            continue;
+        }
         std::optional<std::pair<const char*, std::string>> tuning;  // route and body
         {
             const std::lock_guard<std::mutex> lock(g_lock);
@@ -700,9 +863,20 @@ void run(void*) {
             }
             continue;
         }
-        const std::string system = ask(s, "/api/v1/system", nullptr, 200);
-        const std::string telemetry = system.empty() ? std::string() : ask(s, "/api/v1/telemetry", nullptr, 200);
-        const std::string alarms = telemetry.empty() ? std::string() : ask(s, "/api/v1/alarms", nullptr, 200);
+        // each is asked only after the one before answered, so `ended` keeps how the first failure went
+        LastAsk ended;
+        const std::string system = ask(s, "/api/v1/system", nullptr, 200, kMaxAnswer, nullptr, &ended);
+        const std::string telemetry =
+            system.empty() ? std::string() : ask(s, "/api/v1/telemetry", nullptr, 200, kMaxAnswer, nullptr, &ended);
+        const std::string alarms =
+            telemetry.empty() ? std::string() : ask(s, "/api/v1/alarms", nullptr, 200, kMaxAnswer, nullptr, &ended);
+        const bool silent = alarms.empty() && ended.reached != Reached::Status && ended.reached != Reached::Unreadable;
+        int gateway = -1;
+        const bool diagnose = silent && asked - diagnosed_ms >= kDiagnoseMs;
+        if (diagnose) {
+            diagnosed_ms = asked;
+            gateway = ping_gateway();
+        }
         if (!system.empty()) {
             server_time = answer_time(system);
         }
@@ -729,6 +903,10 @@ void run(void*) {
             continue;  // the settings changed while asking: the answer is of another server
         }
         g_identity = who;
+        g_last_ask = ended;
+        if (diagnose || !silent) {
+            g_gateway_answers = gateway;
+        }
         if (alarms.empty()) {
             g_report.reset();
             g_detail = Details();
@@ -748,7 +926,99 @@ void run(void*) {
     }
 }
 
+// The level stream: open only while a page with meters is shown. Its own task, so that nothing waits for it.
+std::mutex g_live_lock;  // guards g_live
+live::Store g_live;
+constexpr std::uint64_t kLiveRetryMs = 10000;  // after a server that does not give the stream (an older one, or switched off)
+
+bool meters_shown(const Settings& s, int watched) {
+    return server_usable(s) && s.live_meters && (watched == 1 || watched == 2 || watched == 8);
+}
+
+// Reads the stream until it ends, the page changes or the settings do. False when the server does not give it.
+bool read_levels(const Settings& s, unsigned generation) {
+    const std::string url = server_base(s) + "/api/levels/stream?rate=20&kinds=station,chain,fm_audio";
+    esp_http_client_config_t config = {};
+    config.url = url.c_str();
+    config.timeout_ms = 2500;
+    config.disable_auto_redirect = true;
+    if (is_https(url)) {
+        use_pin(config);
+    }
+    esp_http_client_handle_t client = nullptr;
+    bool open = false;
+    {
+        // the certificate is looked at during the handshake only: the other requests need not wait for the stream
+        std::optional<pin::Context::Scope> scope;
+        if (is_https(url)) {
+            scope.emplace(g_pin, s.cert_sha256, false);
+        }
+        client = esp_http_client_init(&config);
+        if (client == nullptr) {
+            return false;
+        }
+        const std::string bearer = "Bearer " + s.token;
+        esp_http_client_set_header(client, "Authorization", bearer.c_str());
+        open = esp_http_client_open(client, 0) == ESP_OK && esp_http_client_fetch_headers(client) >= 0 &&
+               esp_http_client_get_status_code(client) == 200;
+    }
+    live::SseReader reader;
+    char chunk[128];  // small, so that a frame is not held back until a large buffer fills
+    while (open) {
+        const int got = esp_http_client_read(client, chunk, sizeof chunk);
+        if (got <= 0) {
+            break;
+        }
+        reader.feed(std::string_view(chunk, static_cast<std::size_t>(got)), [](std::string_view event, std::string_view data) {
+            if (event != "levels") {
+                return;
+            }
+            if (auto meters = live::parse_frame(data)) {
+                const std::lock_guard<std::mutex> lock(g_live_lock);
+                g_live.meters = std::move(*meters);
+                g_live.at_ms = now_ms();
+            }
+        });
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation != g_generation || !meters_shown(g_settings, g_watch)) {
+            break;
+        }
+    }
+    esp_http_client_cleanup(client);
+    const std::lock_guard<std::mutex> lock(g_live_lock);
+    g_live = live::Store();
+    return open;
+}
+
+void run_levels(void*) {
+    std::uint64_t refused_ms = 0;
+    unsigned refused_of = 0;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(250));
+        Settings s;
+        unsigned generation = 0;
+        bool may = false;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            s = g_settings;
+            generation = g_generation;
+            may = !g_identity.actor.empty() && !g_identity.audit_only();
+        }
+        if (!may || !meters_shown(s, g_watch) || (refused_of == generation && refused_ms != 0 && now_ms() - refused_ms < kLiveRetryMs)) {
+            continue;
+        }
+        refused_ms = read_levels(s, generation) ? 0 : now_ms();
+        refused_of = generation;
+    }
+}
+
 }  // namespace
+
+std::optional<live::Meter> live_level(const std::string& id, std::uint64_t now) {
+    const std::lock_guard<std::mutex> lock(g_live_lock);
+    const live::Meter* meter = g_live.find(id, now);
+    return meter == nullptr ? std::nullopt : std::optional<live::Meter>(*meter);
+}
 
 void configure(const Settings& settings) {
     const std::lock_guard<std::mutex> lock(g_lock);
@@ -760,6 +1030,8 @@ void configure(const Settings& settings) {
         ++g_generation;
         g_identity = Identity();
         g_report.reset();
+        g_last_ask = LastAsk();
+        g_gateway_answers = -1;
         g_detail = Details();
         g_mute = NetMute::None;
         g_renew_note = RenewNote::None;
@@ -775,6 +1047,11 @@ void configure(const Settings& settings) {
         g_edit_write = 0;
         g_edit_answer = edit::Answer();
         g_streams = StreamsView();
+        g_reception = ReceptionView();
+        g_calibration = CalibrationView();
+        g_programs = ProgramsView();
+        g_rds_profile = 3;
+        g_profile_order.reset();
         g_chain = ChainNetworkView();
         g_chain_order.reset();
         g_chain_write = 0;
@@ -853,12 +1130,22 @@ void analyzer_order(const char* path, const std::string& body) {
 
 }  // namespace
 
+void rds_profile(int profile) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (profile >= 0 && profile <= 3) {
+        g_rds_profile = profile;
+        g_profile_order = profile;
+    }
+}
+
 void tune(const std::string& body) { analyzer_order("/api/analyzer/tuning", body); }
 
 void analyzer(const std::string& path, const std::string& body) {
-    // only the two routes of the analyzer: nothing else can be asked for this way
-    if (path == rf::kAlarmsPath || path == rf::kOptionsPath) {
-        analyzer_order(path == rf::kAlarmsPath ? rf::kAlarmsPath : rf::kOptionsPath, body);
+    // only these routes of the analyzer and of the reception: nothing else can be asked for this way
+    for (const char* route : {rf::kAlarmsPath, rf::kOptionsPath, kCalibrationPath, kReceptionSwitchPath}) {
+        if (path == route) {
+            analyzer_order(route, body);
+        }
     }
 }
 
@@ -897,6 +1184,7 @@ void sign_out() { queue_account({3, {}, {}, {}, {}}); }
 void start(const Settings& settings) {
     configure(settings);
     xTaskCreate(run, "server", 10240, nullptr, 5, nullptr);
+    xTaskCreate(run_levels, "levels", 8192, nullptr, 4, nullptr);
 }
 
 void mute() { g_mute_asked = true; }
@@ -975,6 +1263,11 @@ Snapshot snapshot(std::uint64_t now) {
     const std::uint64_t elapsed = g_report && now > g_report_ms ? now - g_report_ms : 0;
     out.linked = g_report.has_value() && elapsed <= kStaleAfterMs;
     out.state = panel_state(g_report, elapsed);
+    LinkFacts facts = facts_of_network();
+    facts.gateway_answers = g_gateway_answers;
+    facts.ask = g_last_ask;
+    out.why = link_why(g_settings, facts, out.linked);
+    out.why_detail = link_detail(out.why, g_settings, facts);
     out.mute = g_mute;
     out.may_mute = server_usable(g_settings) && g_identity.may_mute;
     out.audit_only = server_usable(g_settings) && g_identity.audit_only();
@@ -1029,6 +1322,10 @@ Snapshot snapshot(std::uint64_t now) {
         out.sources = g_sources;
         out.level = g_level;
         out.streams = g_streams;
+        out.reception = g_reception;
+        out.rds_profile = g_rds_profile;
+        out.calibration = g_calibration;
+        out.programs = g_programs;
         out.chain_network = g_chain;
     }
     return out;

@@ -106,3 +106,23 @@ add_test(NAME test_editing COMMAND test_editing)
 add_executable(test_rf_view test_rf_view.cpp)
 target_include_directories(test_rf_view PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_rf_view COMMAND test_rf_view)
+
+# Why the screen has no data from the server.
+add_executable(test_link_reason test_link_reason.cpp)
+target_include_directories(test_link_reason PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_link_reason COMMAND test_link_reason)
+
+# The movement of the level meters.
+add_executable(test_meter test_meter.cpp)
+target_include_directories(test_meter PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_meter COMMAND test_meter)
+
+# The level stream of the server.
+add_executable(test_live_levels test_live_levels.cpp)
+target_include_directories(test_live_levels PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_live_levels COMMAND test_live_levels)
+
+# EDI reception, level calibration and the programs of the server.
+add_executable(test_extras test_extras.cpp)
+target_include_directories(test_extras PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_extras COMMAND test_extras)

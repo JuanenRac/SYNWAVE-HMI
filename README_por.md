@@ -76,6 +76,8 @@ Firmware para um ecrã ESP32-P4 de 7 polegadas (1024 x 600) com páginas de esta
 
 No ecrã alteram-se também as definições RDS, o nível de saída com o seu horário e o múltiplex DAB+, cada tipo de alteração com o seu interruptor nas definições. É precisa uma pessoa com permissão para configurar (uma sessão por PIN não a tem), e o servidor recusa um nível acima do limite licenciado. Experimentado apenas com testes no computador e com o simulador. Nele definem-se também as entradas e saídas de rede do múltiplex DAB e o codificador externo de uma estação. A página de saídas mostra as 8 saídas FM e as 4 DAB, simuladas, e liga ou desliga cada uma com o código de técnico e uma confirmação.
 
+Quando não há dados, o ecrã diz porquê (Wi-Fi, endereço, rota, router, nome, certificado, token ou o próprio servidor). Os medidores de nível são estéreo segmentados em dBFS com retenção de pico, alimentados pelo fluxo rápido de níveis do servidor; sem dados ficam apagados e os níveis simulados são assinalados. A página RDS tem os quatro perfis do editor, e o ecrã mostra ainda a receção EDI com os seus interruptores, o perfil de calibração do analisador de RF e os programas do servidor. Apenas testes no computador e imagens do simulador.
+
 ## 📸 Capturas de ecrã
 
 Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow `Screen pictures (simulator)`): o código real da interface executado num computador com dados inventados. Não são fotografias de um painel; o ecrã não foi executado numa placa.

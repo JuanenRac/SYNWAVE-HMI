@@ -76,6 +76,8 @@ Firmware per un display ESP32-P4 da 7 pollici (1024 x 600) con pagine di stato, 
 
 Dallo schermo si modificano anche le impostazioni RDS, il livello di uscita con il suo orario e il multiplex DAB+, ogni tipo di modifica con il proprio interruttore nelle impostazioni. Serve una persona con il permesso di configurare (una sessione con PIN non lo ha) e il server rifiuta un livello oltre il limite di licenza. Provato solo con test su computer e con il simulatore. Da esso si impostano anche gli ingressi e le uscite di rete del multiplex DAB e il codificatore esterno di un'emittente. La pagina delle uscite mostra le 8 uscite FM e le 4 DAB, simulate, e accende o spegne ciascuna con il codice tecnico e una conferma.
 
+Quando non ci sono dati lo schermo dice perché (Wi-Fi, indirizzo, rotta, router, nome, certificato, token o il server stesso). I VU meter sono stereo a segmenti in dBFS con tenuta del picco, alimentati dal flusso rapido dei livelli del server; senza dati restano spenti e i livelli simulati sono segnalati. La pagina RDS ha i quattro profili dell'editor, e lo schermo mostra anche la ricezione EDI con i suoi interruttori, il profilo di calibrazione dell'analizzatore RF e i programmi del server. Solo test su host e immagini del simulatore.
+
 ## 📸 Schermate
 
 Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workflow `Screen pictures (simulator)`): il vero codice dell'interfaccia eseguito su un computer con dati inventati. Non sono foto di un pannello; lo schermo non è stato eseguito su una scheda.

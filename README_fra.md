@@ -76,6 +76,8 @@ Micrologiciel pour un écran ESP32-P4 de 7 pouces (1024 x 600) avec des pages d'
 
 Les réglages RDS, le niveau de sortie avec sa programmation et le multiplex DAB+ se modifient aussi depuis l'écran, chaque sorte de modification ayant son interrupteur dans les réglages. Il faut une personne autorisée à configurer (une session par PIN ne l'est pas), et le serveur refuse un niveau au-dessus de la limite de licence. Essayé seulement avec des tests sur ordinateur et le simulateur. On y règle aussi les entrées et sorties réseau du multiplex DAB et l'encodeur externe d'une station. Sa page des sorties montre les 8 sorties FM et les 4 DAB, simulées, et active ou coupe chacune avec le code technicien et une confirmation.
 
+Sans données, l'écran dit pourquoi (Wi-Fi, adresse, route, routeur, nom, certificat, jeton ou le serveur lui-même). Les vumètres sont stéréo, segmentés, en dBFS avec maintien de crête, alimentés par le flux rapide de niveaux du serveur ; sans données ils restent éteints et les niveaux simulés sont signalés. La page RDS a les quatre profils d'édition, et l'écran montre aussi la réception EDI avec ses interrupteurs, le profil d'étalonnage de l'analyseur RF et les programmes du serveur. Tests sur ordinateur et images du simulateur seulement.
+
 ## 📸 Captures d'écran
 
 Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `Screen pictures (simulator)`) : le vrai code de l'interface exécuté sur un ordinateur avec des données inventées. Ce ne sont pas des photos d'un panneau ; l'écran n'a pas fonctionné sur une carte.

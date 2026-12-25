@@ -21,6 +21,9 @@ typedef struct {
   uint8_t secure;  // 0: open
 } wifi_network_t;
 
+// What the radio last said about the chosen network.
+typedef enum { WAVE_WIFI_JOINING = 0, WAVE_WIFI_JOINED, WAVE_WIFI_NOT_FOUND, WAVE_WIFI_REFUSED } wave_wifi_state_t;
+wave_wifi_state_t wave_wifi_state(void);
 // Starts the radio and joins the network (leaving the one it was on); it keeps trying after a cut.
 esp_err_t wave_wifi_join(const char* ssid, const char* password);
 // Stops trying and leaves the network.

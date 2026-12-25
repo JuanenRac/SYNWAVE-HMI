@@ -76,6 +76,8 @@ Firmware für ein 7-Zoll-Display mit ESP32-P4 (1024 x 600) mit Seiten für Zusta
 
 Am Bildschirm lassen sich außerdem die RDS-Einstellungen, der Ausgangspegel mit Zeitplan und der DAB+-Multiplex ändern, jede Art von Änderung mit eigenem Schalter in den Einstellungen. Nötig ist eine Person mit dem Recht zum Konfigurieren (eine PIN-Sitzung hat es nicht), und der Server lehnt einen Pegel über der lizenzierten Grenze ab. Nur mit Rechnertests und dem Simulator erprobt. Auch die Netzwerkein- und -ausgänge des DAB-Multiplex und der externe Encoder eines Senders werden dort eingestellt. Die Seite der Ausgänge zeigt die 8 UKW- und 4 DAB-Ausgänge (simuliert) und schaltet jeden mit Technikercode und Bestätigung.
 
+Ohne Daten sagt der Bildschirm, warum (WLAN, Adresse, Route, Router, Name, Zertifikat, Token oder der Server selbst). Die Pegelanzeigen sind segmentierte Stereoanzeigen in dBFS mit Spitzenwerthaltung, gespeist vom schnellen Pegelstrom des Servers; ohne Daten bleiben sie dunkel, simulierte Pegel sind gekennzeichnet. Die RDS-Seite hat die vier Editorprofile; außerdem zeigt der Bildschirm den EDI-Empfang mit seinen Schaltern, das Kalibrierprofil des HF-Analysators und die Programme des Servers. Nur Host-Tests und Bilder aus dem Simulator.
+
 ## 📸 Bildschirmfotos
 
 Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow `Screen pictures (simulator)`): der echte Oberflächencode, auf einem Computer mit erfundenen Daten ausgeführt. Es sind keine Fotos eines Panels; auf einer Platine ist der Bildschirm nicht gelaufen.

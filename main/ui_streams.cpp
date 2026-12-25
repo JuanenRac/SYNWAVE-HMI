@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <string>
 
+#include "meter_widget.hpp"
 #include "json.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
@@ -31,7 +32,7 @@ void as_data(lv_obj_t* object) { lv_obj_set_style_text_font(object, &synwave_fon
 
 constexpr int kTop = 56;  // the bar with stop and mute stays uncovered
 constexpr int BOARD_W = 1024, BOARD_H = 600;
-constexpr std::uint32_t kMeterGreen = 0x27C46B, kMeterAmber = 0xFFB000, kMeterRed = 0xFF2A3C, kMeterFace = 0x101216, kMeterOff = 0x20242C;
+constexpr std::uint32_t kMeterRed = 0xFF2A3C, kMeterOff = 0x20242C;
 constexpr int kStationBitrates[] = {32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192};
 constexpr int kStationLanguageCodes[] = {10, 3, 13, 19, 9, 15, 8, 33, 21};
 constexpr const char* kStationLanguageNames = "Español\nCatalà\nEuskara\nGalego\nEnglish\nFrançais\nDeutsch\nPortuguês\nItaliano";
@@ -49,10 +50,10 @@ lv_obj_t* box_of(lv_obj_t* parent, int width, int height, std::uint32_t fill) {
 
 }  // namespace
 
-// One channel of a broadcast meter from -60 to 0 dBFS: green, amber above -18 and red above -9, dark beyond the peak,
-// the RMS as a thin bar inside, the held peak as a mark and a lamp for full scale.
+// One channel of the level meter (core/meter.hpp): a segmented bar with its average, peak and held peak that moves by
+// itself, a lamp for full scale and the figure. The scale is under the right channel.
 void Ui::meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool right,
-               std::vector<std::function<void()>>& into, int width) {
+               std::vector<std::function<void()>>& into, int width, std::function<std::string()> live_id) {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* holder = lv_obj_create(parent);
     lv_obj_remove_style_all(holder);
@@ -61,23 +62,28 @@ void Ui::meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool 
     lv_obj_t* side = label(holder, right ? "R" : "L", 0, colors.muted);
     as_data(side);
     lv_obj_align(side, LV_ALIGN_LEFT_MID, 0, 0);
-    lv_obj_t* track = box_of(holder, width, 20, kMeterGreen);
-    lv_obj_align(track, LV_ALIGN_LEFT_MID, 28, 0);
-    lv_obj_set_style_radius(track, 4, 0);
-    lv_obj_set_style_clip_corner(track, true, 0);
-    lv_obj_t* amber = box_of(track, width * 15 / 100, 20, kMeterAmber);
-    lv_obj_set_pos(amber, width * 70 / 100, 0);
-    lv_obj_t* red = box_of(track, width * 15 / 100 + 2, 20, kMeterRed);
-    lv_obj_set_pos(red, width * 85 / 100, 0);
-    lv_obj_t* cover = box_of(track, width, 20, kMeterOff);
-    lv_obj_set_pos(cover, 0, 0);
-    lv_obj_t* rms = box_of(track, 0, 4, 0xFFFFFF);
-    lv_obj_set_pos(rms, 0, 8);
-    lv_obj_t* hold = box_of(track, 4, 20, 0xFFFFFF);
-    // the marks of the scale, one at each 6 dB
-    for (int mark = 1; mark < 10; ++mark) {
-        lv_obj_set_pos(box_of(track, 2, 20, kMeterFace), width * mark / 10, 0);
+    lv_obj_t* bar = meter_bar_create(holder, width, 22);
+    lv_obj_align(bar, LV_ALIGN_LEFT_MID, 28, 0);
+    if (!live_id) {
+        live_id = [of]() {
+            const StreamStation* station = of();
+            return station != nullptr && station->id > 0 ? "station:" + std::to_string(station->id) : std::string();
+        };
     }
+    const auto newest = [this, live_id, right](std::optional<float>& peak, std::optional<float>& average) {
+        if (!model_.settings.live_meters || !actions_.live_level) {
+            return false;
+        }
+        const std::string id = live_id();
+        const std::optional<live::Meter> meter = id.empty() ? std::nullopt : actions_.live_level(id);
+        if (!meter) {
+            return false;
+        }
+        peak = meter->peak[right ? 1 : 0];
+        average = meter->rms[right ? 1 : 0];
+        return true;
+    };
+    meter_bar_source(bar, newest);
     lv_obj_t* lamp = box_of(holder, 22, 18, kMeterOff);
     lv_obj_align(lamp, LV_ALIGN_LEFT_MID, width + 40, 0);
     lv_obj_set_style_radius(lamp, 9, 0);
@@ -86,27 +92,24 @@ void Ui::meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool 
     lv_obj_set_width(said, 130);
     lv_obj_set_style_text_align(said, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_align(said, LV_ALIGN_RIGHT_MID, 0, 0);
-    into.push_back([this, cover, rms, hold, lamp, said, of = std::move(of), right, width] {
+    if (right) {
+        lv_obj_t* scale = meter_scale_create(parent, width, colors.muted, &synwave_font_latin_s);
+        lv_obj_set_style_margin_left(scale, 8, 0);
+    }
+    into.push_back([this, bar, lamp, said, of = std::move(of), right, newest] {
         static const StreamStation nothing;
         const StreamStation* found = of();
         const StreamStation& station = found != nullptr ? *found : nothing;
         const std::optional<float>& peak = right ? station.peak_right : station.peak_left;
         const std::optional<float>& mean = right ? station.rms_right : station.rms_left;
-        const std::optional<float>& held = right ? station.hold_right : station.hold_left;
-        const int shown = width * meter_of(peak) / 100;
-        lv_obj_set_x(cover, shown);
-        lv_obj_set_width(cover, width - shown);
-        lv_obj_set_width(rms, width * meter_of(mean) / 100);
-        lv_obj_set_x(hold, std::max(0, width * meter_of(held) / 100 - 4));
-        if (meter_of(held) > 0) {
-            lv_obj_remove_flag(hold, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(hold, LV_OBJ_FLAG_HIDDEN);
-        }
+        meter_bar_set(bar, peak, mean);
+        std::optional<float> read = peak;
+        std::optional<float> read_mean = mean;
+        newest(read, read_mean);  // the figure is that of the bar
         lv_obj_set_style_bg_color(lamp, lv_color_hex((right ? station.clip_right : station.clip_left) ? kMeterRed : kMeterOff), 0);
-        const std::string words = peak ? wave::number(*peak, 1) + " dBFS" : std::string(tr(as_int(Text::stream_no_level)));
+        const std::string words = read ? wave::number(*read, 1) + " dBFS" : std::string(tr(as_int(Text::stream_no_level)));
         if (words != lv_label_get_text(said)) {
-            lv_obj_set_style_text_font(said, peak ? &synwave_font_latin_s : lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+            lv_obj_set_style_text_font(said, read ? &synwave_font_latin_s : lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
             lv_label_set_text(said, words.c_str());
         }
     });

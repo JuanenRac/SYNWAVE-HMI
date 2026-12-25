@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- When there is no data the screen says why instead of only "no answer": no Wi-Fi network, network not seen or password refused, no address, no route to the server, a silent router, a name that is not found, a server that does not take the connection, a certificate that is not the confirmed one, a refused token, a role that may not read, or an error of the server.
+- Level meters are redrawn as segmented stereo meters in dBFS (-60 to 0, green, amber and red zones) with fast attack, 20 dB/s fall and peak hold; with no data they stay dark, and simulated levels are marked. They are fed by the fast level stream of the server (`/api/levels/stream`) where it has one; the stream can be switched off in Settings. The FM deviation bar moves smoothly.
+- RDS page: selector of the four editor profiles (basic, intermediate, advanced, complete), kept by the server for each person; the tabs follow it.
+- DAB outputs tab: EDI reception of the server with its services and switches (multicast, announcements, labels, PCM), each change confirmed. RF analyzer: the level calibration profile. System page: the programs of the server with their memory and processor use.
+- Eight languages. Needs a SYNWAVE-SERVER with these routes. Host tests and simulator pictures only; not tried on a display.
+
 ## [0.0.7] - 32 streaming stations and the certificate switch on the screen
 
 - CI: the CodeQL actions are updated to their current revision.

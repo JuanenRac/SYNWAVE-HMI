@@ -28,7 +28,6 @@
   "routes_left_out": {
     "/api/power/limit": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "/api/rds/sources/test": "A data source is tried in Studio, where it is set up",
-    "/api/v1/preferences": "Language and theme are settings of the screen itself, kept on the panel",
     "/api/stations/monitor": "Listening to a station, here or on the server computer, is done in Studio; the screen has no audio output and only shows the levels",
     "/api/stations/{}": "The screen builds this route from /api/stations/ and the number of the station",
     "/api/stations/{}/delete": "The screen builds this route from /api/stations/ and the number of the station",
@@ -84,6 +83,11 @@
     "/api/v1/config-transactions/{}/{}": "The screen writes the settings of the catalog, not free configuration"
   },
   "screen_routes_alone": {
+    "/api/analyzer/calibration": "The calibration profile of the RF analyzer is chosen on the screen; Studio has not got it yet",
+    "/api/levels/stream": "The fast levels of the server feed the meters of the screen",
+    "/api/mux-status": "The system page of the screen lists the programs of the server",
+    "/api/reception": "The EDI reception of the server is shown on the screen; Studio has not got it yet",
+    "/api/reception/switch": "The switches of the EDI reception are moved from the screen; Studio has not got it yet",
     "/api/stations/": "Change and remove of one station: the number is added on the screen",
     "/api/health": "Check of the server after an update of the screen",
     "/api/auth/pin-login": "Signing in with a PIN belongs to the screen of the equipment",

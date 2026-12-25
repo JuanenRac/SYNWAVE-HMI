@@ -165,9 +165,26 @@ void Ui::value_window(const std::string& title, const std::string& value, std::s
 
 void Ui::build_rds() {
     const Palette& colors = theme(model_.settings.theme);
+    constexpr Text kProfileNames[4] = {Text::prof_basic, Text::prof_intermediate, Text::prof_advanced, Text::prof_complete};
+    lv_obj_t* profiles = row(content_);
+    label(profiles, tr(as_int(Text::prof_title)), 0, colors.muted);
+    for (int i = 0; i < 4; ++i) {
+        edit_button(profiles, tr(as_int(kProfileNames[i])), true,
+                    [this, i] {
+                        model_.rds_profile = i;
+                        if (actions_.set_rds_profile) {
+                            actions_.set_rds_profile(i);
+                        }
+                        build_page();
+                    },
+                    model_.rds_profile == i);
+    }
+    if (!rds_tab_shown(model_.rds_profile, rds_tab_)) {
+        rds_tab_ = 0;
+    }
     lv_obj_t* tabs = row(content_);
     for (std::size_t i = 0; i < sizeof kRdsTabs / sizeof kRdsTabs[0]; ++i) {
-        edit_button(tabs, tr(as_int(kRdsTabs[i])), true, [this, i] { show_rds(i); }, rds_tab_ == i);
+        if (rds_tab_shown(model_.rds_profile, i)) edit_button(tabs, tr(as_int(kRdsTabs[i])), true, [this, i] { show_rds(i); }, rds_tab_ == i);
     }
     if (!server_page()) {
         return;

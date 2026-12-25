@@ -52,6 +52,7 @@ struct Settings {
     bool edit_analyzer = true;   // the receiver, limits and parts of the RF analyzer
     // The RF analyzer screens (tabs of the FM and DAB pages). They only show what a receiver measures.
     bool analyzer_screens = true;
+    bool live_meters = true;  // the meters follow the level stream of the server (GET /api/levels/stream)
 };
 
 enum class Editing : std::uint8_t { Equipment = 0, Rds, Level, Timetable, Multiplex, ChainNetwork, Analyzer };

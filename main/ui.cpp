@@ -355,7 +355,7 @@ void Ui::ask(Question question) {
         case Question::Streams: words = pending_question_; break;
         case Question::ChainNetwork: words = Text::mx_q_apply; break;
         case Question::Tune: words = Text::tn_question; break;
-        case Question::Analyzer: words = Text::rf_question; break;
+        case Question::Analyzer: words = pending_key_ == kReceptionSwitchPath ? Text::rx_question : Text::rf_question; break;
         case Question::Arm: words = Text::arm_q; break;
         case Question::ClearFault: words = Text::clear_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
@@ -503,6 +503,7 @@ int Ui::watched() const {
         case Page::Level: return 11;
         case Page::Outputs: return 13;
         case Page::Stations: return streams_tab_ ? 8 : 0;
+        case Page::System: return 14;
         default: return 0;
     }
 }
@@ -739,6 +740,7 @@ std::string Ui::page_key() const {
     const Model& m = model_;
     std::string key = std::to_string(static_cast<int>(page_));
     const auto add = [&key](const std::string& part) { key += '|' + part; };
+    add(std::to_string(static_cast<int>(m.why)) + m.why_detail);
     switch (page_) {
         case Page::Status:
             add(std::to_string(static_cast<int>(m.state)) + std::to_string(static_cast<int>(m.mute)));
@@ -920,6 +922,21 @@ std::string Ui::page_key() const {
                 }
             }
             add(std::to_string(power_part_) + std::to_string(fm_tab_) + std::to_string(dab_tab_) + std::to_string(channel_));
+            add(std::to_string(m.rds_profile));
+            const ReceptionView& rx = m.reception;
+            add(std::to_string(rx.enabled) + rx.link + rx.status + rx.ensemble + std::to_string(rx.control) + std::to_string(rx.multicast) +
+                std::to_string(rx.announce) + std::to_string(rx.read_labels) + std::to_string(rx.pcm));
+            for (const ReceivedService& service : rx.services) {
+                add(service.sid + service.label + service.what + std::to_string(service.selected) + std::to_string(service.sending) + service.problem);
+            }
+            add(std::to_string(m.calibration.loaded) + std::to_string(m.calibration.enabled) + m.calibration.profile);
+            for (const std::string& profile : m.calibration.profiles) {
+                add(profile);
+            }
+            for (const ProgramState& program : m.programs.units) {
+                add(program.unit + std::to_string(program.running) + std::to_string(static_cast<int>(program.memory_mb)) +
+                    std::to_string(static_cast<int>(program.cpu_percent)));
+            }
             // the parts of the analyzer tab are drawn when the page is built: what they show is what redraws it
             add(std::to_string(rf_part_) + std::to_string(m.settings.analyzer_screens) + std::to_string(editing(m.settings, Editing::Analyzer)) +
                 std::to_string(m.may_configure));
@@ -1190,6 +1207,13 @@ void Ui::build_server() {
         build_pairing();
         return;
     }
+    // what stands between the screen and the server, said where it is set up
+    if (model_.why != LinkWhy::None) {
+        lv_obj_t* link = card(tr(as_int(Text::why_title)), colors.warning);
+        lv_obj_t* why = label(link, why_words(), 0, colors.text);
+        lv_label_set_long_mode(why, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(why, LV_PCT(100));
+    }
     label(content_, tr(as_int(Text::data_source)), 1, colors.text);
     lv_obj_t* sources = row(content_);
     for (const Source source : {Source::Usb, Source::Network}) {
@@ -1304,6 +1328,11 @@ void Ui::build_settings() {
     toggle(content_, tr(as_int(Text::set_rf_screens)), model_.settings.analyzer_screens, [this](bool on) {
         if (actions_.set_analyzer_screens) {
             actions_.set_analyzer_screens(on);
+        }
+    });
+    toggle(content_, tr(as_int(Text::set_live_meters)), model_.settings.live_meters, [this](bool on) {
+        if (actions_.set_live_meters) {
+            actions_.set_live_meters(on);
         }
     });
     build_editing_switches();

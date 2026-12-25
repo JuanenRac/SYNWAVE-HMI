@@ -401,6 +401,57 @@ void draw_editing(Ui& ui, const Model& base, const std::string& out, const std::
     save(out, head + "outputs");
 }
 
+// Made-up answers for the reception, the calibration, the programs of the server, and every cause of having no data.
+void draw_extras(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.may_configure = true;
+    m.pin_mode = false;
+    m.reception = parse_reception(
+        R"({"status":"ok","data":{"enabled":true,"link":"ok","reading":{"status":"receiving","control":true,"frames":1000,"ensemble":{"eid":20479,"label":"Simulated"},
+"switches":{"multicast":false,"announce":true,"read_labels":true,"format":"coded"},"services":[{"sid":"4FF1","label":"Simulated 1","codec":"DAB+","bitrate_kbps":128,"selected":true,"sending":true},
+{"sid":"4FF2","label":"Simulated 2","codec":"DAB+","bitrate_kbps":96,"selected":false,"sending":false}]}}})");
+    m.calibration = parse_calibration(
+        R"({"status":"ok","data":{"calibration_profiles":{"enabled":true,"profile":"Simulated bench","profiles":{"Simulated bench":{},"Simulated site":{}}}}})");
+    m.programs = parse_programs(
+        R"({"status":"ok","data":{"services":[{"unit":"synwave-server","state":"running","memory_bytes":73400320,"cpu_percent":2.5},
+{"unit":"synwave-encoder","state":"not_running"},{"unit":"synwave-mux","state":"unknown"}]}})");
+    ui.show_dab(2);
+    ui.update(m);
+    lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+    save(out, head + "reception");
+    ui.show_dab(3);
+    ui.show_rf(0);
+    ui.update(m);
+    lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+    save(out, head + "calibration");
+    ui.show_dab(0);
+    ui.show(Page::System);
+    ui.update(m);
+    lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+    save(out, head + "programs");
+    Model basic = m;
+    sample_editing(basic);
+    basic.rds_profile = 0;
+    ui.show_rds(0);
+    ui.update(basic);
+    save(out, head + "rds-basic");
+    for (int why = 1; why < kLinkWhys; ++why) {
+        Model cut = base;
+        cut.linked = false;
+        cut.detail = Details();
+        cut.state = EquipmentState::Unknown;
+        cut.why = static_cast<LinkWhy>(why);
+        cut.why_detail = "192.168.0.1";
+        ui.show(Page::Status);
+        ui.update(cut);
+        save(out, head + "why-" + std::to_string(why));
+        ui.show(Page::Network);
+        ui.update(cut);
+        save(out, head + "why-" + std::to_string(why) + "-network");
+    }
+    ui.show(Page::Status);
+}
+
 // Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.
 void check_glyphs() {
     const lv_font_t* const latin[] = {&synwave_font_latin_s, &synwave_font_latin_m, &synwave_font_latin_l};
@@ -792,6 +843,7 @@ int main(int argc, char** argv) {
         save(out, head + "alarms-notices");
         // equipment never set up: the assistant opens by itself from the first page, once
         draw_editing(ui, m, out, head);
+        draw_extras(ui, m, out, head);
         Model fresh = m;
         fresh.commissioned = 0;
         ui.show(Page::Status);

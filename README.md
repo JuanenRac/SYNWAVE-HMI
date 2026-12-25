@@ -76,6 +76,8 @@ Firmware for a 7 inch ESP32-P4 display (1024 x 600) with pages for the state, th
 
 The RDS settings, the output level with its timetable and the DAB+ multiplex are also changed from the screen, each kind of change with its own switch in the settings. It needs a person with the permission to configure (a PIN session has none), and the server refuses a level above the licensed limit. Tried with host tests and the simulator only. The network inputs and outputs of the DAB multiplex and the external encoder of a station are set from it too. Its Outputs page shows the 8 FM and 4 DAB outputs, simulated, and switches each one with the technician code and a confirmation.
 
+When there is no data the screen says why (Wi-Fi, address, route, router, name, certificate, token or the server itself). Level meters are segmented stereo meters in dBFS with peak hold, fed by the fast level stream of the server; with no data they stay dark and simulated levels are marked. The RDS page has the four editor profiles, and the screen also shows the EDI reception with its switches, the calibration profile of the RF analyzer and the programs of the server. Host tests and simulator pictures only.
+
 ## 📸 Screenshots
 
 Drawn by the screen simulator of this repository (`tests/screens`, workflow `Screen pictures (simulator)`): the real interface code run on a computer with made-up data. They are not photographs of a panel; the screen has not run on a board.
