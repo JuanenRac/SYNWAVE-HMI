@@ -42,6 +42,8 @@ struct StreamStation {
     std::string name;
     std::string channel_mode;  // empty when the service does not say it
     std::string external_encoder;  // "zmq|tcp|udp:ADDRESS:PORT" of an encoder of the user; empty: none
+    std::string encoder;           // asked for: "synwave", "odr" or empty (the one of the service)
+    std::string encoder_in_use;    // what codes it now; empty when the service does not say
     bool tls_verify = true;      // the certificate of its https addresses has to be good
     std::string tls;             // none, verified, address_only (HLS) or off; empty when the service does not say
     bool certificate_refused = false;  // of the stream under test
@@ -90,6 +92,7 @@ struct StreamsView {
     std::vector<std::string> modes_dabplus, modes_dab;
     // how an external encoder can reach the multiplexer (zmq, tcp, udp); empty: the service takes none
     std::vector<std::string> external_inputs;
+    std::vector<std::string> encoders;  // installed ones a station can ask for; empty: the service offers no choice
     std::optional<NetSettings> network;  // of this multiplex; nothing when the service does not report it
     // where ETI and EDI go, as "name value"; empty when the service does not say
     std::vector<std::string> outputs;
@@ -112,6 +115,13 @@ struct StreamsView {
     std::optional<StreamStation> preview;
     bool tls_switch = false;  // stations take tls_verify
 };
+
+// The name of an encoder; an unknown one only as it came.
+inline std::string encoder_name(std::string_view kind) {
+    if (kind == "synwave") return "SYNWAVE-ENCODER";
+    if (kind == "odr") return "ODR-AudioEnc";
+    return std::string(kind);
+}
 
 // The words of the screen for the input of a station in the multiplexer; Text::count: shown as the server writes it.
 inline Text mux_input_text(std::string_view state) {
@@ -299,6 +309,13 @@ inline StreamsView parse_streams(std::string_view body) {
             }
         }
     }
+    if (const json::Value* installed = detail::member(report, "encoders", Kind::Object)) {
+        for (const char* name : {"synwave", "odr"}) {
+            if (detail::flag_of(installed, name) == Flag::Yes) {
+                out.encoders.emplace_back(name);
+            }
+        }
+    }
     for (const json::Value& item : list->items) {
         if (out.stations.size() >= kMaxStations || item.kind != Kind::Object) {
             continue;
@@ -321,6 +338,8 @@ inline StreamsView parse_streams(std::string_view body) {
         station.channel_mode = shown_text(item.string_at("channel_mode"), 24);
         station.mux_input = shown_text(item.string_at("mux_input"), 24);
         station.external_encoder = shown_text(item.string_at("external_encoder"), 40);
+        station.encoder = shown_text(item.string_at("encoder"), 16);
+        station.encoder_in_use = shown_text(item.string_at("encoder_in_use"), 16);
         station.tls_verify = detail::flag_of(&item, "tls_verify") != Flag::No;
         station.tls = shown_text(item.string_at("tls"), 16);
         station.bitrate = detail::count_of(&item, "bitrate_kbps");

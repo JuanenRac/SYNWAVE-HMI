@@ -1,6 +1,9 @@
 {
   "about": "What the screen has of SYNWAVE-STUDIO and what it leaves out, with the reason. Checked by tools/check_studio_parity.py.",
   "areas": {
+    "about": "System",
+    "validation": "Transmitter",
+    "sync": "Transmitter",
     "dashboard": "Status",
     "outputs": "Outputs",
     "broadcast": "Dab",
@@ -17,15 +20,16 @@
   "areas_left_out": {
     "programme": "The timetable is edited with a keyboard and a calendar in Studio; the screen shows on the alarms page only what is worth noticing about it",
     "profiles": "Configuration transactions are written by name in Studio; the screen changes the settings of the catalog",
-    "validation": "Placeholder in Studio: it has nothing to show yet",
     "rf": "Placeholder in Studio: it has nothing to show yet",
-    "sync": "Placeholder in Studio: it has nothing to show yet",
-    "network": "Placeholder in Studio; the Network page of the screen is about the screen itself",
+    "network": "Discovery, pairing and MQTT of the server are set up in Studio; the Network page of the screen is about the screen itself, and the reception and EDI destinations are on the DAB page",
     "nodes": "Enrolling nodes and input modules needs comparing long fingerprints; it is done in Studio",
     "security": "Users, passwords, two factor and audit are not for a panel anybody can touch",
     "help": "Studio has its help; the screen says what is missing on each page"
   },
   "routes_left_out": {
+    "/api/admin/settings": "Needs an administrator signed in at Studio; the server refuses a PIN session and the token of the screen",
+    "/api/pairing/code": "Pairing a phone needs the permission to configure, which a panel anybody can touch does not hold; it is done in Studio",
+    "/api/pairing/settings": "Pairing and discovery are switched in Studio",
     "/api/power/limit": "The ceiling of the output level is changed by an administrator in Studio; a panel anybody can touch does not offer it",
     "/api/rds/sources/test": "A data source is tried in Studio, where it is set up",
     "/api/stations/monitor": "Listening to a station, here or on the server computer, is done in Studio; the screen has no audio output and only shows the levels",
@@ -83,11 +87,8 @@
     "/api/v1/config-transactions/{}/{}": "The screen writes the settings of the catalog, not free configuration"
   },
   "screen_routes_alone": {
+    "/api/v1/ews": "Emergency warning launched from the screen, off as shipped; Studio and the server have not got it yet",
     "/api/analyzer/calibration": "The calibration profile of the RF analyzer is chosen on the screen; Studio has not got it yet",
-    "/api/levels/stream": "The fast levels of the server feed the meters of the screen",
-    "/api/mux-status": "The system page of the screen lists the programs of the server",
-    "/api/reception": "The EDI reception of the server is shown on the screen; Studio has not got it yet",
-    "/api/reception/switch": "The switches of the EDI reception are moved from the screen; Studio has not got it yet",
     "/api/stations/": "Change and remove of one station: the number is added on the screen",
     "/api/health": "Check of the server after an update of the screen",
     "/api/auth/pin-login": "Signing in with a PIN belongs to the screen of the equipment",
@@ -99,6 +100,8 @@
     "/api/v1/streams": "Audio inputs of the stations page, only shown; Studio has no page for them yet"
   },
   "types": {
+    "Preflight": {"in": ["core/preflight.hpp"], "left_out": {"can_arm": "The arming buttons follow the permissions and the state of the transmitter", "checks.group": "The checks are listed together"}},
+    "ReceptionView": {"in": ["core/extras.hpp"]},
     "PowerSlot": {"in": ["core/editing.hpp", "main/ui_edit.cpp"]},
     "PowerTimetable": {"in": ["core/editing.hpp", "main/ui_edit.cpp"]},
     "RdsExtra": {"in": ["core/editing.hpp", "main/ui_edit.cpp"], "left_out": {"station_name": "Kept as it is when the screen saves; set in Studio", "station_language": "Kept as it is when the screen saves; set in Studio", "unknown_text": "Kept as it is when the screen saves; set in Studio", "frequency_mhz": "Kept as it is when the screen saves; set in Studio", "source_ids": "Kept as it is when the screen saves; set in Studio", "sequence": "Kept as it is when the screen saves; set in Studio", "rds_level": "Kept as it is when the screen saves; set in Studio"}},
@@ -125,6 +128,7 @@
         "fallback_file": "A file of the server computer is chosen in Studio",
         "loudness": "Loudness correction is set in Studio",
         "logo_from_stream": "The screen does not draw logos",
+        "psy_model": "The psychoacoustic model of an encoder is tuned in Studio; the screen keeps it",
         "sbr": "HE-AAC is offered and chosen in Studio"}},
     "Levels": {"in": ["core/streams.hpp"], "left_out": {"silent": "Silence is told by the alarm and by where the audio comes from"}},
     "StationPreview": {"in": ["core/streams.hpp"], "left_out": {
@@ -142,7 +146,8 @@
         "preview": "The check of a stream is read with the levels",
         "on_air_rf": "Always false: the screen says that there is no radio output",
         "sbr_available": "Only says whether Studio may offer HE-AAC when a station is added or changed, which the screen does not do",
-        "encoder": "Which encoder program runs is set up and shown in Studio",
+        "encoder": "The general encoder of the service is set up in Studio; each station shows and chooses its own",
+        "encoder_capabilities": "The comparison of the encoders is shown in Studio",
         "monitor": "Listening on the server computer is done in Studio",
         "chain.frames": "The state of the multiplexer is shown, not its frame count",
         "events": "The log of source changes is read in Studio"
@@ -282,6 +287,12 @@
     }
   },
   "types_left_out": {
+    "EncoderCapability": "The comparison of the encoders is shown in Studio; the screen offers those installed",
+    "MuxLinks": "The links and the output files of the multiplexer are shown in Studio; the screen lists the programs",
+    "PairingCode": "Pairing a phone is done in Studio",
+    "PairingView": "Pairing and discovery are switched in Studio",
+    "ServerSetting": "Server settings need an administrator signed in at Studio",
+    "ServerSettingsView": "Server settings need an administrator signed in at Studio",
     "ChainAudioSetting": "The audio sources of the DAB chain are chosen, with their settings, in Studio",
     "ChosenSource": "The audio sources of the DAB chain are chosen, with their settings, in Studio",
     "RdsShown": "What a data source would show is tried in Studio",

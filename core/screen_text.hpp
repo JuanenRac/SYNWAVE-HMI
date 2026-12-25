@@ -718,6 +718,40 @@ enum class Text : std::size_t {
     why_server_error,
     why_bad_answer,
     why_waiting,
+    mx_f_encoder,
+    enc_general,
+    enc_now,
+    ab_author,
+    ab_license,
+    ab_source,
+    val_title,
+    val_ready,
+    val_not_ready,
+    val_pass,
+    val_block,
+    val_warn,
+    val_unknown,
+    val_na,
+    val_telemetry,
+    val_critical,
+    val_other,
+    val_saved,
+    val_reference,
+    val_lock,
+    val_files,
+    val_backup,
+    set_ews,
+    ews_q_allow,
+    ews_title,
+    ews_launch,
+    ews_end,
+    ews_q_launch,
+    ews_q_end,
+    ews_active,
+    ews_idle,
+    ews_server_off,
+    ews_no_server,
+    ews_sign_in,
     count
 };
 
@@ -1433,6 +1467,40 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"why_server_error", {"The server answers with an error", "El servidor responde con un error", "Der Server antwortet mit einem Fehler", "Le serveur répond par une erreur", "Il server risponde con un errore", "サーバーがエラーを返しました", "服务器返回错误", "O servidor responde com um erro"}},
     {"why_bad_answer", {"The answer is not understood: another program or version at that address?", "No se entiende la respuesta: ¿otro programa o versión en esa dirección?", "Antwort nicht verstanden: anderes Programm oder andere Version?", "Réponse incomprise : autre programme ou autre version à cette adresse ?", "Risposta non compresa: altro programma o versione a quell’indirizzo?", "応答を解釈できません。別のプログラムかバージョンですか。", "无法理解响应：该地址是否为其他程序或版本？", "A resposta não é compreendida: outro programa ou versão nesse endereço?"}},
     {"why_waiting", {"Waiting for the first answer of the server", "Esperando la primera respuesta del servidor", "Warten auf die erste Antwort des Servers", "En attente de la première réponse du serveur", "In attesa della prima risposta del server", "サーバーの最初の応答を待っています", "正在等待服务器的首次响应", "A aguardar a primeira resposta do servidor"}},
+    {"mx_f_encoder", {"Encoder", "Codificador", "Encoder", "Encodeur", "Codificatore", "エンコーダー", "编码器", "Codificador"}},
+    {"enc_general", {"Service default", "El del servicio", "Vorgabe des Dienstes", "Celui du service", "Quello del servizio", "サービスの標準", "服务默认", "O do serviço"}},
+    {"enc_now", {"Encoded by", "Codifica", "Kodiert von", "Encodé par", "Codificato da", "エンコード", "编码器为", "Codificado por"}},
+    {"ab_author", {"Author", "Autor", "Autor", "Auteur", "Autore", "作者", "作者", "Autor"}},
+    {"ab_license", {"License", "Licencia", "Lizenz", "Licence", "Licenza", "ライセンス", "许可证", "Licença"}},
+    {"ab_source", {"Source code", "Código fuente", "Quellcode", "Code source", "Codice sorgente", "ソースコード", "源代码", "Código-fonte"}},
+    {"val_title", {"Validation", "Validación", "Prüfung", "Validation", "Verifica", "検証", "校验", "Validação"}},
+    {"val_ready", {"Ready", "Todo en orden", "Bereit", "Prêt", "Pronto", "準備完了", "就绪", "Pronto"}},
+    {"val_not_ready", {"Not ready yet", "Aún no está listo", "Noch nicht bereit", "Pas encore prêt", "Non ancora pronto", "まだ準備できていません", "尚未就绪", "Ainda não está pronto"}},
+    {"val_pass", {"Met", "Cumplida", "Erfüllt", "Remplie", "Soddisfatta", "満たす", "满足", "Cumprida"}},
+    {"val_block", {"Blocks", "Bloquea", "Blockiert", "Bloque", "Blocca", "妨げあり", "阻止", "Bloqueia"}},
+    {"val_warn", {"Warning", "Aviso", "Warnung", "Avertissement", "Avviso", "注意", "警告", "Aviso"}},
+    {"val_unknown", {"Not evaluated", "Sin evaluar", "Nicht bewertet", "Non évaluée", "Non valutata", "未判定", "未评估", "Por avaliar"}},
+    {"val_na", {"Not applicable", "No aplica", "Nicht zutreffend", "Sans objet", "Non applicabile", "対象外", "不适用", "Não aplicável"}},
+    {"val_telemetry", {"Fresh readings", "Lecturas recientes", "Aktuelle Messwerte", "Mesures récentes", "Letture recenti", "最新の測定値", "读数是最新的", "Leituras recentes"}},
+    {"val_critical", {"No critical alarm", "Sin alarma crítica", "Kein kritischer Alarm", "Aucune alarme critique", "Nessun allarme critico", "重大な警報なし", "无严重告警", "Sem alarme crítico"}},
+    {"val_other", {"No other alarm", "Sin otras alarmas", "Kein anderer Alarm", "Aucune autre alarme", "Nessun altro allarme", "他の警報なし", "无其他告警", "Sem outros alarmes"}},
+    {"val_saved", {"State saved", "Estado guardado", "Zustand gespeichert", "État enregistré", "Stato salvato", "状態を保存済み", "状态已保存", "Estado guardado"}},
+    {"val_reference", {"Time reference", "Referencia horaria", "Zeitreferenz", "Référence de temps", "Riferimento orario", "時刻基準", "时间基准", "Referência horária"}},
+    {"val_lock", {"Local lock open", "Bloqueo local abierto", "Lokale Sperre offen", "Verrou local ouvert", "Blocco locale aperto", "ローカルロック解除", "本地锁已打开", "Bloqueio local aberto"}},
+    {"val_files", {"Emergency audio files", "Ficheros de audio de reserva", "Ersatz-Audiodateien", "Fichiers audio de secours", "File audio di riserva", "予備音声ファイル", "备用音频文件", "Ficheiros de áudio de reserva"}},
+    {"val_backup", {"Scheduled backup", "Copia programada", "Geplante Sicherung", "Sauvegarde programmée", "Copia programmata", "定期バックアップ", "定时备份", "Cópia programada"}},
+    {"set_ews", {"Emergency warning (EWS) from this screen", "Aviso de emergencia (EWS) desde esta pantalla", "Notfallwarnung (EWS) von diesem Bildschirm", "Alerte d'urgence (EWS) depuis cet écran", "Avviso di emergenza (EWS) da questo schermo", "この画面から緊急警報（EWS）", "从本屏幕发布紧急警报（EWS）", "Aviso de emergência (EWS) a partir deste ecrã"}},
+    {"ews_q_allow", {"Allow launching an emergency warning from this screen?", "¿Permitir lanzar un aviso de emergencia desde esta pantalla?", "Notfallwarnung von diesem Bildschirm erlauben?", "Autoriser le lancement d'une alerte depuis cet écran ?", "Consentire di lanciare un avviso da questo schermo?", "この画面からの緊急警報を許可しますか？", "允许从本屏幕发布紧急警报吗？", "Permitir lançar um aviso de emergência a partir deste ecrã?"}},
+    {"ews_title", {"Emergency warning (EWS)", "Aviso de emergencia (EWS)", "Notfallwarnung (EWS)", "Alerte d'urgence (EWS)", "Avviso di emergenza (EWS)", "緊急警報（EWS）", "紧急警报（EWS）", "Aviso de emergência (EWS)"}},
+    {"ews_launch", {"Launch warning", "Lanzar aviso", "Warnung auslösen", "Lancer l'alerte", "Lancia avviso", "警報を発信", "发布警报", "Lançar aviso"}},
+    {"ews_end", {"End warning", "Terminar aviso", "Warnung beenden", "Terminer l'alerte", "Termina avviso", "警報を終了", "结束警报", "Terminar aviso"}},
+    {"ews_q_launch", {"Launch the emergency warning now? It interrupts the normal programme.", "¿Lanzar ahora el aviso de emergencia? Interrumpe el programa normal.", "Notfallwarnung jetzt auslösen? Sie unterbricht das normale Programm.", "Lancer l'alerte maintenant ? Elle interrompt le programme normal.", "Lanciare ora l'avviso? Interrompe il programma normale.", "緊急警報を今すぐ発信しますか？通常の番組は中断されます。", "现在发布紧急警报吗？正常节目将被打断。", "Lançar agora o aviso de emergência? Interrompe o programa normal."}},
+    {"ews_q_end", {"End the emergency warning?", "¿Terminar el aviso de emergencia?", "Notfallwarnung beenden?", "Terminer l'alerte d'urgence ?", "Terminare l'avviso di emergenza?", "緊急警報を終了しますか？", "结束紧急警报吗？", "Terminar o aviso de emergência?"}},
+    {"ews_active", {"Warning active", "Aviso activo", "Warnung aktiv", "Alerte en cours", "Avviso attivo", "警報発信中", "警报进行中", "Aviso ativo"}},
+    {"ews_idle", {"No warning active", "Ningún aviso activo", "Keine Warnung aktiv", "Aucune alerte en cours", "Nessun avviso attivo", "発信中の警報なし", "当前没有警报", "Nenhum aviso ativo"}},
+    {"ews_server_off", {"The server has the warning switched off.", "El servidor tiene el aviso desactivado.", "Auf dem Server ist die Warnung ausgeschaltet.", "L'alerte est désactivée sur le serveur.", "Sul server l'avviso è disattivato.", "サーバーで警報は無効です。", "服务器上已关闭紧急警报。", "O servidor tem o aviso desligado."}},
+    {"ews_no_server", {"This server does not offer the emergency warning.", "Este servidor no ofrece el aviso de emergencia.", "Dieser Server bietet keine Notfallwarnung.", "Ce serveur ne propose pas d'alerte d'urgence.", "Questo server non offre l'avviso di emergenza.", "このサーバーは緊急警報に対応していません。", "此服务器不提供紧急警报。", "Este servidor não oferece o aviso de emergência."}},
+    {"ews_sign_in", {"Sign in with your PIN (System page) to use it.", "Entra con tu PIN (página Sistema) para usarlo.", "Mit Ihrer PIN anmelden (Seite System).", "Connectez-vous avec votre code PIN (page Système).", "Accedere con il PIN (pagina Sistema).", "PINでサインインしてください（システム画面）。", "请用PIN登录后使用（系统页面）。", "Inicie sessão com o PIN (página Sistema)."}},
 }};
 
 // An unknown language reads as English.
@@ -1506,6 +1574,28 @@ inline std::string server_word(std::string_view code, int language) {
         }
     }
     return {};
+}
+
+// The name of a server check of the preflight; Text::count: it is a condition of the transmitter.
+inline Text check_text(std::string_view id) {
+    if (id == "TELEMETRY_FRESH") return Text::val_telemetry;
+    if (id == "NO_CRITICAL_ALARM") return Text::val_critical;
+    if (id == "NO_OTHER_ALARM") return Text::val_other;
+    if (id == "STATE_SAVED") return Text::val_saved;
+    if (id == "REFERENCE_PRESENT") return Text::val_reference;
+    if (id == "LOCAL_LOCK_OPEN") return Text::val_lock;
+    if (id == "EMERGENCY_FILES") return Text::val_files;
+    if (id == "SCHEDULED_BACKUP") return Text::val_backup;
+    return Text::count;
+}
+
+inline Text result_text(std::string_view result) {
+    if (result == "PASS") return Text::val_pass;
+    if (result == "BLOCK") return Text::val_block;
+    if (result == "WARNING") return Text::val_warn;
+    if (result == "NOT_EVALUATED") return Text::val_unknown;
+    if (result == "NOT_APPLICABLE") return Text::val_na;
+    return Text::count;
 }
 
 // The words of a condition; a code this screen does not know is shown as it came.

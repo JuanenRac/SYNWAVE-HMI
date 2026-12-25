@@ -53,6 +53,7 @@ struct Settings {
     // The RF analyzer screens (tabs of the FM and DAB pages). They only show what a receiver measures.
     bool analyzer_screens = true;
     bool live_meters = true;  // the meters follow the level stream of the server (GET /api/levels/stream)
+    bool ews_screen = false;   // an emergency warning may be launched from this screen (core/ews.hpp)
 };
 
 enum class Editing : std::uint8_t { Equipment = 0, Rds, Level, Timetable, Multiplex, ChainNetwork, Analyzer };

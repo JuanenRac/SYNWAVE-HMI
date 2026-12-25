@@ -11,6 +11,12 @@ All notable changes to this project are documented here.
 - RDS page: selector of the four editor profiles (basic, intermediate, advanced, complete), kept by the server for each person; the tabs follow it.
 - DAB outputs tab: EDI reception of the server with its services and switches (multicast, announcements, labels, PCM), each change confirmed. RF analyzer: the level calibration profile. System page: the programs of the server with their memory and processor use.
 - Eight languages. Needs a SYNWAVE-SERVER with these routes. Host tests and simulator pictures only; not tried on a display.
+- Station window: the encoder of each station is chosen among those installed, and each card says what codes it now (station service that publishes its encoders).
+- Station language: the whole table of ETSI TS 101 756 (every European language and the international ones), in Latin letters; a code the table does not have is kept as it is.
+- Transmitter page: the validation check of the server (preflight), condition by condition. Read only.
+- Emergency warning (EWS) from the screen, off as shipped (Settings; turning it on asks for the technician code where one is set): a person signed in with their PIN, or the technician code where the server has no PIN sign in, and a confirmation. The screen asks `GET` and `POST /api/v1/ews` (contract in `docs/EWS.md`); no SYNWAVE-SERVER release has these routes yet, and the screen says so. Simulator only; nothing is transmitted by it.
+- System page: author, license and where the source code is.
+- The `udev` rule of the USB link shows how to tie the device name to one physical port.
 
 ## [0.0.7] - 32 streaming stations and the certificate switch on the screen
 

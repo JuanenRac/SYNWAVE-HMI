@@ -34,8 +34,6 @@ constexpr int kTop = 56;  // the bar with stop and mute stays uncovered
 constexpr int BOARD_W = 1024, BOARD_H = 600;
 constexpr std::uint32_t kMeterRed = 0xFF2A3C, kMeterOff = 0x20242C;
 constexpr int kStationBitrates[] = {32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192};
-constexpr int kStationLanguageCodes[] = {10, 3, 13, 19, 9, 15, 8, 33, 21};
-constexpr const char* kStationLanguageNames = "Español\nCatalà\nEuskara\nGalego\nEnglish\nFrançais\nDeutsch\nPortuguês\nItaliano";
 
 lv_obj_t* box_of(lv_obj_t* parent, int width, int height, std::uint32_t fill) {
     lv_obj_t* object = lv_obj_create(parent);
@@ -288,6 +286,9 @@ void Ui::build_streams() {
             return at < model_.streams.stations.size() ? &model_.streams.stations[at] : nullptr;
         };
         // an external encoder is neither heard nor metered here: where it is listened for, instead
+        if (!station.encoder_in_use.empty() && station.external_encoder.empty() && station.encoder_in_use != "none") {
+            label(box, std::string(tr(as_int(Text::enc_now))) + ": " + encoder_name(station.encoder_in_use), 0, colors.muted);
+        }
         const ExternalEncoder external = parse_external(station.external_encoder);
         if (external.kind.empty()) {
             meter(box, shown, false, live_, 540);
@@ -481,11 +482,8 @@ void Ui::station_window(int id) {
     station_choices_[0] = editor_choice(body, 4, words(Text::mx_f_codec), "DAB+ (AAC)\nDAB (MP2)", start.codec == "dab" ? 1 : 0);
     station_choices_[1] = editor_choice(body, 5, "kbit/s", rates, chosen);
     station_choices_[2] = editor_choice(body, 6, words(Text::mx_f_protection), "1\n2\n3\n4", start.protection - 1);
-    int language = 0;
-    for (std::size_t i = 0; i < sizeof kStationLanguageCodes / sizeof kStationLanguageCodes[0]; ++i) {
-        language = kStationLanguageCodes[i] == start.language ? static_cast<int>(i) : language;
-    }
-    station_choices_[3] = editor_choice(body, 7, words(Text::mx_f_language), kStationLanguageNames, language);
+    station_choices_[3] = editor_choice(body, 7, words(Text::mx_f_language), station_language_options(start.language),
+                                        static_cast<int>(station_language_line(start.language)));
     station_fields_[4] = editor_field(body, 8, words(Text::mx_f_short), start.short_label, 8, false);
     station_fields_[5] = editor_field(body, 9, words(Text::mx_f_sid), start.sid, 4, false);
     station_fields_[6] = editor_field(body, 10, words(Text::mx_f_genre), std::to_string(start.genre < 0 ? 0 : start.genre), 2, true);
@@ -517,6 +515,20 @@ void Ui::station_window(int id) {
         lv_obj_set_width(about, 970);
         lv_label_set_long_mode(about, LV_LABEL_LONG_WRAP);
         lower += 168;
+    }
+    station_encoder_ = nullptr;
+    if (!s.encoders.empty()) {
+        // the encoders installed; the first line leaves it to the service
+        std::string names = words(Text::enc_general);
+        int picked = 0;
+        for (std::size_t i = 0; i < s.encoders.size(); ++i) {
+            names += "\n" + encoder_name(s.encoders[i]);
+            picked = s.encoders[i] == start.encoder ? static_cast<int>(i) + 1 : picked;
+        }
+        station_encoder_ = editor_choice(body, 0, words(Text::mx_f_encoder), names, picked);
+        lv_obj_set_pos(station_encoder_, 174, 344 + lower);
+        lv_obj_set_pos(lv_obj_get_child(body, lv_obj_get_index(station_encoder_) - 1), 4, 356 + lower);
+        lower += 56;
     }
     station_verify_ = nullptr;
     if (s.tls_switch) {
@@ -653,7 +665,7 @@ void Ui::submit_station() {
     const std::string codec = lv_dropdown_get_selected(station_choices_[0]) == 1 ? "dab" : "dab+";
     const int bitrate = kStationBitrates[lv_dropdown_get_selected(station_choices_[1]) % (sizeof kStationBitrates / sizeof kStationBitrates[0])];
     const int protection = static_cast<int>(lv_dropdown_get_selected(station_choices_[2])) + 1;
-    const int language = kStationLanguageCodes[lv_dropdown_get_selected(station_choices_[3]) % (sizeof kStationLanguageCodes / sizeof kStationLanguageCodes[0])];
+    const int language = station_language_code(lv_dropdown_get_selected(station_choices_[3]), was.language);
     const bool enabled = lv_obj_has_state(station_enabled_, LV_STATE_CHECKED);
     if (adding || codec != was.codec) {
         put("codec", json::quote(codec));
@@ -675,6 +687,18 @@ void Ui::submit_station() {
         const std::string literal = external_literal(external);
         if (adding ? !literal.empty() : literal != was.external_encoder) {
             put("external_encoder", json::quote(literal));
+        }
+    }
+    if (station_encoder_ != nullptr) {
+        const std::size_t picked = lv_dropdown_get_selected(station_encoder_);
+        const std::string asked = picked > 0 && picked <= model_.streams.encoders.size() ? model_.streams.encoders[picked - 1] : std::string();
+        // an encoder asked for that is not installed now is left as it is
+        bool offered = was.encoder.empty();
+        for (const std::string& name : model_.streams.encoders) {
+            offered = offered || name == was.encoder;
+        }
+        if (adding ? !asked.empty() : asked != was.encoder && (offered || picked > 0)) {
+            put("encoder", json::quote(asked));
         }
     }
     if (adding || bitrate != was.bitrate) {

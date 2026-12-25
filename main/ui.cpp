@@ -361,6 +361,9 @@ void Ui::ask(Question question) {
         case Question::PlainHttp: words = Text::http_q; break;
         case Question::Edit: words = Text::ed_q_apply; break;
         case Question::EnableEdit: words = Text::set_q_enable; break;
+        case Question::EwsStart: words = Text::ews_q_launch; break;
+        case Question::EwsStop: words = Text::ews_q_end; break;
+        case Question::EwsAllow: words = Text::ews_q_allow; break;
         case Question::Write:
             words = pending_key_.empty()                ? Text::cfg_rollback_q
                     : pending_apply_ == Apply::LiveGap ? Text::cfg_apply_gap_q
@@ -428,6 +431,17 @@ void Ui::ask(Question question) {
                     }
                     break;
                 case Question::PlainHttp: actions_.set_allow_http(true); break;
+                case Question::EwsStart:
+                case Question::EwsStop:
+                    if (actions_.ews) {
+                        actions_.ews(question == Question::EwsStart);
+                    }
+                    break;
+                case Question::EwsAllow:
+                    if (actions_.set_ews) {
+                        actions_.set_ews(true);
+                    }
+                    break;
                 case Question::Edit:
                     if (actions_.edit) {
                         actions_.edit(pending_change_);
@@ -498,6 +512,7 @@ int Ui::watched() const {
         case Page::Config: return 3;
         case Page::History: return 4;
         case Page::Alarms: return 7;
+        case Page::Transmitter: return 15;
         case Page::Power: return 9;
         case Page::Rds: return 10;
         case Page::Level: return 11;
@@ -782,7 +797,7 @@ std::string Ui::page_key() const {
             for (int i = 0; i < kEditings; ++i) {
                 add(std::to_string(editing(m.settings, static_cast<Editing>(i))));
             }
-            add(std::to_string(m.code_set));
+            add(std::to_string(m.code_set) + std::to_string(m.settings.ews_screen));
             break;
         case Page::Rds:
         case Page::Level: {
@@ -903,7 +918,7 @@ std::string Ui::page_key() const {
             }
             for (const StreamStation& station : s.stations) {
                 add(std::to_string(station.id) + station.name + station.on_air + station.title + std::to_string(station.enabled) +
-                    station.codec + std::to_string(station.bitrate) + std::to_string(station.protection) + station.external_encoder + station.tls);
+                    station.codec + std::to_string(station.bitrate) + std::to_string(station.protection) + station.external_encoder + station.encoder_in_use + station.tls);
                 for (const StationAlarm& alarm : station.alarms) {
                     add(alarm.code + std::to_string(alarm.critical));
                 }
@@ -923,6 +938,12 @@ std::string Ui::page_key() const {
             }
             add(std::to_string(power_part_) + std::to_string(fm_tab_) + std::to_string(dab_tab_) + std::to_string(channel_));
             add(std::to_string(m.rds_profile));
+            add(std::to_string(m.settings.ews_screen) + std::to_string(m.ews.loaded) + std::to_string(m.ews.offered) +
+                std::to_string(m.ews.active) + m.ews.until + m.ews.actor + std::to_string(static_cast<int>(m.ews_write)) + m.ews_why);
+            add(std::to_string(m.preflight.loaded) + std::to_string(m.preflight.ready));
+            for (const PreflightCheck& check : m.preflight.checks) {
+                add(check.id + check.result);
+            }
             const ReceptionView& rx = m.reception;
             add(std::to_string(rx.enabled) + rx.link + rx.status + rx.ensemble + std::to_string(rx.control) + std::to_string(rx.multicast) +
                 std::to_string(rx.announce) + std::to_string(rx.read_labels) + std::to_string(rx.pcm));
@@ -1333,6 +1354,14 @@ void Ui::build_settings() {
     toggle(content_, tr(as_int(Text::set_live_meters)), model_.settings.live_meters, [this](bool on) {
         if (actions_.set_live_meters) {
             actions_.set_live_meters(on);
+        }
+    });
+    // off as shipped; turning it on asks for the technician code where one is set
+    toggle(content_, tr(as_int(Text::set_ews)), model_.settings.ews_screen, [this](bool on) {
+        if (on && model_.code_set) {
+            ask_code(Question::EwsAllow);
+        } else if (actions_.set_ews) {
+            actions_.set_ews(on);
         }
     });
     build_editing_switches();

@@ -16,7 +16,9 @@
 #include "config_form.hpp"
 #include "detail.hpp"
 #include "editing.hpp"
+#include "ews.hpp"
 #include "extras.hpp"
+#include "preflight.hpp"
 #include "led_effects.hpp"
 #include "link_reason.hpp"
 #include "lists.hpp"
@@ -62,6 +64,10 @@ struct Snapshot {
     int rds_profile = 3;          // how much of the RDS editor is shown (kRdsProfiles)
     ReceptionView reception;      // while the outputs of the DAB page are open
     CalibrationView calibration;  // while the analyzer tab is open
+    EwsView ews;                  // while the alarms page is open and EWS from the screen is on
+    int ews_write = 0;            // as WritePhase
+    std::string ews_why;
+    PreflightView preflight;      // while the transmitter page is open
     ProgramsView programs;        // while the system page is open
     StreamsView streams;    // while the streaming tab or the alarms page is open
     int streams_write = 0;  // of the last order that changes the multiplex: as write
@@ -126,6 +132,8 @@ void set_pin(const std::string& user, const std::string& password, const std::st
 std::string read_fingerprint(const std::string& server_url);
 // How much of the RDS editor to show; kept by the server for whoever is signed in (or the screen).
 void rds_profile(int profile);
+// Launches or ends the emergency warning; called only once a person confirmed it. The server checks who asks.
+void ews(bool start);
 Snapshot snapshot(std::uint64_t now_ms);
 // The newest level of this meter from the level stream, while it is fresh.
 std::optional<live::Meter> live_level(const std::string& id, std::uint64_t now_ms);
