@@ -776,13 +776,18 @@ void Ui::fm_hero(std::size_t at) {
 }
 
 void Ui::build_fm() {
-    wave_tabs({Text::tab_signal, Text::audio_in, Text::nav_rds, Text::an_tab}, fm_tab_, [this](std::size_t tab) { show_fm(tab); });
+    std::vector<Text> tabs{Text::tab_signal, Text::audio_in, Text::nav_rds};
+    if (model_.settings.analyzer_screens) {
+        tabs.push_back(Text::an_tab);
+    } else if (fm_tab_ == 3) {
+        fm_tab_ = 0;
+    }
+    wave_tabs(tabs, fm_tab_, [this](std::size_t tab) { show_fm(tab); });
     if (!server_page()) {
         return;
     }
     if (fm_tab_ == 3) {
-        build_analyzer(false);
-        build_tuner(false);
+        build_rf(false);
         return;
     }
     std::vector<int> numbers;
@@ -801,14 +806,18 @@ void Ui::build_fm() {
 }
 
 void Ui::build_dab() {
-    wave_tabs({Text::tab_multiplex, Text::services, Text::tab_outputs, Text::an_tab}, dab_tab_,
-              [this](std::size_t tab) { show_dab(tab); });
+    std::vector<Text> tabs{Text::tab_multiplex, Text::services, Text::tab_outputs};
+    if (model_.settings.analyzer_screens) {
+        tabs.push_back(Text::an_tab);
+    } else if (dab_tab_ == 3) {
+        dab_tab_ = 0;
+    }
+    wave_tabs(tabs, dab_tab_, [this](std::size_t tab) { show_dab(tab); });
     if (!server_page()) {
         return;
     }
     if (dab_tab_ == 3) {
-        build_analyzer(true);
-        build_tuner(true);
+        build_rf(true);
         return;
     }
     std::vector<int> numbers;
@@ -1305,7 +1314,7 @@ void Ui::build_tuner(bool dab) {
     if (!a.loaded || a.dab != dab || !a.enabled || !t.known) {
         return;
     }
-    const bool permitted = model_.may_change && (!model_.user.empty() || !model_.pin_mode);
+    const bool permitted = model_.may_change && editing(model_.settings, Editing::Analyzer) && (!model_.user.empty() || !model_.pin_mode);
     const bool open = t.tunable && permitted && model_.tune_write != WritePhase::Sending;
     const double hz = tune_hz_.value_or(t.frequency_hz);
     const double span = tune_span_.value_or(t.sample_rate_hz);
@@ -1381,6 +1390,8 @@ void Ui::build_tuner(bool dab) {
     };
     if (!t.tunable) {
         said(Text::tn_not_tunable, colors.muted);
+    } else if (!editing(model_.settings, Editing::Analyzer)) {
+        said(Text::ed_off_here, colors.warning);
     } else if (!permitted) {
         said(Text::tn_not_allowed, colors.muted);
     } else if (model_.tune_write == WritePhase::Done) {

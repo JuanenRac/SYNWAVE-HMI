@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technik | C++17, ESP-IDF 5.5 |
 | Ziel | ESP32-P4-Touchdisplay |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 31 (`ctest`) |
+| Tests | 33 (`ctest`) |
 
 ## 📡 Worum es geht
 

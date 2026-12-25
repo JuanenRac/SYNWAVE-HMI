@@ -59,7 +59,7 @@ struct Snapshot {
     ChainNetworkView chain_network;  // while the outputs of the DAB page are open
     int chain_write = 0;             // of the last network order of the DAB chain: as write
     edit::Answer chain_answer;
-    int tune_write = 0;  // of the last order to tune the analyzer: as write
+    int tune_write = 0;  // of the last order to the analyzer (tuning, limits or parts): as write
     RenewNote renew_note = RenewNote::None;  // of the last renewal of the time without a reference
     int write = 0;  // of the last change of settings: 0 none, 1 being sent, 2 applied, 3 refused
     std::string write_why;
@@ -99,6 +99,9 @@ void chain_network(const NetSettings& wanted);
 void change(const edit::Change& change);
 // Where the receiver of the analyzer listens; called only once a person confirmed it.
 void tune(const std::string& body);
+// Changes the limits or the parts of the report of the analyzer (rf::kAlarmsPath or rf::kOptionsPath); called only once
+// a person confirmed it. The server checks who asks.
+void analyzer(const std::string& path, const std::string& body);
 // The list the open page shows, from which row; ListKind::None closes it.
 void open_list(ListKind kind, std::size_t offset);
 // Which source feeds a station; called only once a person confirmed it. The server checks who asks.

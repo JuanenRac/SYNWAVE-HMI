@@ -86,7 +86,7 @@ void Ui::switch_row(lv_obj_t* parent, const std::string& name, bool on, bool may
 }
 
 bool Ui::may_edit(Editing what) const {
-    const bool permitted = what == Editing::Level || what == Editing::Equipment ? model_.may_configure : model_.may_change;
+    const bool permitted = what == Editing::Level || what == Editing::Equipment || what == Editing::Analyzer ? model_.may_configure : model_.may_change;
     // a person signed in, or, where the server has no PIN sign in, the technician code
     return permitted && editing(model_.settings, what) && (!model_.user.empty() || (!model_.pin_mode && model_.code_set));
 }
@@ -94,7 +94,7 @@ bool Ui::may_edit(Editing what) const {
 // Why nothing can be changed here, when that is so.
 void Ui::edit_reason(Editing what) {
     const Palette& colors = theme(model_.settings.theme);
-    const bool permitted = what == Editing::Level ? model_.may_configure : model_.may_change;
+    const bool permitted = what == Editing::Level || what == Editing::Analyzer ? model_.may_configure : model_.may_change;
     if (!editing(model_.settings, what)) {
         wrapped(content_, tr(as_int(Text::ed_off_here)), colors.warning);
     } else if (!permitted) {
@@ -818,7 +818,8 @@ std::string Ui::write_words(const std::optional<double>& limit) const {
 void Ui::build_editing_switches() {
     const Palette& colors = theme(model_.settings.theme);
     static constexpr Text kNames[kEditings] = {Text::set_ed_equipment, Text::nav_rds, Text::pw_title, Text::pw_timetable,
-                                               Text::set_ed_multiplex, Text::set_ed_network};
+                                               Text::set_ed_multiplex, Text::set_ed_network,
+                                               Text::set_ed_analyzer};
     label(content_, tr(as_int(Text::set_editing)), 1, colors.text);
     lv_obj_t* box = card("", colors.border);
     for (int i = 0; i < kEditings; ++i) {

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "catalog_data.hpp"
+#include "rf_sample.hpp"
 #include "editing.hpp"
 #include "readings_view.hpp"
 #include "screen_text.hpp"
@@ -231,6 +232,48 @@ Waterfall sample_waterfall() {
         body += R"(],"center_hz":100500000,"simulated":true})";
     }
     return parse_waterfall(body + "]}}}");
+}
+
+// Every part of the analyzer tab of FM and DAB, with SIMULATED answers (rf_sample.hpp).
+void draw_analyzer(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    static const char* const kDabParts[] = {"overview", "mask", "constellation", "impulse", "transmitters", "limits"};
+    static const char* const kFmParts[] = {"overview", "mask", "limits"};
+    Model m = base;
+    m.may_configure = true;
+    m.may_change = true;
+    m.pin_mode = false;
+    m.user.clear();
+    m.code_set = true;
+    const auto end = [&](const std::string& name) {
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+        save(out, name);
+    };
+    for (const bool dab : {true, false}) {
+        m.analyzer = parse_analyzer(rf_sample::kRfSummary, "", dab ? rf_sample::dab_figures() : rf_sample::fm_figures(), dab, rf_sample::kRfAlarms);
+        const std::string name = head + "analyzer-" + (dab ? "dab-" : "fm-");
+        if (dab) {
+            ui.show_dab(3);
+        } else {
+            ui.show_fm(3);
+        }
+        for (std::size_t part = 1; part < (dab ? 6u : 3u); ++part) {
+            ui.show_rf(part);
+            ui.update(m);
+            const std::string picture = name + (dab ? kDabParts[part] : kFmParts[part]);
+            save(out, picture);
+            end(picture + "-end");
+        }
+        ui.ask(Question::Analyzer);
+        save(out, name + "question");
+    }
+    Model off = m;
+    off.settings.analyzer_screens = false;
+    ui.show_rf(0);
+    ui.show_dab(3);
+    ui.update(off);
+    save(out, head + "analyzer-switched-off");
+    ui.show_dab(0);
+    ui.show_fm(0);
 }
 
 // Made-up answers in the shape of the server for what the screen changes.
@@ -724,6 +767,7 @@ int main(int argc, char** argv) {
         ui.saved_window();
         save(out, head + "multiplex-saved");
         draw_chain_network(ui, editing, out, head);
+        draw_analyzer(ui, m, out, head);
         ui.show_streams();
         Model unset = m;
         unset.streams = parse_streams(R"({"status":"ok","data":{"enabled":false,"report":null}})");

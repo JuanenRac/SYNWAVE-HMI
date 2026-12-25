@@ -81,7 +81,7 @@ edit::Answer g_chain_answer;
 std::optional<std::pair<std::string, std::string>> g_streams_order;  // path and body, waiting
 int g_streams_write = 0;
 int g_tune_write = 0;
-std::optional<std::string> g_tune_order;  // body, waiting
+std::optional<std::pair<const char*, std::string>> g_tune_order;  // route and body, waiting
 Refusal g_streams_refusal;
 struct Write {
     std::string key;
@@ -360,7 +360,8 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::string summary = ask(s, "/api/v1/analyzer", nullptr, 200);
         const std::string spectrum = ask(s, "/api/v1/analyzer/spectrum", nullptr, 200);
         const std::string figures = ask(s, dab ? "/api/v1/analyzer/dab" : "/api/v1/analyzer/fm", nullptr, 200);
-        AnalyzerView view = parse_analyzer(summary, spectrum, figures, dab);
+        const std::string alarms = ask(s, rf::kAlarmsPath, nullptr, 200);
+        AnalyzerView view = parse_analyzer(summary, spectrum, figures, dab, alarms);
         if (view.has_reading) {
             // half a megabyte: asked for only when the analyzer has measured another block
             {
@@ -561,7 +562,7 @@ void run(void*) {
             extra.at = 0;  // what was changed is read again at once
             continue;
         }
-        std::optional<std::string> tuning;
+        std::optional<std::pair<const char*, std::string>> tuning;  // route and body
         {
             const std::lock_guard<std::mutex> lock(g_lock);
             tuning.swap(g_tune_order);
@@ -569,7 +570,7 @@ void run(void*) {
         if (tuning) {
             Refusal result;
             if (!need_person && !actor.empty()) {
-                result = parse_refusal(ask(writer, "/api/analyzer/tuning", &*tuning, 0));
+                result = parse_refusal(ask(writer, tuning->first, &tuning->second, 0));
             }
             const std::lock_guard<std::mutex> lock(g_lock);
             if (generation == g_generation) {
@@ -836,13 +837,26 @@ void chain_network(const NetSettings& wanted) {
     g_chain_answer = edit::Answer();
 }
 
-void tune(const std::string& body) {
+namespace {
+
+void analyzer_order(const char* path, const std::string& body) {
     const std::lock_guard<std::mutex> lock(g_lock);
-    if (g_tune_write == 1) {
+    if (g_tune_write == 1 || body.empty()) {
         return;
     }
-    g_tune_order = body;
+    g_tune_order = std::make_pair(path, body);
     g_tune_write = 1;
+}
+
+}  // namespace
+
+void tune(const std::string& body) { analyzer_order("/api/analyzer/tuning", body); }
+
+void analyzer(const std::string& path, const std::string& body) {
+    // only the two routes of the analyzer: nothing else can be asked for this way
+    if (path == rf::kAlarmsPath || path == rf::kOptionsPath) {
+        analyzer_order(path == rf::kAlarmsPath ? rf::kAlarmsPath : rf::kOptionsPath, body);
+    }
 }
 
 void select_source(const std::string& program, const std::string& source) {

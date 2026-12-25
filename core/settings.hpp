@@ -49,10 +49,13 @@ struct Settings {
     bool edit_timetable = true;  // the output level timetable
     bool edit_multiplex = true;  // the DAB multiplex of streaming stations
     bool edit_network = true;    // the network settings of the DAB chain
+    bool edit_analyzer = true;   // the receiver, limits and parts of the RF analyzer
+    // The RF analyzer screens (tabs of the FM and DAB pages). They only show what a receiver measures.
+    bool analyzer_screens = true;
 };
 
-enum class Editing : std::uint8_t { Equipment = 0, Rds, Level, Timetable, Multiplex, ChainNetwork };
-constexpr int kEditings = 6;
+enum class Editing : std::uint8_t { Equipment = 0, Rds, Level, Timetable, Multiplex, ChainNetwork, Analyzer };
+constexpr int kEditings = 7;
 
 inline bool editing(const Settings& s, Editing what) {
     switch (what) {
@@ -62,6 +65,7 @@ inline bool editing(const Settings& s, Editing what) {
         case Editing::Timetable: return s.edit_timetable;
         case Editing::Multiplex: return s.edit_multiplex;
         case Editing::ChainNetwork: return s.edit_network;
+        case Editing::Analyzer: return s.edit_analyzer;
     }
     return false;
 }
@@ -82,6 +86,7 @@ inline void set_editing(Settings& s, Editing what, bool on) {
         case Editing::Timetable: s.edit_timetable = on; break;
         case Editing::Multiplex: s.edit_multiplex = on; break;
         case Editing::ChainNetwork: s.edit_network = on; break;
+        case Editing::Analyzer: s.edit_analyzer = on; break;
     }
 }
 

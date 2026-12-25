@@ -355,6 +355,7 @@ void Ui::ask(Question question) {
         case Question::Streams: words = pending_question_; break;
         case Question::ChainNetwork: words = Text::mx_q_apply; break;
         case Question::Tune: words = Text::tn_question; break;
+        case Question::Analyzer: words = Text::rf_question; break;
         case Question::Arm: words = Text::arm_q; break;
         case Question::ClearFault: words = Text::clear_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
@@ -404,6 +405,11 @@ void Ui::ask(Question question) {
                         tune_hz_.reset();
                         tune_span_.reset();
                         tune_gain_.reset();
+                    }
+                    break;
+                case Question::Analyzer:
+                    if (actions_.analyzer) {
+                        actions_.analyzer(pending_key_, pending_literal_);
                     }
                     break;
                 case Question::Source:
@@ -464,6 +470,11 @@ void Ui::show_dab(std::size_t tab) {
     show(Page::Dab);
 }
 
+void Ui::show_rf(std::size_t part) {
+    rf_part_ = part;
+    rebuild();
+}
+
 void Ui::show(Page page) {
 
     if (page_ == Page::Update && page != Page::Update && model_.update == UpdatePhase::Waiting && actions_.receive) {
@@ -482,8 +493,8 @@ void Ui::show(Page page) {
 // What the open page needs read besides the usual (net::watch).
 int Ui::watched() const {
     switch (page_) {
-        case Page::Fm: return fm_tab_ == 3 ? 5 : 1;
-        case Page::Dab: return dab_tab_ == 3 ? 6 : (dab_tab_ == 2 ? 12 : 2);
+        case Page::Fm: return fm_tab_ == 3 && model_.settings.analyzer_screens ? 5 : 1;
+        case Page::Dab: return dab_tab_ == 3 && model_.settings.analyzer_screens ? 6 : (dab_tab_ == 2 ? 12 : 2);
         case Page::Config: return 3;
         case Page::History: return 4;
         case Page::Alarms: return 7;
@@ -898,6 +909,12 @@ std::string Ui::page_key() const {
                 }
             }
             add(std::to_string(power_part_) + std::to_string(fm_tab_) + std::to_string(dab_tab_) + std::to_string(channel_));
+            // the parts of the analyzer tab are drawn when the page is built: what they show is what redraws it
+            add(std::to_string(rf_part_) + std::to_string(m.settings.analyzer_screens) + std::to_string(editing(m.settings, Editing::Analyzer)) +
+                std::to_string(m.may_configure));
+            if ((page_ == Page::Fm && fm_tab_ == 3) || (page_ == Page::Dab && dab_tab_ == 3)) {
+                add(rf_key(m.analyzer, rf_part_));
+            }
             // which channels, cards and lines there are; what they say is written live
             const auto shape = [&add](const std::vector<WaveCard>& cards) {
                 for (const WaveCard& card : cards) {
@@ -1272,6 +1289,11 @@ void Ui::build_settings() {
         lv_obj_set_style_border_color(item, lv_color_hex(palette.accent), 0);
         lv_obj_set_width(item, 148);
     }
+    toggle(content_, tr(as_int(Text::set_rf_screens)), model_.settings.analyzer_screens, [this](bool on) {
+        if (actions_.set_analyzer_screens) {
+            actions_.set_analyzer_screens(on);
+        }
+    });
     build_editing_switches();
     label(content_, tr(as_int(Text::brightness)), 1, colors.text);
     lv_obj_t* slider = lv_slider_create(content_);

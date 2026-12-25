@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "detail.hpp"
+#include "rf_view.hpp"
 #include "wave.hpp"
 
 namespace synwave::hmi {
@@ -248,6 +249,9 @@ struct AnalyzerView {
     std::string span;             // "-200 ... 200 kHz"
     long long sequence = -1;      // of the block measured, to ask for the waterfall only when it is new
     Waterfall waterfall;
+    rf::Report report;    // mask, constellation, impulse response and transmitter identification
+    rf::Limits limits;    // the limits that raise alarms
+    rf::Options options;  // the parts of the report and the simulated faults
 };
 
 namespace detail {
@@ -278,8 +282,10 @@ inline WaveLine yes_or_dash(Text name, const json::Value* object, std::string_vi
 
 }  // namespace detail
 
-// `summary` is the answer of /api/v1/analyzer, `spectrum` of /analyzer/spectrum and `figures` of /analyzer/fm or /dab.
-inline AnalyzerView parse_analyzer(std::string_view summary, std::string_view spectrum, std::string_view figures, bool dab) {
+// `summary` is the answer of /api/v1/analyzer, `spectrum` of /analyzer/spectrum, `figures` of /analyzer/fm or /dab and
+// `alarms` of /api/analyzer/alarms.
+inline AnalyzerView parse_analyzer(std::string_view summary, std::string_view spectrum, std::string_view figures, bool dab,
+                                   std::string_view alarms = {}) {
     using Kind = json::Value::Kind;
     AnalyzerView out;
     out.dab = dab;
@@ -291,6 +297,8 @@ inline AnalyzerView parse_analyzer(std::string_view summary, std::string_view sp
     out.loaded = true;
     out.enabled = detail::flag_of(data, "enabled") == Flag::Yes;
     out.link = shown_text(data->string_at("link"), 16);
+    out.limits = rf::parse_limits(alarms);
+    out.options = rf::parse_options(detail::member(data, "reading", Kind::Object));
     if (const json::Value* tuning = detail::member(detail::member(data, "reading", Kind::Object), "tuning", Kind::Object)) {
         const json::Value* hz = detail::member(tuning, "frequency_hz", Kind::Number);
         const json::Value* span = detail::member(tuning, "sample_rate_hz", Kind::Number);
@@ -326,6 +334,14 @@ inline AnalyzerView parse_analyzer(std::string_view summary, std::string_view sp
     const json::Value* part = detail::member(reading, dab ? "dab" : "fm", Kind::Object);
     out.status = part == nullptr ? std::string() : shown_text(part->string_at("status"), 32);
     if (out.status == "ok") {
+        // the mask of the alarm, or the one the server names in the summary
+        std::string chosen = shown_text(detail::member(data, "mask", Kind::Object) != nullptr ? detail::member(data, "mask", Kind::Object)->string_at("limits") : std::string_view(), 24);
+        for (const rf::Check& check : out.limits.checks) {
+            if (check.id == "dab_mask" && !check.mask.empty()) {
+                chosen = check.mask;
+            }
+        }
+        out.report = rf::parse_report(part, dab, chosen);
         if (dab) {
             out.cards.push_back({Text::an_figures, "", {
                 {Text::an_mer, detail::figure(part, "mer_db", "dB", 1)},

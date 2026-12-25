@@ -229,6 +229,14 @@ Actions actions() {
             net::tune(body);
         }
     };
+    a.analyzer = [](const std::string& path, const std::string& body) {
+        if (may_write()) {
+            net::analyzer(path, body);
+        }
+    };
+    a.set_analyzer_screens = [](bool on) {
+        change([on](Settings& s) { s.analyzer_screens = on; });
+    };
     a.sign_in = [](const std::string& user, const std::string& pin) { net::sign_in(user, pin); };
     a.sign_out = [] { net::sign_out(); };
     a.set_pin = [](const std::string& user, const std::string& password, const std::string& pin, const std::string& code) {
