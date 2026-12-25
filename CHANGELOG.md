@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- CI: the CodeQL actions are updated to their current revision.
+
 ## [0.0.6] - All outputs, DAB network, RDS and level editing, and RF analyzer screens
 
 - New page "Outputs": the 8 FM stations and 4 DAB multiplexes at once, each switched on or off with the technician code and a confirmation, with the RF off; eight languages. Needs a server with `GET /api/v1/outputs`; tried in the simulator only.
