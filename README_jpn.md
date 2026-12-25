@@ -167,6 +167,42 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-reception.png" alt="DAB：EDI 受信とそのスイッチ" width="70%">
+  <br>
+  <sub>DAB：EDI 受信とそのスイッチ</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-stations.png" alt="局と音声入力" width="70%">
+  <br>
+  <sub>局と音声入力</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-outputs.png" alt="すべての出力（切り替えは確認あり）" width="70%">
+  <br>
+  <sub>すべての出力（切り替えは確認あり）</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-name.png" alt="RDS プロファイルと局名" width="70%">
+  <br>
+  <sub>RDS プロファイルと局名</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-level.png" alt="出力レベル（免許上限内）" width="70%">
+  <br>
+  <sub>出力レベル（免許上限内）</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-sign-in.png" alt="ユーザー名と PIN でサインイン" width="70%">
+  <br>
+  <sub>ユーザー名と PIN でサインイン</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="警報と履歴" width="70%">
   <br>
   <sub>警報と履歴</sub>

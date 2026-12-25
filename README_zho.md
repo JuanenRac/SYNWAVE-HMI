@@ -167,6 +167,42 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-reception.png" alt="DAB：EDI 接收及其开关" width="70%">
+  <br>
+  <sub>DAB：EDI 接收及其开关</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-stations.png" alt="电台及其音频输入" width="70%">
+  <br>
+  <sub>电台及其音频输入</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-outputs.png" alt="全部输出，切换前需确认" width="70%">
+  <br>
+  <sub>全部输出，切换前需确认</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-name.png" alt="RDS 配置与电台名称" width="70%">
+  <br>
+  <sub>RDS 配置与电台名称</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-level.png" alt="输出电平（不超过许可上限）" width="70%">
+  <br>
+  <sub>输出电平（不超过许可上限）</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-sign-in.png" alt="使用用户名和 PIN 登录" width="70%">
+  <br>
+  <sub>使用用户名和 PIN 登录</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="告警与历史" width="70%">
   <br>
   <sub>告警与历史</sub>

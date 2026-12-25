@@ -167,6 +167,42 @@ Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workf
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-reception.png" alt="DAB: ricezione EDI e i suoi interruttori" width="70%">
+  <br>
+  <sub>DAB: ricezione EDI e i suoi interruttori</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-stations.png" alt="Stazioni e i loro ingressi audio" width="70%">
+  <br>
+  <sub>Stazioni e i loro ingressi audio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-outputs.png" alt="Tutte le uscite, ognuna con conferma" width="70%">
+  <br>
+  <sub>Tutte le uscite, ognuna con conferma</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-name.png" alt="Profili RDS e nome della stazione" width="70%">
+  <br>
+  <sub>Profili RDS e nome della stazione</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-level.png" alt="Livello di uscita, sotto il tetto della licenza" width="70%">
+  <br>
+  <sub>Livello di uscita, sotto il tetto della licenza</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-sign-in.png" alt="Accesso con nome utente e PIN" width="70%">
+  <br>
+  <sub>Accesso con nome utente e PIN</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="Allarmi e cronologia" width="70%">
   <br>
   <sub>Allarmi e cronologia</sub>

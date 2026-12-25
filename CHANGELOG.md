@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Screen pictures of the README taken again from the current screen simulator (all values simulated), with new ones of reception, stations, outputs, RDS profiles, output level and sign-in.
+
 - When there is no data the screen says why instead of only "no answer": no Wi-Fi network, network not seen or password refused, no address, no route to the server, a silent router, a name that is not found, a server that does not take the connection, a certificate that is not the confirmed one, a refused token, a role that may not read, or an error of the server.
 - Level meters are redrawn as segmented stereo meters in dBFS (-60 to 0, green, amber and red zones) with fast attack, 20 dB/s fall and peak hold; with no data they stay dark, and simulated levels are marked. They are fed by the fast level stream of the server (`/api/levels/stream`) where it has one; the stream can be switched off in Settings. The FM deviation bar moves smoothly.
 - RDS page: selector of the four editor profiles (basic, intermediate, advanced, complete), kept by the server for each person; the tabs follow it.
