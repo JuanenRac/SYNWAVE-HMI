@@ -167,6 +167,42 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-reception.png" alt="DAB: EDI reception and its switches" width="70%">
+  <br>
+  <sub>DAB: EDI reception and its switches</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-stations.png" alt="Stations and their audio inputs" width="70%">
+  <br>
+  <sub>Stations and their audio inputs</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-outputs.png" alt="All the outputs, each switched with confirmation" width="70%">
+  <br>
+  <sub>All the outputs, each switched with confirmation</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-name.png" alt="RDS profiles and the station name" width="70%">
+  <br>
+  <sub>RDS profiles and the station name</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-level.png" alt="Output level, under the licensed ceiling" width="70%">
+  <br>
+  <sub>Output level, under the licensed ceiling</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-sign-in.png" alt="Signing in with a user name and a PIN" width="70%">
+  <br>
+  <sub>Signing in with a user name and a PIN</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="Alarms and history" width="70%">
   <br>
   <sub>Alarms and history</sub>

@@ -167,6 +167,42 @@ Dessinées par le simulateur d'écran de ce dépôt (`tests/screens`, workflow `
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-reception.png" alt="DAB : réception EDI et ses interrupteurs" width="70%">
+  <br>
+  <sub>DAB : réception EDI et ses interrupteurs</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-stations.png" alt="Stations et leurs entrées audio" width="70%">
+  <br>
+  <sub>Stations et leurs entrées audio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-outputs.png" alt="Toutes les sorties, chacune avec confirmation" width="70%">
+  <br>
+  <sub>Toutes les sorties, chacune avec confirmation</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-name.png" alt="Profils RDS et nom de la station" width="70%">
+  <br>
+  <sub>Profils RDS et nom de la station</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-level.png" alt="Niveau de sortie, sous le plafond autorisé" width="70%">
+  <br>
+  <sub>Niveau de sortie, sous le plafond autorisé</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-sign-in.png" alt="Connexion avec un nom d&#x27;utilisateur et un PIN" width="70%">
+  <br>
+  <sub>Connexion avec un nom d'utilisateur et un PIN</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="Alarmes et historique" width="70%">
   <br>
   <sub>Alarmes et historique</sub>

@@ -167,6 +167,42 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-reception.png" alt="DAB: EDI-Empfang und seine Schalter" width="70%">
+  <br>
+  <sub>DAB: EDI-Empfang und seine Schalter</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-stations.png" alt="Sender und ihre Audioeingänge" width="70%">
+  <br>
+  <sub>Sender und ihre Audioeingänge</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-outputs.png" alt="Alle Ausgänge, jeder mit Bestätigung geschaltet" width="70%">
+  <br>
+  <sub>Alle Ausgänge, jeder mit Bestätigung geschaltet</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-rds-name.png" alt="RDS-Profile und der Sendername" width="70%">
+  <br>
+  <sub>RDS-Profile und der Sendername</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-level.png" alt="Ausgangspegel unter der lizenzierten Obergrenze" width="70%">
+  <br>
+  <sub>Ausgangspegel unter der lizenzierten Obergrenze</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-sign-in.png" alt="Anmeldung mit Benutzername und PIN" width="70%">
+  <br>
+  <sub>Anmeldung mit Benutzername und PIN</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-alarms.png" alt="Alarme und Verlauf" width="70%">
   <br>
   <sub>Alarme und Verlauf</sub>
