@@ -717,8 +717,11 @@ void run(void*) {
         const std::string fm = watched == 1 && !alarms.empty() ? ask(s, "/api/v1/telemetry/fm", nullptr, 200) : std::string();
         const std::string dab = (watched == 2 || watched == 12) && !alarms.empty() ? ask(s, "/api/v1/telemetry/dab", nullptr, 200) : std::string();
         Details detail = parse_details(system, telemetry, alarms, fm, dab);
-        if ((watched == 3 || watched == 11) && !alarms.empty()) {
+        if ((watched == 3 || watched == 11 || watched == 13) && !alarms.empty()) {
             detail.equipment = parse_settings(ask(s, "/api/v1/settings", nullptr, 200));
+        }
+        if (watched == 13 && !alarms.empty()) {
+            detail.outputs = parse_outputs(ask(s, "/api/v1/outputs", nullptr, 200));
         }
         detail.server_version = version;
         const std::lock_guard<std::mutex> lock(g_lock);

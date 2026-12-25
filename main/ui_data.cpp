@@ -837,6 +837,57 @@ void Ui::show_config(std::size_t group) {
     show(Page::Config);
 }
 
+// Every FM and DAB output at once. A switch writes the setting of that output through the same code and confirmation as
+// the settings page; nothing here arms or transmits.
+void Ui::build_outputs() {
+    const Palette& colors = theme(model_.settings.theme);
+    if (!server_page()) {
+        return;
+    }
+    const std::vector<OutputItem>& items = model_.detail.outputs;
+    if (items.empty()) {
+        note(tr(as_int(Text::not_reported)), colors.muted);
+        return;
+    }
+    // a change needs the permission, the code of the technician and, for these settings, the RF off
+    const SettingsView& equipment = model_.detail.equipment;
+    const bool may = model_.may_configure && equipment.valid && editing(model_.settings, Editing::Equipment) &&
+                     model_.write != WritePhase::Sending;
+    if (!model_.may_configure) {
+        note(tr(as_int(Text::cfg_no_permission)), colors.warning);
+    } else if (equipment.valid && !equipment.rf_off) {
+        note(tr(as_int(Text::cfg_rf_off_only)), colors.warning);
+    }
+    for (const OutputItem& item : items) {
+        const std::string title = std::string(item.fm ? "FM " : "DAB ") + std::to_string(item.channel) + "  -  " +
+                                  tr(as_int(item.enabled ? Text::ed_on : Text::ed_off));
+        lv_obj_t* box = card(title, item.enabled ? colors.accent : colors.border);
+        line(box, tr(as_int(Text::w_frequency)), item.frequency, colors.text);
+        line(box, tr(as_int(Text::w_label)), item.name, colors.text);
+        if (item.fm) {
+            line(box, tr(as_int(Text::w_deviation)), item.deviation, colors.text);
+        } else {
+            line(box, tr(as_int(Text::w_block)), item.block, colors.text);
+            line(box, tr(as_int(Text::services)), item.services, colors.text);
+            line(box, tr(as_int(Text::w_capacity)), item.capacity, colors.text);
+            line(box, tr(as_int(Text::out_chain)), item.chain.empty() ? "-" : item.chain, colors.text);
+        }
+        const std::string key = std::string(item.fm ? "fm." : "dab.") + std::to_string(item.channel) + ".enabled";
+        const bool wanted = !item.enabled;
+        lv_obj_t* change = button(box, tr(as_int(wanted ? Text::out_switch_on : Text::out_switch_off)),
+                                  [this, key, wanted] {
+                                      pending_key_ = key;
+                                      pending_literal_ = wanted ? "true" : "false";
+                                      pending_apply_ = Apply::RfOff;
+                                      protect(Question::Write);
+                                  },
+                                  colors.accent, colors.on_accent);
+        if (!may || !equipment.rf_off) {
+            lv_obj_add_state(change, LV_STATE_DISABLED);
+        }
+    }
+}
+
 std::vector<Field> Ui::config_fields() const {
     const int language = model_.settings.language;
     if (config_group_ >= kSettingGroups.size()) {
