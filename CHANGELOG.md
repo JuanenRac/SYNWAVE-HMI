@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.6] - All outputs, DAB network, RDS and level editing, and RF analyzer screens
+
+- New page "Outputs": the 8 FM stations and 4 DAB multiplexes at once, each switched on or off with the technician code and a confirmation, with the RF off; eight languages. Needs a server with `GET /api/v1/outputs`; tried in the simulator only.
 - **RF analyzer screens**: the analyzer tab of the FM and DAB pages is split into parts. New: the spectrum mask with its limit and the measured curve, the constellation with the MER, the impulse response with the echoes beyond the guard interval, the transmitter identification (TII), and the limits that raise alarms, each with its switch and figure, with the parts of the measurement and the simulated faults of the analyzer. Always marked when simulated; levels are relative. A change is sent only after a confirmation and moves nothing on the transmitter. In the eight languages; host tests and simulator pictures only. Needs a SYNWAVE-SERVER with `/api/analyzer/alarms`.
 - **Switches in Settings**: the RF analyzer screens (on as shipped; off, nothing of the analyzer is read) and changing the analyzer from the screen, tuner included.
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
@@ -51,6 +54,10 @@ All notable changes to this project are documented here.
 - **The state of the unit is named.** The transmitter page shows it in the eight languages with the code of the server beside it (`TX_ACTIVE`, `ARMED_MUTED`...), from the catalog of SYNWAVE-CORE; a code the catalog does not have is shown as it is. Fonts generated again, with `@fontsource` 5.2 (`tools/make_fonts.py` says so: 5.3.2 does not convert). Host tests and simulator pictures only.
 - **The state of the DAB multiplexer is named and translated.** The streaming stations tab showed "Equipment state: running" with the state in English; it now names the multiplexer and says starting, running, with faults or stopped in the eight languages. A state the screen does not know is shown as the server writes it. The fonts already had every glyph (generated again, no change). Host tests and simulator pictures only.
 - README (eight languages): the number of automated tests is the one the CI of main runs.
+
+### Fixed
+
+- The length check of a "main:sub" transmitter identifier no longer subtracts unsigned sizes.
 
 ## [0.0.5] - New screen design, DAB+ streaming stations and analyzer waterfall
 

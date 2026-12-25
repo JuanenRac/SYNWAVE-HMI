@@ -501,6 +501,7 @@ int Ui::watched() const {
         case Page::Power: return 9;
         case Page::Rds: return 10;
         case Page::Level: return 11;
+        case Page::Outputs: return 13;
         case Page::Stations: return streams_tab_ ? 8 : 0;
         default: return 0;
     }
@@ -646,7 +647,7 @@ void Ui::menu_item(lv_obj_t* menu, Page page, Text name, const char* symbol) {
     const Palette& colors = theme(model_.settings.theme);
     const bool here = page == page_;
     lv_obj_t* item = lv_button_create(menu);
-    lv_obj_set_size(item, LV_PCT(100), 35);
+    lv_obj_set_size(item, LV_PCT(100), 32);  // fourteen entries and three headings in the height of the panel
     lv_obj_set_style_shadow_width(item, 0, 0);
     lv_obj_set_style_radius(item, 8, 0);
     lv_obj_set_style_pad_all(item, 0, 0);
@@ -696,6 +697,7 @@ void Ui::build_menu(lv_obj_t* screen) {
     menu_item(menu, Page::Rds, Text::nav_rds, LV_SYMBOL_KEYBOARD);
     menu_item(menu, Page::Dab, Text::nav_dab, LV_SYMBOL_LIST);
     menu_item(menu, Page::Stations, Text::nav_stations, LV_SYMBOL_VOLUME_MAX);
+    menu_item(menu, Page::Outputs, Text::nav_outputs, LV_SYMBOL_SHUFFLE);
     area(Text::area_rf);
     menu_item(menu, Page::Transmitter, Text::nav_tx, LV_SYMBOL_GPS);
     menu_item(menu, Page::Power, Text::nav_pa, LV_SYMBOL_CHARGE);
@@ -849,6 +851,15 @@ std::string Ui::page_key() const {
             add(std::to_string(m.power.valid) + m.power.level + m.power.configured + m.power.target + m.power.ceiling +
                 std::to_string(static_cast<int>(m.power.reason)) + std::to_string(m.power.ramping) +
                 std::to_string(m.power.timetable_on) + std::to_string(m.power.simulated) + m.power.clock);
+            [[fallthrough]];
+        case Page::Outputs:
+            add(std::to_string(m.may_configure) + std::to_string(m.may_programme) + std::to_string(static_cast<int>(m.write)) +
+                std::to_string(m.detail.equipment.valid) + std::to_string(m.detail.equipment.rf_off) +
+                std::to_string(editing(m.settings, Editing::Equipment)));
+            for (const OutputItem& item : m.detail.outputs) {
+                add(std::to_string(item.fm) + std::to_string(item.channel) + std::to_string(item.enabled) + std::to_string(item.hardware) +
+                    item.frequency + item.name + item.deviation + item.block + item.services + item.capacity + item.chain);
+            }
             [[fallthrough]];
         case Page::Transmitter:
         case Page::Fm:
@@ -1021,6 +1032,7 @@ void Ui::build_page() {
         case Page::Fm: build_fm(); break;
         case Page::Dab: build_dab(); break;
         case Page::Config: build_config(); break;
+        case Page::Outputs: build_outputs(); break;
         case Page::Alarms: build_alarms(); break;
         case Page::Network: build_network(); break;
         case Page::System: build_system(); break;

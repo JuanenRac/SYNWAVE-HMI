@@ -343,7 +343,7 @@ inline bool word(std::string_view text) {
 // "main:sub" of a transmitter whose identifiers are known.
 inline bool transmitter_id(std::string_view text) {
     const std::size_t colon = text.find(':');
-    return colon != std::string_view::npos && colon > 0 && colon <= 2 && text.size() - colon - 1 > 0 && text.size() - colon - 1 <= 2 &&
+    return colon != std::string_view::npos && colon > 0 && colon <= 2 && text.size() > colon + 1 && text.size() <= colon + 3 &&
            text.find_first_not_of("0123456789:") == std::string_view::npos && text.find(':', colon + 1) == std::string_view::npos;
 }
 

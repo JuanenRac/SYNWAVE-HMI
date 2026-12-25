@@ -392,6 +392,13 @@ void draw_editing(Ui& ui, const Model& base, const std::string& out, const std::
     ui.update(off);
     scrolled(250);
     save(out, head + "settings-editing");
+    Model all = m;
+    all.detail.outputs = parse_outputs(
+        R"({"status":"ok","data":{"origin":"SIMULATED","fm":[{"channel":1,"enabled":true,"frequency_hz":100500000,"name":"SYNWAVE","deviation_peak_hz":68210},{"channel":2,"enabled":false,"frequency_hz":87500000}],"dab":[{"channel":1,"enabled":true,"block":"5A","frequency_hz":174928000,"label":"SYNWAVE","services":12,"used_cu":840,"chain":{"link":"OK","state":"running"}},{"channel":2,"enabled":false,"block":"5B"}]}})");
+    all.detail.equipment.rf_off = true;
+    ui.show(Page::Outputs);
+    ui.update(all);
+    save(out, head + "outputs");
 }
 
 // Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.

@@ -30,7 +30,7 @@
 
 namespace synwave::hmi {
 
-enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup, History, Rds, Level };
+enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup, History, Rds, Level, Outputs };
 
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
@@ -238,6 +238,7 @@ private:
     void build_fm();
     void build_dab();
     void build_config();
+    void build_outputs();
     std::vector<Field> config_fields() const;
     void submit_setting(const Field& field, const std::string& typed);
     void wave_tabs(const std::vector<Text>& names, std::size_t shown, std::function<void(std::size_t)> open);
