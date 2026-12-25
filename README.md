@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
-  <img src="https://img.shields.io/badge/Version-0.0.7-D90429.svg" alt="Version: 0.0.7">
+  <img src="https://img.shields.io/badge/Version-0.0.8-D90429.svg" alt="Version: 0.0.8">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.0.7` |
+| Version | `0.0.8` |
 | Maturity | Scaffolding |
 | Stack | C++17, ESP-IDF 5.5 |
 | Target | ESP32-P4 touch display |
 | License | GPL-3.0-or-later |
-| Tests | 37 (`ctest`) |
+| Tests | 32 (`ctest`) |
 
 ## 📡 What it is
 
@@ -75,8 +75,6 @@ It reaches the compute module over a dedicated USB link, the default, or reads S
 Firmware for a 7 inch ESP32-P4 display (1024 x 600) with pages for the state, the transmitter, audio, DAB, RDS, alarms, the network, the system, the updates and the settings, five themes and eight languages; a host-tested C++ core with the freshness rule, the front-panel LED control (with a simulator) and the USB link with the compute module (`USB_PROTOCOL.md`). It is compiled in CI and its screens are drawn by a simulator: it has not been tried on a display, and there is no driver for the real LED strips yet.
 
 The RDS settings, the output level with its timetable and the DAB+ multiplex are also changed from the screen, each kind of change with its own switch in the settings. It needs a person with the permission to configure (a PIN session has none), and the server refuses a level above the licensed limit. Tried with host tests and the simulator only. The network inputs and outputs of the DAB multiplex and the external encoder of a station are set from it too. Its Outputs page shows the 8 FM and 4 DAB outputs, simulated, and switches each one with the technician code and a confirmation.
-
-When there is no data the screen says why (Wi-Fi, address, route, router, name, certificate, token or the server itself). Level meters are segmented stereo meters in dBFS with peak hold, fed by the fast level stream of the server; with no data they stay dark and simulated levels are marked. The RDS page has the four editor profiles, and the screen also shows the EDI reception with its switches, the calibration profile of the RF analyzer and the programs of the server. Host tests and simulator pictures only.
 
 ## 📸 Screenshots
 
