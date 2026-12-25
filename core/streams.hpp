@@ -22,7 +22,7 @@
 
 namespace synwave::hmi {
 
-constexpr std::size_t kMaxStations = 16;  // of one multiplex
+constexpr std::size_t kMaxStations = 32;  // of one multiplex: the design load
 constexpr std::size_t kMaxStationAlarms = 8;
 constexpr float kMeterFloor = -60.0f;  // dBFS, the empty end of a meter
 
