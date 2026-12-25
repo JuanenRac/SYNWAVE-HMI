@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | 技术栈 | C++17, ESP-IDF 5.5 |
 | 目标环境 | ESP32-P4 触摸屏 |
 | 许可证 | GPL-3.0-or-later |
-| 测试 | 32 (`ctest`) |
+| 测试 | 37 (`ctest`) |
 
 ## 📡 项目简介
 
