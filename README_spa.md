@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnología | C++17, ESP-IDF 5.5 |
 | Destino | Pantalla táctil ESP32-P4 |
 | Licencia | GPL-3.0-or-later |
-| Pruebas | 33 (`ctest`) |
+| Pruebas | 32 (`ctest`) |
 
 ## 📡 Qué es
 
@@ -74,7 +74,7 @@ Llega al módulo de cómputo por un enlace USB dedicado, el predeterminado, o le
 
 Firmware para una pantalla ESP32-P4 de 7 pulgadas (1024 x 600) con páginas de estado, transmisor, audio, DAB, RDS, alarmas, red, sistema, actualizaciones y ajustes, cinco temas y ocho idiomas; un núcleo C++ probado en el ordenador con la regla de caducidad, el control de los LED del frontal (con simulador) y el enlace USB con el módulo de cómputo (`USB_PROTOCOL.md`). Se compila en CI y sus pantallas las dibuja un simulador: no se ha probado en una pantalla y todavía no hay controlador para las tiras de LED reales.
 
-Desde la pantalla se cambian además los ajustes RDS, el nivel de salida con su horario y el múltiplex DAB+, cada tipo de cambio con su propio interruptor en los ajustes. Hace falta una persona con permiso de configurar (una sesión de PIN no lo tiene) y el servidor rechaza un nivel por encima del límite de licencia. Probado solo con pruebas en el ordenador y el simulador.
+Desde la pantalla se cambian además los ajustes RDS, el nivel de salida con su horario y el múltiplex DAB+, cada tipo de cambio con su propio interruptor en los ajustes. Hace falta una persona con permiso de configurar (una sesión de PIN no lo tiene) y el servidor rechaza un nivel por encima del límite de licencia. Probado solo con pruebas en el ordenador y el simulador. Desde ella se fijan también las entradas y salidas de red del múltiplex DAB y el codificador externo de una emisora.
 
 ## 📸 Capturas de pantalla
 

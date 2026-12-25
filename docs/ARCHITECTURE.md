@@ -19,6 +19,6 @@ Flow: Touch display (ESP32-P4) -> SYNWAVE-HMI (host-tested core) -> Compute modu
 
 Firmware for a 7 inch ESP32-P4 display (1024 x 600) with pages for the state, the transmitter, audio, DAB, RDS, alarms, the network, the system, the updates and the settings, five themes and eight languages; a host-tested C++ core with the freshness rule, the front-panel LED control (with a simulator) and the USB link with the compute module (`USB_PROTOCOL.md`). It is compiled in CI and its screens are drawn by a simulator: it has not been tried on a display, and there is no driver for the real LED strips yet.
 
-The RDS settings, the output level with its timetable and the DAB+ multiplex are also changed from the screen, each kind of change with its own switch in the settings. It needs a person with the permission to configure (a PIN session has none), and the server refuses a level above the licensed limit. Tried with host tests and the simulator only.
+The RDS settings, the output level with its timetable and the DAB+ multiplex are also changed from the screen, each kind of change with its own switch in the settings. It needs a person with the permission to configure (a PIN session has none), and the server refuses a level above the licensed limit. Tried with host tests and the simulator only. The network inputs and outputs of the DAB multiplex and the external encoder of a station are set from it too.
 
 ![Architecture](../images/architecture.svg)
