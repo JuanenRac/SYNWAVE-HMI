@@ -101,3 +101,8 @@ add_test(NAME test_dab_network COMMAND test_dab_network)
 add_executable(test_editing test_editing.cpp)
 target_include_directories(test_editing PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_editing COMMAND test_editing)
+
+# The RF analyzer screens: what they read and what they send.
+add_executable(test_rf_view test_rf_view.cpp)
+target_include_directories(test_rf_view PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_rf_view COMMAND test_rf_view)

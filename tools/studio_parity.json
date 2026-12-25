@@ -184,6 +184,7 @@
     },
     "SystemView": { "in": ["core/detail.hpp"] },
     "HistorySeries": {"in": ["core/monitor.hpp"], "left_out": {"points.t": "The points are even spans between the two times shown under the chart"}},
+    "AnalyzerCheck": {"in": ["core/rf_view.hpp", "main/ui_rf.cpp"], "left_out": {"measured_at": "The screen shows what the server holds now; a missing or old measurement changes no verdict"}},
     "AnalyzerAnswer": {"in": ["core/monitor.hpp"], "left_out": {"link_age_ms": "The analyzer marks old data as stale, which the screen says"}},
     "AnalyzerSummary": {"in": ["core/monitor.hpp"]},
     "AnalyzerMask": {

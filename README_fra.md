@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technologies | C++17, ESP-IDF 5.5 |
 | Cible | Écran tactile ESP32-P4 |
 | Licence | GPL-3.0-or-later |
-| Tests | 31 (`ctest`) |
+| Tests | 33 (`ctest`) |
 
 ## 📡 De quoi il s'agit
 

@@ -73,6 +73,8 @@ Settings load() {
     s.edit_timetable = read_number(handle, "edtt", 1, 1) != 0;
     s.edit_multiplex = read_number(handle, "edmux", 1, 1) != 0;
     s.edit_network = read_number(handle, "ednet", 1, 1) != 0;
+    s.edit_analyzer = read_number(handle, "edan", 1, 1) != 0;
+    s.analyzer_screens = read_number(handle, "rfan", 1, 1) != 0;
     nvs_close(handle);
     return s;
 }
@@ -102,6 +104,8 @@ bool save(const Settings& s) {
     ok = nvs_set_i32(handle, "edtt", s.edit_timetable) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "edmux", s.edit_multiplex) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "ednet", s.edit_network) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "edan", s.edit_analyzer) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "rfan", s.analyzer_screens) == ESP_OK && ok;
     ok = nvs_commit(handle) == ESP_OK && ok;
     nvs_close(handle);
     return ok;

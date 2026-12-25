@@ -35,7 +35,7 @@ enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, 
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Edit, EnableEdit };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit };
 
 struct Network {
     std::string ssid;
@@ -159,6 +159,9 @@ struct Actions {
     std::function<void(const NetSettings&)> chain_network;
     // Where the receiver of the analyzer listens; once confirmed, and as write. Reception only.
     std::function<void(const std::string& body)> tune;
+    // Limits or parts of the RF analyzer, by their route; once confirmed. Nothing on the transmitter moves.
+    std::function<void(const std::string& path, const std::string& body)> analyzer;
+    std::function<void(bool on)> set_analyzer_screens;
     // A change of RDS or of the level timetable; once confirmed, and as write.
     std::function<void(const edit::Change&)> edit;
     std::function<void(int what, bool on)> set_editing;  // what may be changed from the screen (Editing)
@@ -188,6 +191,9 @@ public:
     // A part of the FM page (signal, audio, RDS) and of the DAB page (multiplex, services, outputs).
     void show_fm(std::size_t tab);
     void show_dab(std::size_t tab);
+    // The part of the analyzer tab shown: 0 overview, 1 spectrum mask, then for DAB constellation, impulse response,
+    // transmitters and limits; for FM the limits are 2.
+    void show_rf(std::size_t part);
     // The stations (false) or the audio inputs (true) on the page of the stations.
     void show_stations(bool inputs);
     // The multiplex of streaming stations, the third tab of that page.
@@ -304,6 +310,20 @@ private:
     void build_history();
     void build_analyzer(bool dab);
     void build_tuner(bool dab);
+    // The analyzer tab: its parts and what each one draws (ui_rf.cpp).
+    void build_rf(bool dab);
+    static std::string rf_key(const AnalyzerView& a, std::size_t part);
+    bool rf_ready(bool dab);
+    void rf_mask(bool dab);
+    void rf_constellation();
+    void rf_impulse();
+    void rf_transmitters();
+    void rf_limits(bool dab);
+    void rf_check(const rf::Check& check, bool may);
+    void rf_parts(bool dab, bool may);
+    void rf_order(const char* path, const std::string& body);
+    lv_obj_t* rf_card(Text title);
+    void rf_legend(lv_obj_t* parent, std::uint32_t color, Text words);
     void build_notices();
     int watched() const;
     void order_note();
@@ -376,6 +396,8 @@ private:
     std::size_t power_part_ = 0;
     std::size_t fm_tab_ = 0;
     std::size_t dab_tab_ = 0;
+    std::size_t rf_part_ = 0;  // of the analyzer tab
+    std::vector<std::uint16_t> constellation_pixels_;  // of the canvas of the constellation
     std::size_t channel_ = 0;  // of the FM and DAB pages
     std::size_t config_group_ = 0;
     int config_channel_ = 1;
