@@ -1713,7 +1713,6 @@ void Ui::build_system() {
     line(screen, tr(as_int(Text::uptime)), shown_uptime(model_.uptime_s), colors.text);
     line(screen, tr(as_int(Text::memory)), std::to_string(model_.free_kb), colors.text);
     line(screen, tr(as_int(Text::about_link)), std::to_string(model_.dropped_frames), colors.text);
-    build_about();
 
     lv_obj_t* server = card(tr(as_int(Text::nav_server)), colors.border);
     const Details& d = model_.detail;
@@ -1757,7 +1756,7 @@ void Ui::build_system() {
     code_line(guarded);
     button(content_, tr(as_int(Text::setup_title)), [this] { show(Page::Setup); }, colors.surface, colors.text);
 
-    note("Copyright (C) JuanenRac (Electro Hobby 3D)  -  GPL-3.0-or-later", colors.muted);
+    build_about();
     note(tr(as_int(Text::no_transmit)), colors.text);
 }
 
