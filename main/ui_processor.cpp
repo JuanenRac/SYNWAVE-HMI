@@ -101,6 +101,11 @@ void Ui::processor_order(const std::string& path, const std::string& body) {
     protect(Question::Processor);
 }
 
+void Ui::moving(std::function<void()> draw) {
+    draw();
+    live_.push_back(std::move(draw));
+}
+
 void Ui::processor_choose(bool fm, int channel) {
     processor_fm_ = fm;
     processor_channel_ = channel;
@@ -248,7 +253,7 @@ void Ui::processor_meters(const ProcessorUnit& unit) {
             lv_obj_t* said = label(holder, "-", 0, colors.text);
             as_data(said);
             lv_obj_align(said, LV_ALIGN_RIGHT_MID, 0, 0);
-            live_.push_back([bar, said, frame, output, side] {
+            moving([bar, said, frame, output, side] {
                 const ProcessorFrame& f = frame();
                 const std::optional<float>& peak = output ? f.output_peak[side] : f.input_peak[side];
                 const std::optional<float>& rms = output ? f.output_rms[side] : f.input_rms[side];
@@ -311,7 +316,7 @@ void Ui::processor_meters(const ProcessorUnit& unit) {
         lv_obj_t* name = label(drawing, kHz[band], 0, colors.muted);
         as_data(name);
         lv_obj_set_pos(name, x + 20, kSpectrumHeight + 2);
-        live_.push_back([bars, frame, band] {
+        moving([bars, frame, band] {
             const ProcessorFrame& f = frame();
             for (std::size_t side = 0; side < 2; ++side) {
                 const std::vector<float>& values = side == 0 ? f.input_spectrum : f.output_spectrum;
@@ -331,12 +336,21 @@ void Ui::processor_stage(const ProcessorUnit& unit, const ProcessorStage& stage,
     lv_obj_t* box = card(title == Text::count ? stage.id : std::string(tr(as_int(title))), colors.border);
     const std::string id = unit.id;
     const std::string stage_id = stage.id;
-    live_.push_back([this, box, id, stage_id, &colors] {
+    moving([this, box, id, stage_id, &colors] {
         const ProcessorFrame& f = model_.processor.frame;
         const bool works = f.loaded && f.unit == id && f.runs(stage_id);
         lv_obj_set_style_border_color(box, lv_color_hex(works ? colors.ok : colors.border), 0);
     });
     const std::string path = processor_unit_path(unit.id);
+    // a stage with nothing to set says whether it is working
+    if (stage.switch_key.empty() && stage.params.empty()) {
+        lv_obj_t* said = label(box, "", 0, colors.muted);
+        live(said, [this, id, stage_id, &colors] {
+            const ProcessorFrame& f = model_.processor.frame;
+            const bool works = f.loaded && f.unit == id && f.runs(stage_id);
+            return std::make_pair(std::string(tr(as_int(works ? Text::ed_on : Text::ed_off))), works ? colors.ok : colors.muted);
+        });
+    }
     if (const ProcessorValue* value = stage.switch_key.empty() ? nullptr : unit.value(stage.switch_key)) {
         const std::string key = value->key;
         switch_row(box, title == Text::count ? stage.id : std::string(tr(as_int(title))), value->on, may,

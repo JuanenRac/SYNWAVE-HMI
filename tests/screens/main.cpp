@@ -7,6 +7,7 @@
 //   synwave_screens OUTPUT_DIR
 // Every page in the eight languages with the main theme, and the status and settings pages in every theme. A letter without
 // glyph or a text that does not fit in its box fails.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -277,7 +278,13 @@ void draw_processor(Ui& ui, const Model& base, const std::string& out, const std
         lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), at, LV_ANIM_OFF);
         save(out, name);
     };
+    // the page keeps the processor last chosen: with only FM in the answer it starts there
+    Model fm = m;
+    fm.processor.units.erase(std::remove_if(fm.processor.units.begin(), fm.processor.units.end(),
+                                            [](const ProcessorUnit& unit) { return !unit.fm; }),
+                             fm.processor.units.end());
     ui.show(Page::Processor);
+    ui.update(fm);
     ui.update(m);
     save(out, head + "processor");
     end(head + "processor-middle", 440);

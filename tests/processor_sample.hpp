@@ -18,7 +18,7 @@ inline std::string view() {
 
 inline std::string meters_fm() {
     std::string out;
-    out += R"json({"status":"ok","data":{"unit":"fm:1","active":["agc","multiband","preemphasis","limiter"],"input":{"peak_dbfs":[-9.2,-10.1],"rms_dbfs":[-19.5,-20.3]},"output":{"peak_dbfs":[-1.4,-1.8],"rms_dbfs":[-12.6,-13.1]},"loudness":{"momentary_lufs":-15.4,"short_lufs":-16.1,"integrated_lufs":-16.8},"reduction":{"agc_gain_db":2.3,"band_reduction_db":[3.1,2.4,1.8,1.2,0.6],"limiter_reduction_db":1.5,"leveller_gain_db":null},"spectrum":{"bands_hz":[31,63,125,250,500,1000,2000,4000,8000,16000],"input_db":[-30,-22,-18,-20,-23,-25,-27,-30,-36,-44],"output_db":[-32,-15,-11,-13,-16,-16,-15,-14,-16,-22]},"mpx":{"deviation_peak_hz":68400,"limit_hz":75000,"pilot_hz":6750,"power_dbr":-0.6}}})json";
+    out += R"json({"status":"ok","data":{"unit":"fm:1","active":["agc","multiband","limiter"],"input":{"peak_dbfs":[-9.2,-10.1],"rms_dbfs":[-19.5,-20.3]},"output":{"peak_dbfs":[-1.4,-1.8],"rms_dbfs":[-12.6,-13.1]},"loudness":{"momentary_lufs":-15.4,"short_lufs":-16.1,"integrated_lufs":-16.8},"reduction":{"agc_gain_db":2.3,"band_reduction_db":[3.1,2.4,1.8,1.2,0.6],"limiter_reduction_db":1.5,"leveller_gain_db":null},"spectrum":{"bands_hz":[31,63,125,250,500,1000,2000,4000,8000,16000],"input_db":[-30,-22,-18,-20,-23,-25,-27,-30,-36,-44],"output_db":[-32,-15,-11,-13,-16,-16,-15,-14,-16,-22]},"mpx":{"deviation_peak_hz":68400,"limit_hz":75000,"pilot_hz":6750,"power_dbr":-0.6}}})json";
     return out;
 }
 

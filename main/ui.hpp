@@ -286,6 +286,7 @@ private:
     void processor_choose(bool fm, int channel);
     void processor_order(const std::string& path, const std::string& body);
     std::string processor_key() const;
+    void moving(std::function<void()> draw);  // drawn now and with every reading
     std::vector<Field> config_fields() const;
     void submit_setting(const Field& field, const std::string& typed);
     void wave_tabs(const std::vector<Text>& names, std::size_t shown, std::function<void(std::size_t)> open);
