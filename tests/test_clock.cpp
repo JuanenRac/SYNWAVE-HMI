@@ -38,6 +38,9 @@ int main() {
     const ClockView lost = parse_clock("{\"synced\":false,\"source\":null,\"utc_ms\":null,\"offset_minutes\":0}", 0);
     check(lost.valid && !lost.synced && clock_minute(lost, 0) == -1, "no time is made up");
     check(!parse_clock("", 0).valid && !parse_clock("{\"code\":\"NOT_FOUND\"}", 0).valid, "a server without a clock");
+    // the time of a computer that has not synchronised it is shown, and said to be so
+    const ClockView own = parse_clock("{\"synced\":false,\"source\":\"system\",\"utc_ms\":1780309800000,\"offset_minutes\":0,\"internet\":false}", 0);
+    check(!own.synced && !own.internet && clock_words(clock_minute(own, 0)) == "10:30", "the time of the computer");
     check(clock_words(-1).empty(), "nothing is written without a time");
 
     const auto zones = parse_zones("{\"zones\":[\"UTC\",\"Europe/Madrid\",\"Europe/Paris\",\"America/Argentina/Salta\",4]}");

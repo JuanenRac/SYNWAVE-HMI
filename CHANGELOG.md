@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Clock: the source of the time is chosen, internet (NTP) or the time of the computer, which is shown with a small sign when the computer has not synchronised it.
+
 ## [0.1.0] - Every page over the USB link, the clock, the audio processor and listening, memory card and phone pairing
 
 - Clock in the top right corner, in the time zone chosen on the screen (IANA zones, summer time followed; the zone of the computer as shipped), with internet time on or off and its time server. The computer gives the time over the link; with no time that can be trusted the screen shows a sign instead of a time.

@@ -145,7 +145,7 @@ With the screen on the USB link to a computer running `hmi-bridge` with phones s
 
 ## Clock
 
-The time stands in the top right corner of every page. The screen has no clock source of its own: it reads `GET /api/v1/time` of the server every 30 s and counts on in between. When the server has no time it can trust, or has not answered for 150 s, a warning sign stands there instead: no time is made up.
+The time stands in the top right corner of every page. The screen has no clock source of its own: it reads `GET /api/v1/time` of the server every 30 s and counts on in between. The source is chosen: internet (NTP), or the time of the computer as it is, which works with no internet. A time of the computer that it has not synchronised is shown with a small warning sign. When the server gives no time, or has not answered for 150 s, a sign stands there instead: no time is made up.
 
-Touching the corner opens the time zone (the region, then the place; the first choice is the zone of the computer), the internet time of the server and its time server (`POST /api/v1/time`). Where a technician code is set it is asked first; where the server asks for a person, only one signed in changes anything. The server keeps the settings. It does not set the clock of the computer.
+Touching the corner opens the time zone (the region, then the place; the first choice is the zone of the computer), the source of the time and the time server (`POST /api/v1/time`). Where a technician code is set it is asked first; where the server asks for a person, only one signed in changes anything. The server keeps the settings. It does not set the clock of the computer.
 

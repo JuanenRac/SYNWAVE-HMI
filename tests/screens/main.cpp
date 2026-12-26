@@ -613,6 +613,13 @@ void draw_clock(Ui& ui, const Model& base, const std::string& out, const std::st
     ui.clock_window();
     save(out, head + "clock-unsynced");
     ui.close_phones();
+    m.clock.internet = false;  // the time of a computer that has not synchronised it
+    m.clock_minute = 12 * 60 + 30;
+    ui.update(m);
+    save(out, head + "clock-computer");
+    ui.clock_window();
+    save(out, head + "clock-computer-window");
+    ui.close_phones();
 }
 
 // Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.
