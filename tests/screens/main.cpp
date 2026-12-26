@@ -1293,6 +1293,34 @@ int main(int argc, char** argv) {
             save(out, "theme" + std::to_string(i) + "_" + pages[static_cast<int>(page)]);
         }
     }
+    // a finger held on a sign shows its words and gives no order; a touch gives it
+    {
+        ui.show(Page::Update);
+        Model m = sample();
+        ui.update(m);
+        std::vector<lv_obj_t*> buttons;
+        collect_buttons(lv_obj_get_child(lv_screen_active(), 2), buttons);
+        int signs = 0;
+        for (lv_obj_t* one : buttons) {
+            if (lv_obj_get_child_count(one) == 2 && lv_obj_has_flag(lv_obj_get_child(one, 0), LV_OBJ_FLAG_HIDDEN)) {
+                const std::uint32_t before = lv_obj_get_child_count(lv_layer_top());
+                lv_obj_send_event(one, LV_EVENT_LONG_PRESSED, nullptr);
+                if (lv_obj_get_child_count(lv_layer_top()) != before + 1) {
+                    std::fprintf(stderr, "a finger held on a sign does not show its words\n");
+                    ++g_failures;
+                }
+                save(out, "sign-words");
+                lv_obj_send_event(one, LV_EVENT_RELEASED, nullptr);
+                lv_timer_handler();
+                ++signs;
+                break;
+            }
+        }
+        if (signs == 0) {
+            std::fprintf(stderr, "no sign on the update page\n");
+            ++g_failures;
+        }
+    }
     std::printf("SCREENS=%s pictures=%d\n", g_failures == 0 ? "PASS" : "FAIL", g_pictures);
     return g_failures == 0 ? 0 : 1;
 }
