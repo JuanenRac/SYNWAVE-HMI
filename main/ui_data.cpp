@@ -1178,11 +1178,11 @@ void Ui::build_alarms() {
         lv_obj_t* box = card("", a.active ? severity_color(colors, a.severity) : colors.border);
         const std::string severity = server_word(a.severity, model_.settings.language);
         lv_obj_t* head = row(box);
-        alarm_link(head, a);
         as_data(label(head, a.code, 0, colors.text));
         label(head, severity.empty() ? a.severity : severity, 0,
               severity_color(colors, a.severity) == colors.border ? colors.muted : severity_color(colors, a.severity));
         as_data(label(head, a.source, 0, colors.muted));
+        alarm_link(head, a);
         std::string state = tr(as_int(a.active ? Text::al_active : Text::al_closed));
         if (a.latched) {
             state += std::string("  -  ") + tr(as_int(Text::al_latched));

@@ -691,7 +691,7 @@ void Ui::menu_item(lv_obj_t* menu, Page page) {
     lv_obj_set_size(item, LV_PCT(100), 100);
     lv_obj_set_style_shadow_width(item, 0, 0);
     lv_obj_set_style_radius(item, 14, 0);
-    lv_obj_set_style_pad_all(item, 2, 0);
+    lv_obj_set_style_pad_all(item, 0, 0);
     lv_obj_set_style_pad_row(item, 8, 0);
     lv_obj_set_style_bg_color(item, lv_color_hex(colors.surface), 0);
     lv_obj_set_style_border_width(item, here ? 3 : 1, 0);
@@ -707,6 +707,7 @@ void Ui::menu_item(lv_obj_t* menu, Page page) {
     lv_label_set_long_mode(words, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(words, LV_PCT(100));
     lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_letter_space(words, -1, 0);
     bind(item, LV_EVENT_CLICKED, [this, page](lv_obj_t*) {
         status_all_ = false;
         show(page);
@@ -726,6 +727,7 @@ void Ui::build_menu(lv_obj_t* screen) {
     lv_obj_set_style_border_side(menu, LV_BORDER_SIDE_RIGHT, 0);
     lv_obj_set_style_border_color(menu, lv_color_hex(colors.border), 0);
     lv_obj_set_style_pad_all(menu, 8, 0);
+    lv_obj_set_style_pad_hor(menu, 5, 0);
     lv_obj_set_style_pad_row(menu, 7, 0);
     lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
@@ -1121,6 +1123,9 @@ void Ui::build_page() {
         case Page::Rf:
         case Page::Maintenance: build_group(page_); break;
         case Page::About: build_about(); break;
+    }
+    if (page_ != Page::Status) {
+        lv_obj_set_style_pad_bottom(content_, 36, 0);  // room for the notice of the corner
     }
     key_ = page_key();
     lv_obj_update_layout(content_);

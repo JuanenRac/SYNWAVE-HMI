@@ -483,6 +483,7 @@ void Ui::build_signal() {
     static const lv_point_precise_t kLowJoin[] = {{327, 320}, {343, 320}, {343, 225}, {358, 225}};
     // without the multiplex the stations and inputs go straight to the transmitter
     static const lv_point_precise_t kStraight[] = {{148, 320}, {343, 320}, {343, 225}, {358, 225}};
+    static const lv_point_precise_t kUnder[] = {{148, 320}, {163, 320}, {163, 416}, {343, 416}, {343, 225}, {358, 225}};
     static const lv_point_precise_t kToPower[] = {{506, 210}, {537, 210}};
     static const lv_point_precise_t kToAir[] = {{685, 210}, {716, 210}};
     const auto wire = [board](const lv_point_precise_t* points, std::uint32_t count, std::uint32_t color) {
@@ -500,6 +501,8 @@ void Ui::build_signal() {
     if (dab_offer == Offer::Shown) {
         wire(kLowIn, 2, colors.border);
         wire(kLowJoin, 4, air);
+    } else if (dab_offer == Offer::Unavailable) {
+        wire(kUnder, 6, air);
     } else {
         wire(kStraight, 4, air);
     }
@@ -604,7 +607,8 @@ void Ui::build_about() {
     line(project, tr(as_int(Text::version)), model_.version, colors.text);
     line(project, tr(as_int(Text::ab_license)), "GPL-3.0-or-later", colors.text);
     line(project, tr(as_int(Text::ab_author)), "JuanenRac (Electro Hobby 3D)", colors.text);
-    line(project, tr(as_int(Text::ab_source)), "github.com/JuanenRac/SYNWAVE-HMI", colors.text);
+    label(project, tr(as_int(Text::ab_source)), 0, colors.muted);
+    label(project, "github.com/JuanenRac/SYNWAVE-HMI", 0, colors.text);
 
     const Details& d = model_.detail;
     lv_obj_t* equipment = card(tr(as_int(Text::nav_config)), colors.border);
