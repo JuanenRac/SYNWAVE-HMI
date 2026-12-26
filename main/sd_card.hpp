@@ -14,7 +14,7 @@
 
 namespace synwave::hmi::sdcard {
 
-enum class Open { Ok, NoCard, Unreadable };
+enum class Open { Ok, NoCard, Format, Unreadable };
 
 // Mounts the card, runs `use` with the folder it is mounted on and releases it. It blocks for seconds: never call it
 // from the task that draws. One call at a time.

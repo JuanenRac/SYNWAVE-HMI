@@ -484,7 +484,7 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
     }
     const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 || watched == 9 ? kNoticesMs : (watched == 8 || watched == 12 ? kStreamsMs : (watched >= 10 && watched != 16 ? kEditMs : kAnalyzerMs)));
     const std::uint64_t now = now_ms();
-    if (watched < 4 || (watched == last.watched && generation == last.generation && (watched != 4 || ask_for == last.asked) &&
+    if (watched < 4 || watched == 30 || (watched == last.watched && generation == last.generation && (watched != 4 || ask_for == last.asked) &&
                         now - last.at < every)) {
         return;
     }
@@ -1103,8 +1103,14 @@ void run(void*) {
         if ((watched == 3 || watched == 11 || watched == 13) && !alarms.empty()) {
             detail.equipment = parse_settings(ask(s, "/api/v1/settings", nullptr, 200));
         }
-        if (watched == 13 && !alarms.empty()) {
+        if ((watched == 13 || watched == 30) && !alarms.empty()) {
             detail.outputs = parse_outputs(ask(s, "/api/v1/outputs", nullptr, 200));
+        }
+        // the path of the signal names RDS2 when its carriers are on
+        if (watched == 30 && !alarms.empty()) {
+            const edit::RdsDoc doc = edit::parse_rds(ask(s, "/api/v1/rds", nullptr, 200));
+            const edit::Value* plan = doc.settings.find("rds2");
+            detail.rds2_on = plan != nullptr && edit::flag(*plan, "on");
         }
         detail.server_version = version;
         if (!alarms.empty()) {

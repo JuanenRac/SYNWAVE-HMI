@@ -13,6 +13,7 @@
 #include <string>
 #include <utility>
 
+#include "logo/rds_logo.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
 
@@ -169,7 +170,8 @@ void Ui::build_rds() {
     const Palette& colors = theme(model_.settings.theme);
     constexpr Text kProfileNames[kRds2Profile] = {Text::prof_basic, Text::prof_intermediate, Text::prof_advanced, Text::prof_complete};
     lv_obj_t* profiles = row(content_);
-    label(profiles, tr(as_int(Text::prof_title)), 0, colors.muted);
+    lv_obj_t* symbol = lv_image_create(profiles);
+    lv_image_set_src(symbol, logo::rds());
     for (int i = 0; i < kRdsProfileCount; ++i) {
         edit_button(profiles, i == kRds2Profile ? "RDS2" : tr(as_int(kProfileNames[i])), true,
                     [this, i] {

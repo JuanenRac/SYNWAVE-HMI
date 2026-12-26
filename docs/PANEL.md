@@ -149,3 +149,24 @@ The time stands in the top right corner of every page. The screen has no clock s
 
 Touching the corner opens the time zone (the region, then the place; the first choice is the zone of the computer), the source of the time and the time server (`POST /api/v1/time`). Where a technician code is set it is asked first; where the server asks for a person, only one signed in changes anything. The server keeps the settings. It does not set the clock of the computer.
 
+
+## What the screen changes, beside SYNWAVE-STUDIO
+
+The screen on its cable and Studio are clients of the same server. With signing in by PIN off (as shipped) the screen asks for no user nor PIN.
+
+| What is programmed | Screen | Studio |
+|---|---|---|
+| FM frequency, level, deviation, stereo, pilot, pre-emphasis, limiter, sound sources and input levels | Yes (Settings of the equipment) | Yes |
+| RDS data, names, messages, timetable, sources and the RDS2 plan | Yes | Yes |
+| DAB blocks, levels, SFN, ETI and EDI outputs | Yes (Settings of the equipment) | Yes |
+| DAB ensemble, stations, their order, network, switches, levelling and saved set-ups | Yes | Yes |
+| DAB multiplex: apply | Yes | Yes |
+| Emergency warning, audio processor, output level timetable | Yes | Yes |
+| Tuner and analyzer limits, time and time zone | Yes | Yes |
+| DAB multiplex: put back the previous one | No | Yes |
+| Live orders to the DAB multiplexer (label, programme type, announcements, input, destination, reload) | No | Yes |
+| The single weekly grid; forcing and releasing a programme by hand | No | Yes |
+| RDS traffic announcement order, trying an RDS source | No | Yes |
+| Deleting a processor preset | No | Yes |
+| Station logos and emergency sound files (they need a file) | No | Yes |
+| Accounts, roles, backups, nodes, recorder, phones, server settings | No | Yes |

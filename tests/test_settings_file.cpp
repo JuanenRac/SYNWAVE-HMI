@@ -229,9 +229,17 @@ void writing() {
     clean();
 }
 
+// no answer, a format that is not read, a card that fails: each is said apart
+void mount_faults() {
+    CHECK(card::mount_fault(0x107) == card::MountFault::NoCard && card::mount_fault(0x105) == card::MountFault::NoCard);
+    CHECK(card::mount_fault(-1) == card::MountFault::Format);
+    CHECK(card::mount_fault(0x109) == card::MountFault::Unreadable);
+}
+
 }  // namespace
 
 int main() {
+    mount_faults();
     cryptography();
     without_passphrase();
     secrets_stay_at_home();
