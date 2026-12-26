@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - Audio processor page, opened from Signal: FM and DAB apart, one unit for each channel, with the name of the processor being changed, on and off, bypass, presets (FM, saving the settings under a name), input and output meters, loudness, gain reduction, spectrum, MPX and the settings of each stage; a stage is marked only while it changes the sound. Every change is confirmed and needs the permission to change the programme. Works over the USB link and the network. Simulation only: the settings are not sent to the processor yet.
+- Top bar: the text of the link is an icon (USB or network) in the colour of its state, and the request to mute is a large crossed speaker that fills in once the RF is silenced; it still asks first. Simulator pictures only.
 - Every page works over the USB cable to the compute module, reading and writing, with the permissions, PIN sign in and confirmations of the server, and the level meters live. No server address nor access token is asked for while the data source is the USB link, and pages without data say why. Needs `hmi-bridge` of SYNWAVE-SERVER with `SYNWAVE_HMI_API=1`. Tests on a PC only.
 - The port has its own task, with larger buffers, so that long answers are not lost while the screen draws.
 - About: the equipment card shows every line (power model, server, server version, health); without a value, a dash and why.

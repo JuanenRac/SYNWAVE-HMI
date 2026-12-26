@@ -633,8 +633,17 @@ void Ui::rebuild() {
     lv_obj_set_style_radius(state_dot_, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(state_dot_, LV_OPA_COVER, 0);
     state_label_ = label(state_chip_, "", 0, colors.text);
-    link_label_ = label(bar, "", 0, colors.muted);
-    lv_obj_set_style_text_align(link_label_, LV_TEXT_ALIGN_RIGHT, 0);
+    // the link to the data is an icon in the colour of how it is; touching it opens the page that says it in words
+    link_button_ = button(
+        bar, LV_SYMBOL_USB,
+        [this] {
+            show(Page::Network);
+            show_server(true);
+        },
+        colors.surface, colors.muted);
+    lv_obj_set_style_pad_all(link_button_, 0, 0);
+    lv_obj_set_size(link_button_, 64, 44);
+    lv_obj_set_style_text_font(lv_obj_get_child(link_button_, 0), &lv_font_montserrat_32, 0);
     // stop and mute are on every page, apart from the rest; neither starts anything, and both ask first
     const auto order = [this, bar](Text words, Question question, std::uint32_t fill, std::uint32_t ink) {
         lv_obj_t* item = button(bar, tr(as_int(words)), [this, question] { ask(question); }, fill, ink);
@@ -645,7 +654,11 @@ void Ui::rebuild() {
         lv_obj_set_height(item, 44);
         return item;
     };
-    mute_bar_ = order(Text::mute_btn, Question::Mute, colors.surface, colors.text);
+    // silencing the RF is a crossed speaker, large enough to hit; it asks before doing anything
+    mute_bar_ = button(bar, LV_SYMBOL_MUTE, [this] { ask(Question::Mute); }, colors.surface, colors.text);
+    lv_obj_set_style_pad_all(mute_bar_, 0, 0);
+    lv_obj_set_size(mute_bar_, 96, 48);
+    lv_obj_set_style_text_font(lv_obj_get_child(mute_bar_, 0), &lv_font_montserrat_32, 0);
     lv_obj_set_style_border_width(mute_bar_, 2, 0);
     lv_obj_set_style_border_color(mute_bar_, lv_color_hex(colors.accent), 0);
     lv_obj_align(mute_bar_, LV_ALIGN_RIGHT_MID, -12, 0);
@@ -745,9 +758,19 @@ void Ui::build_menu(lv_obj_t* screen) {
 
 void Ui::show_link() {
     const Palette& colors = theme(model_.settings.theme);
-    const std::string source = tr(as_int(model_.settings.source == Source::Usb ? Text::src_usb : Text::src_net));
-    lv_label_set_text(link_label_, (source + "\n" + tr(as_int(model_.linked ? Text::link_ok : Text::link_none))).c_str());
-    lv_obj_set_style_text_color(link_label_, lv_color_hex(model_.linked ? colors.muted : colors.warning), 0);
+    // green: data arrives; amber: the other end is there and data is missing; red: there is nobody at the other end
+    const bool usb = model_.settings.source == Source::Usb;
+    const bool missing = model_.why == LinkWhy::Waiting || (usb && model_.linked && model_.why != LinkWhy::None);
+    const std::uint32_t tone = missing ? colors.warning : (model_.linked ? colors.ok : colors.danger);
+    lv_obj_t* link_icon = lv_obj_get_child(link_button_, 0);
+    lv_label_set_text(link_icon, usb ? LV_SYMBOL_USB : LV_SYMBOL_WIFI);
+    lv_obj_set_style_text_color(link_icon, lv_color_hex(tone), 0);
+    lv_obj_set_style_border_color(link_button_, lv_color_hex(tone), 0);
+    // filled once the RF is said to be silenced
+    const bool silenced = model_.state == EquipmentState::RfMuted || model_.mute == NetMute::Confirmed;
+    lv_obj_set_style_bg_color(mute_bar_, lv_color_hex(silenced ? colors.warning : colors.surface), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(mute_bar_, 0), lv_color_hex(silenced ? colors.background : colors.text), 0);
+    lv_obj_set_style_border_color(mute_bar_, lv_color_hex(silenced || model_.mute == NetMute::Pending ? colors.warning : colors.accent), 0);
     const auto state = state_of(model_.state, colors);
     lv_label_set_text(state_label_, tr(as_int(state.first)));
     lv_obj_set_style_bg_color(state_dot_, lv_color_hex(state.second), 0);
@@ -761,7 +784,7 @@ void Ui::show_link() {
     lv_obj_update_layout(mute_bar_);
     lv_obj_align_to(stop_bar_, mute_bar_, LV_ALIGN_OUT_LEFT_MID, -14, 0);
     const int taken = 12 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
-    lv_obj_align(link_label_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
+    lv_obj_align(link_button_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
     const Model& m = model_;
     if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get(), &m.processor)) {
         lv_obj_remove_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
@@ -1235,6 +1258,12 @@ void Ui::build_server() {
     const Palette& colors = theme(model_.settings.theme);
     // a certificate waiting to be compared has the page to itself, with its two answers in sight
     const bool usb = model_.settings.source == Source::Usb;
+    // the words of the icon on the bar
+    if (model_.pairing != PairPhase::Found || usb) {
+        label(content_,
+              std::string(tr(as_int(usb ? Text::src_usb : Text::src_net))) + ": " + tr(as_int(model_.linked ? Text::link_ok : Text::link_none)),
+              1, model_.linked ? colors.ok : colors.warning);
+    }
     if (!usb && model_.pairing == PairPhase::Found && is_https(model_.settings.server_url)) {
         build_pairing();
         return;
