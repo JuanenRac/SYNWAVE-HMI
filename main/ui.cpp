@@ -791,7 +791,7 @@ std::string Ui::page_key() const {
             add(std::to_string(m.modes) + std::to_string(m.settings.menu_all) + shape_of(m.profile.get()));
             break;
         case Page::About:
-            add(shape_of(m.profile.get()));
+            add(shape_of(m.profile.get()) + (m.profile == nullptr ? std::string() : m.profile->power_model.id + m.profile->dac_module));
             add(m.version + std::to_string(m.server_set) + std::to_string(m.detail.valid) + std::to_string(m.uptime_s / 60));
             add(m.detail.health + m.detail.server_version + m.settings.server_url +
                 std::to_string(static_cast<int>(m.settings.source)));
@@ -1223,7 +1223,8 @@ void Ui::build_wifi() {
 void Ui::build_server() {
     const Palette& colors = theme(model_.settings.theme);
     // a certificate waiting to be compared has the page to itself, with its two answers in sight
-    if (model_.pairing == PairPhase::Found && is_https(model_.settings.server_url)) {
+    const bool usb = model_.settings.source == Source::Usb;
+    if (!usb && model_.pairing == PairPhase::Found && is_https(model_.settings.server_url)) {
         build_pairing();
         return;
     }
@@ -1241,6 +1242,12 @@ void Ui::build_server() {
         button(sources, tr(as_int(source == Source::Usb ? Text::src_usb : Text::src_net)),
                [this, source] { actions_.set_source(source); }, here ? colors.accent : colors.surface,
                here ? colors.on_accent : colors.text);
+    }
+    if (usb) {
+        lv_obj_t* none = label(content_, tr(as_int(Text::usb_no_address)), 0, colors.muted);
+        lv_label_set_long_mode(none, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(none, LV_PCT(100));
+        return;
     }
     label(content_, tr(as_int(Text::server_url)), 0, colors.muted);
     url_field_ = field(content_, model_.settings.server_url, false, kMaxServerUrl);

@@ -624,17 +624,26 @@ void Ui::build_about() {
     const bool dab_made = factory_has(made, Page::Dab);
     line(equipment, tr(as_int(Text::fac_purpose)), fm_made && dab_made ? "FM + DAB" : (fm_made ? "FM" : (dab_made ? "DAB" : "-")),
          colors.text);
-    std::string power = made == nullptr || made->power_model.id.empty() ? std::string("-") : made->power_model.id;
+    // every line says something: without a value, a dash and why
+    const auto without = [this](Text why) { return std::string("-  (") + tr(as_int(why)) + ")"; };
+    const bool answered = model_.server_set && d.valid;
+    const Text silent = Text::no_answer;
+    std::string power = made != nullptr && !made->power_model.id.empty() ? made->power_model.id
+                        : without(answered ? Text::fac_unset : silent);
     if (made != nullptr && !made->dac_module.empty()) {
         power += "  (DAC " + made->dac_module + ")";
     }
     line(equipment, tr(as_int(Text::fac_model)), power, colors.text);
     line(equipment, tr(as_int(Text::data_source)),
          tr(as_int(model_.settings.source == Source::Usb ? Text::src_usb : Text::src_net)), colors.text);
-    line(equipment, tr(as_int(Text::nav_server)), model_.settings.server_url.empty() ? "-" : model_.settings.server_url, colors.text);
-    const bool answered = model_.server_set && d.valid;
-    line(equipment, tr(as_int(Text::server_version)), answered && !d.server_version.empty() ? d.server_version : "-", colors.text);
-    line(equipment, tr(as_int(Text::health)), answered && !d.health.empty() ? d.health : "-", colors.text);
+    const std::string server = model_.settings.source == Source::Usb
+                                   ? std::string("SYNWAVE-SERVER (USB)")
+                                   : (model_.settings.server_url.empty() ? without(Text::why_no_server) : model_.settings.server_url);
+    line(equipment, tr(as_int(Text::nav_server)), server, colors.text);
+    line(equipment, tr(as_int(Text::server_version)),
+         answered && !d.server_version.empty() ? d.server_version : without(answered ? Text::not_reported : silent), colors.text);
+    line(equipment, tr(as_int(Text::health)), answered && !d.health.empty() ? d.health : without(answered ? Text::not_reported : silent),
+         colors.text);
     line(equipment, tr(as_int(Text::uptime)), shown_uptime(model_.uptime_s), colors.text);
 
     lv_obj_t* pair = row(content_);

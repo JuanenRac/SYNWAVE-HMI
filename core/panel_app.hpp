@@ -21,7 +21,7 @@ public:
     virtual ~SerialPort() = default;
     // Waits `wait_ms` at most for bytes; returns how many were read, 0 when there is none.
     virtual std::size_t read(char* data, std::size_t size, std::uint32_t wait_ms) = 0;
-    // Takes everything or nothing and never waits: without a reader the bytes are dropped.
+    // Writes all of it, waiting a moment for room at most: without a reader the bytes are dropped.
     virtual bool write(std::string_view data) = 0;
 };
 
