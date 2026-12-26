@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -37,6 +38,9 @@ public:
             last_heard_ms_ = now_ms;
             switch (frame.type) {
                 case MessageType::HelloAck:
+                    if (other_) {
+                        other_(frame, now_ms);
+                    }
                     greeted_ = true;
                     peer_version_ = frame.version;
                     if (wanted_ != ListKind::None) {
@@ -61,9 +65,24 @@ public:
                     config(frame.payload);
                     break;
                 default:
+                    // the messages of the paired phones go to whoever carries them
+                    if (other_) {
+                        other_(frame, now_ms);
+                    }
                     break;
             }
         }
+    }
+
+    // Where the greeting of the computer and the messages this class does not know go.
+    void on_other(std::function<void(const Frame&, std::uint64_t)> other) { other_ = std::move(other); }
+
+    // The bytes of one more message of this end, with its own place in the count.
+    std::string encoded(MessageType type, std::uint32_t command_id, std::string payload) {
+        Frame frame = make(type);
+        frame.command_id = command_id;
+        frame.payload = std::move(payload);
+        return encode_frame(frame);
     }
 
     // Call often. Returns the bytes to write to the port.
@@ -247,6 +266,7 @@ private:
     }
 
     FrameReader reader_;
+    std::function<void(const Frame&, std::uint64_t)> other_;
     std::string out_;
     std::optional<StateReport> report_;
     std::string mute_reason_;

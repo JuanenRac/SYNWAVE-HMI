@@ -34,6 +34,7 @@ Little-endian, COBS encoded, frames separated by a `00` byte. Anything that does
 | `PAGE` | 10 | module to display | `list`, `offset`, `total` and `rows`, or `list` and `"error":"unavailable"` |
 | `CONFIG` | 11 | module to display, answered by the display | settings of the display; answer `{"version":1,"crc":N,"applied":true}` |
 | `LED_STATE` | 12 | display to module | `state`, `color`, `brightness`, `current_ma`, `driver`; every second, only when asked |
+| `PHONE_ASK` ... `PHONE_CLOSE` | 36 to 40 | both | paired phones: the pairing window, the list and the bytes of each phone. Offered when `HELLO_ACK` says `"phone":1`; defined in `docs/PHONE_LINK.md` of SYNWAVE-CORE and served by `hmi-bridge` of SYNWAVE-SERVER (`synwave-hmi-link` does not offer them) |
 
 The lists are `stations`, `inputs` and `alarms`, read from the server with the read-only token of the service; there is no list of users or of the audit. A row holds `id`, `title`, `text`, `state`, `chosen` and `level` (0, 1 warning, 2 bad). A `PAGE_REQ` without an answer in 2 s is shown as not available, never as an empty list; the display reads an open list again every 5 s. Both ends drop a message type they do not know.
 

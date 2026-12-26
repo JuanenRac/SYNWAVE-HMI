@@ -29,6 +29,8 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=24576
 
 # The screen (LVGL 9): 16 bits, its memory from the external RAM first (main/board.c).
 CONFIG_LV_COLOR_DEPTH_16=y
+# the QR of the pairing of phones
+CONFIG_LV_USE_QRCODE=y
 CONFIG_LV_USE_CUSTOM_MALLOC=y
 CONFIG_LV_FONT_MONTSERRAT_14=y
 CONFIG_LV_FONT_MONTSERRAT_24=y

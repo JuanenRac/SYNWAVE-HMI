@@ -4,6 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // See ui.hpp. Layout for 1024 x 600: a bar on top, the pages on the left and the page on the right.
+#include "phone_text.hpp"
 #include "ui.hpp"
 
 #include <utility>
@@ -229,6 +230,8 @@ void Ui::close_dialog() {
         dialog_keys_ = nullptr;
         dialog_live_.clear();
     }
+    phone_shown_.clear();
+    phone_left_ = nullptr;
 }
 
 void Ui::ask_code(Question next) { keypad(false, next); }
@@ -371,13 +374,14 @@ void Ui::ask(Question question) {
         case Question::EwsStart: words = Text::ews_q_launch; break;
         case Question::EwsStop: words = Text::ews_q_end; break;
         case Question::EwsAllow: words = Text::ews_q_allow; break;
+        case Question::Phones: break;  // its own words, below
         case Question::Write:
             words = pending_key_.empty()                ? Text::cfg_rollback_q
                     : pending_apply_ == Apply::LiveGap ? Text::cfg_apply_gap_q
                                                        : Text::cfg_apply_q;
             break;
     }
-    std::string asked_words = tr(as_int(words));
+    std::string asked_words = question == Question::Phones ? phone_text(PhoneText::question, model_.settings.language) : tr(as_int(words));
     if (question == Question::ClearFault || question == Question::Arm) {
         asked_words += "\n" + pending_literal_;  // the alarm that would be cleared, or where it would go
     }
@@ -394,6 +398,7 @@ void Ui::ask(Question question) {
             close_dialog();
             switch (question) {
                 case Question::Mute: actions_.mute(); break;
+                case Question::Phones: phone_window(); break;
                 case Question::Stop: actions_.stop(); break;
                 case Question::RenewHoldover: actions_.renew_holdover(); break;
                 case Question::Install: actions_.install_update(); break;
@@ -1068,6 +1073,7 @@ void Ui::update(const Model& model) {
     // never under a person who is typing
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
     refresh_live();
+    phone_refresh();
     // nor under a question: its buttons belong to the page
     if (!typing && !holding_ && dialog_ == nullptr && page_key() != key_) {
         build_page();
@@ -1365,6 +1371,18 @@ void Ui::build_settings() {
         }
     });
     build_editing_switches();
+    // offered by the computer on the cable; the technician code comes first where one is set
+    if (model_.phone.offered) {
+        button(content_, phone_text(PhoneText::title, model_.settings.language),
+               [this] {
+                   if (model_.code_set) {
+                       ask_code(Question::Phones);
+                   } else {
+                       phone_window();
+                   }
+               },
+               colors.surface, colors.text);
+    }
     label(content_, tr(as_int(Text::brightness)), 1, colors.text);
     lv_obj_t* slider = lv_slider_create(content_);
     lv_obj_set_width(slider, LV_PCT(90));

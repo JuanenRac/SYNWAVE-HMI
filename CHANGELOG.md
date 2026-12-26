@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Pairing of phones over the Wi-Fi of the display, off as shipped: a Phones page in the settings (with the technician code where one is set) switches the access on, shows a QR that pairs one phone during two minutes and lists the paired phones, each removable. The screen only carries the encrypted bytes between the phone and the computer over the USB link (messages 36 to 40) and keeps no key; needs `hmi-bridge` of SYNWAVE-SERVER with phones switched on, and a compatible firmware in the ESP32-C6. Eight languages. Host tests and simulator pictures only; not tried on a display, a radio or a phone.
+
 ## [0.0.9] - Animated splash, visual menu, factory mode and a fix of a boot loop
 
 - The splash is the animated SYNWAVE logo, drawn in layers: flowing lines, radio arcs, glow, pulse of the ring and shine over the name, with the loading bar below. It looks the same with every theme and stays at least 3 s. About shows the logo as a badge. The layers are kept compressed in the program and unpacked into the external RAM. Simulator pictures only; not tried on a display.

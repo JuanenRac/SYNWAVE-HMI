@@ -138,3 +138,8 @@ add_test(NAME test_live_levels COMMAND test_live_levels)
 add_executable(test_extras test_extras.cpp)
 target_include_directories(test_extras PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_extras COMMAND test_extras)
+
+# The paired phones seen from the screen: the frames of the cable and the bytes of a phone.
+add_executable(test_phone test_phone.cpp)
+target_include_directories(test_phone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_phone COMMAND test_phone)

@@ -26,6 +26,7 @@
 #include "freertos/task.h"
 #include "net.hpp"
 #include "panel_app.hpp"
+#include "phone.hpp"
 #include "sdkconfig.h"
 #include "splash.hpp"
 #include "store.hpp"
@@ -61,7 +62,7 @@ public:
     bool open() {
         usb_serial_jtag_driver_config_t config = {};
         config.rx_buffer_size = 8192;  // more than the largest frame
-        config.tx_buffer_size = 1024;
+        config.tx_buffer_size = 8192;  // a frame of the paired phones is some 3 KB
         return usb_serial_jtag_driver_install(&config) == ESP_OK;
     }
     std::size_t read(char* data, std::size_t size, std::uint32_t wait_ms) override {
@@ -83,6 +84,7 @@ PairPhase g_pair = PairPhase::Idle;  // guarded by g_lock, like the two below
 std::string g_pair_url;
 std::string g_pair_fingerprint;
 std::atomic<bool> g_usb_mute{false};
+PhoneRelay g_phones;  // the paired phones: it has its own lock
 std::atomic<bool> g_on_air{false};
 std::mutex g_code_lock;
 CodeGate g_code;  // the technician code, guarded by g_code_lock
@@ -256,6 +258,15 @@ Actions actions() {
     };
     a.sign_in = [](const std::string& user, const std::string& pin) { net::sign_in(user, pin); };
     a.sign_out = [] { net::sign_out(); };
+    a.phone_access = [](bool on) { later([on] { phone::set_enabled(on); }); };
+    a.phone_window = [](bool open) {
+        if (open) {
+            g_phones.open_window();
+        } else {
+            g_phones.close_window();
+        }
+    };
+    a.phone_revoke = [](const std::string& id) { g_phones.revoke(id); };
     a.set_pin = [](const std::string& user, const std::string& password, const std::string& pin, const std::string& code) {
         net::set_pin(user, password, pin, code);
     };
@@ -511,6 +522,8 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     char address[20] = "";
     wave_wifi_address(address, sizeof address);
     m.wifi_address = address;
+    m.phone = g_phones.view(now_ms(), m.wifi_address);
+    m.phone.enabled = phone::enabled();
     board_ethernet_address(address, sizeof address);
     m.cable_text = address;
     const update::Status u = update::status();
@@ -596,6 +609,8 @@ extern "C" void app_main(void) {
     if (!usb) {
         ESP_LOGE(TAG, "cannot open the USB port: no data from the compute module (unknown)");
     }
+    app.link().on_other([](const Frame& frame, std::uint64_t now) { g_phones.frame(frame, now); });
+    phone::start(g_phones);
     boot_step(screen, BootStep::Pages);
     Ui* const ui = screen ? build_screens() : nullptr;
     boot_step(screen, BootStep::Ready);
@@ -611,6 +626,17 @@ extern "C" void app_main(void) {
                 app.link().mute(now_ms());
             }
             view = app.step(now_ms, kReadWaitMs);
+            if (!view.linked) {
+                g_phones.lost();
+            }
+            // what the phones send goes out while the port takes it, a few frames a turn
+            for (int i = 0; i < 8; ++i) {
+                const std::optional<PhoneFrame> next = g_phones.next();
+                if (!next || !port.write(app.link().encoded(next->type, next->connection, next->payload))) {
+                    break;
+                }
+                g_phones.written();
+            }
         } else {
             vTaskDelay(pdMS_TO_TICKS(kReadWaitMs));
         }
