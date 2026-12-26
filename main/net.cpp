@@ -869,7 +869,12 @@ void run(void*) {
             continue;
         }
         // the clock: now and then, the screen counts on by itself in between
-        if (clock_at == 0 || now_ms() - clock_at >= kClockReadMs) {
+        bool timeless = false;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            timeless = g_clock.valid && g_clock.utc_ms == 0;
+        }
+        if (clock_at == 0 || now_ms() - clock_at >= (timeless ? kClockRetryMs : kClockReadMs)) {
             clock_at = now_ms();
             const ClockView read = parse_clock(ask(s, kClockPath, nullptr, 200), now_ms());
             bool zones_wanted = false;

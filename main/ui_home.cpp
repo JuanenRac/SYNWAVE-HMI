@@ -677,24 +677,15 @@ void Ui::build_about() {
     lv_obj_set_style_pad_all(content_, 16, 0);
     lv_obj_set_style_pad_row(content_, 12, 0);
     lv_obj_t* head = panel(content_, LV_PCT(100), 152, colors);
-    // the second logo, drawn for a white ground, as a badge
-    const lv_image_dsc_t* badge = logo::image(logo::kAbout);
-    if (badge != nullptr) {
+    // the logo of the screen across the whole frame, drawn for a white ground; the version is a line of the card below
+    lv_obj_set_style_pad_all(head, 0, 0);
+    const lv_image_dsc_t* band = logo::image(logo::kAbout);
+    if (band != nullptr) {
         lv_obj_t* picture = lv_image_create(head);
-        lv_image_set_src(picture, badge);
+        lv_image_set_src(picture, band);
         lv_obj_set_style_radius(picture, 10, 0);
-        lv_obj_align(picture, LV_ALIGN_LEFT_MID, 10, 0);
+        lv_obj_center(picture);
     }
-    lv_obj_t* name = label(head, "SYNWAVE HMI", 2, colors.text);
-    lv_obj_set_style_text_font(name, &synwave_font_latin_l, 0);
-    lv_obj_align(name, LV_ALIGN_LEFT_MID, 330, -28);
-    lv_obj_t* subtitle = label(head, tr(as_int(Text::subtitle)), 0, colors.muted);
-    lv_obj_set_width(subtitle, 370);
-    lv_label_set_long_mode(subtitle, LV_LABEL_LONG_WRAP);
-    lv_obj_align(subtitle, LV_ALIGN_LEFT_MID, 332, 30);
-    lv_obj_t* version = label(head, model_.version, 1, colors.text);
-    lv_obj_set_style_text_font(version, &synwave_font_latin_m, 0);
-    lv_obj_align(version, LV_ALIGN_RIGHT_MID, -24, 0);
 
     lv_obj_t* project = card(tr(as_int(Text::nav_about)), colors.border);
     line(project, tr(as_int(Text::version)), model_.version, colors.text);

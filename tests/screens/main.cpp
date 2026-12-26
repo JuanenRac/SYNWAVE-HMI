@@ -92,11 +92,13 @@ void check_fit(lv_obj_t* object, const std::string& picture) {
 
 // The visible labels that say the data is simulated, in any language.
 int simulated_notices(lv_obj_t* object) {
-    if (lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) {
+    // the words of a sign are hidden in a button that is shown: they count; anything else hidden does not
+    const bool words = lv_obj_check_type(object, &lv_label_class);
+    if (!words && lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) {
         return 0;
     }
     int found = 0;
-    if (lv_obj_check_type(object, &lv_label_class)) {
+    if (words) {
         for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
             if (std::strstr(lv_label_get_text(object), text(Text::simulated, language)) != nullptr) {
                 found = 1;

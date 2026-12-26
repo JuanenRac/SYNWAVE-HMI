@@ -22,6 +22,7 @@ namespace synwave::hmi {
 constexpr const char* kClockPath = "/api/v1/time";
 constexpr const char* kClockZonesPath = "/api/v1/time/zones";
 constexpr std::uint64_t kClockReadMs = 30000;
+constexpr std::uint64_t kClockRetryMs = 3000;  // the computer answers and has no time yet (it is asking the internet)
 constexpr std::uint64_t kClockOldMs = 150000;  // after this without an answer the time is not shown
 
 struct ClockView {
