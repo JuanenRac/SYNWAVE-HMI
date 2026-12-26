@@ -16,4 +16,4 @@ python tools/check_studio_parity.py ../SYNWAVE-STUDIO ../SYNWAVE-CORE
 
 CI also builds the firmware.
 
-Not covered: the display, the touch controller, Wi-Fi, the cable network, the USB link and an update on a real board. The screen has not been tried on hardware.
+Not covered: the display, the touch controller, Wi-Fi, the cable network, the USB link and an update on a real board. On hardware it has only been seen that the firmware written to a display over USB is shown by it and that the display responds.
