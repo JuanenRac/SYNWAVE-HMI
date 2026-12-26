@@ -107,7 +107,7 @@ void Ui::meter(lv_obj_t* parent, std::function<const StreamStation*()> of, bool 
         lv_obj_set_style_bg_color(lamp, lv_color_hex((right ? station.clip_right : station.clip_left) ? kMeterRed : kMeterOff), 0);
         const std::string words = read ? wave::number(*read, 1) + " dBFS" : std::string(tr(as_int(Text::stream_no_level)));
         if (words != lv_label_get_text(said)) {
-            lv_obj_set_style_text_font(said, read ? &synwave_font_latin_s : lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+            lv_obj_set_style_text_font(said, read ? &synwave_font_latin_s : lv_obj_get_style_text_font(state_label_, LV_PART_MAIN), 0);
             lv_label_set_text(said, words.c_str());
         }
     });

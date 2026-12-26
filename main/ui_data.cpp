@@ -517,7 +517,7 @@ void Ui::build_power() {
         const bool here = power_part_ == i;
         lv_obj_t* tab = button(tabs, group_name(kPowerParts[i].title, language), [this, i] { show_power(i); },
                                here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
-        lv_obj_set_style_text_font(lv_obj_get_child(tab, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(tab, 0), lv_obj_get_style_text_font(state_label_, LV_PART_MAIN), 0);
     }
     if (!server_page()) {
         return;
@@ -553,7 +553,7 @@ void Ui::build_output_level() {
     const auto said = [this, box](Text name, const std::string& value, std::uint32_t color) {
         line(box, tr(as_int(name)), value, color);
         // words of the screen need the letters of its language, figures look the same in it
-        lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(state_label_, LV_PART_MAIN), 0);
     };
     said(Text::pw_level, p.level, colors.text);
     if (!p.configured.empty()) {
@@ -942,7 +942,7 @@ void Ui::build_config() {
                                                             : std::string(tr(as_int(Text::lim_title)));
         lv_obj_t* tab = button(tabs, title, [this, i] { show_config(i); }, here ? colors.accent : colors.surface,
                                here ? colors.on_accent : colors.text);
-        lv_obj_set_style_text_font(lv_obj_get_child(tab, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(tab, 0), lv_obj_get_style_text_font(state_label_, LV_PART_MAIN), 0);
         if (!has) {
             lv_obj_add_state(tab, LV_STATE_DISABLED);
         }
@@ -983,7 +983,7 @@ void Ui::build_config() {
         lv_dropdown_set_selected(pick, static_cast<std::uint32_t>(config_quantity_));
         lv_dropdown_set_symbol(pick, nullptr);
         lv_obj_set_width(pick, LV_PCT(100));
-        const lv_font_t* font = lv_obj_get_style_text_font(link_label_, LV_PART_MAIN);
+        const lv_font_t* font = lv_obj_get_style_text_font(state_label_, LV_PART_MAIN);
         lv_obj_set_style_text_font(pick, font, 0);
         lv_obj_set_style_text_font(lv_dropdown_get_list(pick), font, 0);
         for (lv_obj_t* part : {pick, lv_dropdown_get_list(pick)}) {
@@ -1030,7 +1030,7 @@ void Ui::build_config() {
         lv_obj_t* change = button(holder, tr(as_int(Text::cfg_edit)), [this, i] { edit_setting(i); }, colors.accent,
                                   colors.on_accent);
         lv_obj_set_style_pad_ver(change, 8, 0);
-        lv_obj_set_style_text_font(lv_obj_get_child(change, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(change, 0), lv_obj_get_style_text_font(state_label_, LV_PART_MAIN), 0);
         if (!permitted || blocked || switched_off || !may_order || model_.write == WritePhase::Sending) {
             lv_obj_add_state(change, LV_STATE_DISABLED);
         }
@@ -1279,7 +1279,7 @@ void Ui::build_notices() {
         const std::string why = n.preset_reason == Text::count ? std::string() : std::string(tr(as_int(n.preset_reason)));
         said(Text::nt_preset, n.preset + (why.empty() ? "" : "  -  " + why), colors.text);
         // the reason is a word of the screen: it needs the letters of its language
-        lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(state_label_, LV_PART_MAIN), 0);
     }
     const auto fields = [this](const std::vector<std::string>& names) {
         std::string joined;
@@ -1303,7 +1303,7 @@ void Ui::build_notices() {
     }
     for (const StationAlarm& alarm : model_.streams.alarms) {
         said(Text::tab_streaming, station_alarm_words(alarm), alarm.critical ? colors.danger : colors.warning);
-        lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(state_label_, LV_PART_MAIN), 0);
     }
     for (const StreamStation& station : model_.streams.stations) {
         for (const StationAlarm& alarm : station.alarms) {
@@ -1554,7 +1554,7 @@ void Ui::build_history() {
         lv_obj_t* item = button(quantities, quantity_name(kMainQuantities[i], language),
                                 [this, i] { show_history(i, history_span_); }, here ? colors.accent : colors.surface,
                                 here ? colors.on_accent : colors.text);
-        lv_obj_set_style_text_font(lv_obj_get_child(item, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(item, 0), lv_obj_get_style_text_font(state_label_, LV_PART_MAIN), 0);
         lv_obj_set_style_pad_ver(item, 8, 0);
     }
     lv_obj_t* spans = row(content_);
