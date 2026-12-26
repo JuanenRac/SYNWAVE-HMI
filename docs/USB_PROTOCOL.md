@@ -34,11 +34,25 @@ Little-endian, COBS encoded, frames separated by a `00` byte. Anything that does
 | `PAGE` | 10 | module to display | `list`, `offset`, `total` and `rows`, or `list` and `"error":"unavailable"` |
 | `CONFIG` | 11 | module to display, answered by the display | settings of the display; answer `{"version":1,"crc":N,"applied":true}` |
 | `LED_STATE` | 12 | display to module | `state`, `color`, `brightness`, `current_ma`, `driver`; every second, only when asked |
+| `API_REQUEST` | 32 | display to module | `{"method":"GET"\|"POST","path":"/api/...","authorization":"Bearer ...","body":"text","more":false}`; `authorization` only with a person signed in |
+| `API_RESPONSE` | 33 | module to display | `{"status":200,"part":0,"more":true,"body":"text"}`, or `{"status":0,"error":"..."}` |
+| `SUBSCRIBE` | 34 | display to module | `{"topic":"levels"\|"none","rate":10}` |
+| `LIVE` | 35 | module to display | `{"part":0,"more":false,"data":"text"}`, or `{"ended":"..."}` |
 | `PHONE_ASK` ... `PHONE_CLOSE` | 36 to 40 | both | paired phones: the pairing window, the list and the bytes of each phone. Offered when `HELLO_ACK` says `"phone":1`; defined in `docs/PHONE_LINK.md` of SYNWAVE-CORE and served by `hmi-bridge` of SYNWAVE-SERVER (`synwave-hmi-link` does not offer them) |
 
 The lists are `stations`, `inputs` and `alarms`, read from the server with the read-only token of the service; there is no list of users or of the audit. A row holds `id`, `title`, `text`, `state`, `chosen` and `level` (0, 1 warning, 2 bad). A `PAGE_REQ` without an answer in 2 s is shown as not available, never as an empty list; the display reads an open list again every 5 s. Both ends drop a message type they do not know.
 
-Other messages (measures, spectrum, login, firmware update, logs) are not defined yet: nothing is written to the equipment over this link but the request to mute.
+## The pages over the cable
+
+While its data source is the USB link, the display reads and writes all its pages with messages 32 to 35, with no server address and no access token of its own. `hmi-bridge` of SYNWAVE-SERVER passes them to the server of the same computer and says it offers them in `HELLO_ACK`: `{"protocol":1,"api":1,"token":1,"live":1}`. `api` and `token` are both needed (`token`: the computer puts its own token where nobody is signed in); `live` gives the level meters. The server decides what is allowed, as over the network: the same permissions, PIN sign in, confirmations and audit. The display still asks for the technician code and the confirmations before an order. It is on with `SYNWAVE_HMI_API=1` (and `SYNWAVE_HMI_LIVE=1` for the meters) on the computer. `synwave-hmi-link` of this repository does not offer it: with it, or with the API off, the display shows the state, the lists and the mute only, and the pages say why.
+
+* The command identifier names the request or the subscription and is used once, so an order is never sent twice.
+* A body is cut into frames with the same identifier; only the first has `method`, `path` and `authorization`, all but the last say `more`. The display sends at most 32 kB and takes at most the size it expects of each answer (256 kB, 1 MB for the waterfall).
+* An answer comes in parts numbered from 0; a part left out makes it unusable. Without a new part in 4 s (a question) or 11 s (an order) the request is given up; an order then may or may not have been done, and the display reads the state.
+* A new greeting or 3 s of silence ends the session: what was waiting fails, nothing queued is sent later, the person at the screen is signed out and everything is read again.
+* The display holds one request at a time and one subscription (the level meters, 10 a second, while a page shows them).
+
+Firmware update and logs over this link are not defined.
 
 ## Settings of the display and state of the LEDs
 
@@ -68,7 +82,7 @@ The display keeps the last settings while it is powered, also without a link. `L
 * 3 s without a frame: the link is lost. The display forgets the state, offers no orders and the service opens the port again, waiting 1 to 30 s.
 * A mute is one order with a new identifier. A repeated identifier in the same session gets the same result and does nothing more. Without an answer it stays unconfirmed; it is never sent again after a reconnection.
 * The mute goes from the service to the supervisor, not through the server ([proposed interface](SUPERVISOR_INTERFACE.md)). No supervisor serves it yet, so without `supervisor.socket` `synwave-hmi-link` answers `failed`: use the physical button.
-* The display never waits to write: without a reader the bytes are dropped. Bytes already in the USB driver when the cable is lost may still be delivered when the port is opened again; the only order there can be among them is a mute.
+* The port has its own task on the display, which waits 50 ms at most for room to write: without a reader the bytes are dropped. Bytes already in the USB driver when the cable is lost may still be delivered when the port is opened again; the only order there can be among them is a mute.
 * With another protocol version only the greeting, the state and the mute work.
 
 ## The firmware

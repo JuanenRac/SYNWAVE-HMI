@@ -82,6 +82,6 @@ int main() {
 
     // every reason has its words, in the order of the enum
     const std::size_t first = static_cast<std::size_t>(Text::why_no_server);
-    CHECK(static_cast<std::size_t>(Text::why_waiting) - first + 1 == static_cast<std::size_t>(kLinkWhys - 1));
+    CHECK(static_cast<std::size_t>(Text::why_usb_no_pages) - first + 1 == static_cast<std::size_t>(kLinkWhys - 1));
     return 0;
 }

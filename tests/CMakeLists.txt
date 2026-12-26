@@ -89,6 +89,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_test(NAME test_supervisor_socket COMMAND test_supervisor_socket)
 endif()
 
+# The pages over the USB link: requests, answers in parts, live data and what happens when the link goes.
+add_executable(test_usb_api test_usb_api.cpp)
+target_include_directories(test_usb_api PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_usb_api COMMAND test_usb_api)
+
 # The technician code that authorises an update from the screen.
 add_executable(test_tech_code test_tech_code.cpp)
 target_include_directories(test_tech_code PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")

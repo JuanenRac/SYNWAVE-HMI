@@ -17,6 +17,7 @@
 #include "panel_settings.hpp"
 #include "protocol.hpp"
 #include "state_report.hpp"
+#include "usb_api.hpp"
 
 namespace synwave::hmi {
 
@@ -43,6 +44,9 @@ public:
                     }
                     greeted_ = true;
                     peer_version_ = frame.version;
+                    if (api_ != nullptr) {
+                        api_->offer(offer_of(frame));
+                    }
                     if (wanted_ != ListKind::None) {
                         ask_page(now_ms, true);  // the other end has forgotten what was open
                     }
@@ -63,6 +67,16 @@ public:
                     break;
                 case MessageType::Config:
                     config(frame.payload);
+                    break;
+                case MessageType::ApiResponse:
+                    if (api_ != nullptr) {
+                        api_->response(frame.command_id, frame.payload, now_ms);
+                    }
+                    break;
+                case MessageType::Live:
+                    if (api_ != nullptr) {
+                        api_->live(frame.command_id, frame.payload);
+                    }
                     break;
                 default:
                     // the messages of the paired phones go to whoever carries them
@@ -110,10 +124,21 @@ public:
                 send(MessageType::LedState, led_state_json(leds));
             }
         }
+        if (api_ != nullptr && greeted_) {
+            for (usb::Outgoing& item : api_->drain()) {
+                Frame frame = make(item.type);
+                frame.command_id = item.id;
+                frame.payload = std::move(item.payload);
+                out_ += encode_frame(frame);
+            }
+        }
         std::string out;
         out.swap(out_);
         return out;
     }
+
+    // Where the requests of the pages and their answers go; it must live as long as this object.
+    void set_api(usb::Channel* api) { api_ = api; }
 
     // One mute order with a new identifier. False, and nothing is queued, without a link (use the physical button).
     bool mute(std::uint64_t now_ms) {
@@ -177,6 +202,20 @@ public:
     std::uint32_t dropped_frames() const { return reader_.dropped(); }
 
 private:
+    static usb::Offer offer_of(const Frame& frame) {
+        usb::Offer offer;
+        const std::optional<json::Value> doc = json::parse(frame.payload);
+        const auto on = [&doc](const char* key) {
+            const json::Value* value = doc ? doc->find(key) : nullptr;
+            return value != nullptr && value->kind == json::Value::Kind::Number && value->number == 1;
+        };
+        if (frame.version == kProtocolVersion) {
+            offer.api = on("api");
+            offer.token = on("token");
+            offer.live = on("live");
+        }
+        return offer;
+    }
     Frame make(MessageType type) {
         Frame frame;
         frame.type = type;
@@ -234,6 +273,9 @@ private:
             list_state_ = ListState::Unavailable;
         }
         out_.clear();  // nothing queued before the loss is sent after it
+        if (api_ != nullptr) {
+            api_->lost();
+        }
         if (mute_ == MuteStatus::Pending || mute_ == MuteStatus::Accepted || mute_ == MuteStatus::InProgress) {
             mute_ = MuteStatus::Unconfirmed;
         }
@@ -265,6 +307,7 @@ private:
         mute_reason_ = doc->string_at("reason");
     }
 
+    usb::Channel* api_ = nullptr;
     FrameReader reader_;
     std::function<void(const Frame&, std::uint64_t)> other_;
     std::string out_;

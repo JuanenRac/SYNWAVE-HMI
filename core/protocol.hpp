@@ -35,6 +35,11 @@ enum class MessageType : std::uint8_t {
     Page = 10,
     Config = 11,    // module to display: its settings; the display answers with the same type
     LedState = 12,  // display to module: what the front LEDs are doing
+    // the pages over the cable (core/usb_api.hpp)
+    ApiRequest = 32,
+    ApiResponse = 33,
+    Subscribe = 34,
+    Live = 35,
     PhoneAsk = 36,  // paired phones (docs/PHONE_LINK.md of SYNWAVE-CORE, core/phone_link.hpp)
     PhoneState = 37,
     PhoneOpen = 38,
