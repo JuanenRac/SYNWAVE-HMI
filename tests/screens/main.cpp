@@ -13,6 +13,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "catalog_data.hpp"
@@ -377,7 +378,7 @@ void draw_analyzer(Ui& ui, const Model& base, const std::string& out, const std:
 void sample_editing(Model& m) {
     m.rds = std::make_shared<const edit::RdsDoc>(edit::parse_rds(
         R"json({"status":"ok","data":{"revision":4,"effective":{"ps":"SYNWAVE","radiotext":"Laboratory test signal"},"active":{"preset":"Night","reason":"week"},
-"encoder_connected":false,"unsupported":["ps_modes","rt_messages"],"settings":{"enabled":true,"pi":"2C01","ps":"SYNWAVE","radiotext":"Laboratory test signal","pty":10,
+"encoder_connected":false,"unsupported":["ps_modes","rt_messages"],"settings":{"enabled":true,"rds2":{"on":true,"levels_khz":[2.5,2,0]},"pi":"2C01","ps":"SYNWAVE","radiotext":"Laboratory test signal","pty":10,
 "tp":false,"music":true,"clock_time":false,"af":[100.5],"follow_programme":true,"other_stations":[],"ps_mode":"frames","ps_align":"left","ps_text":"SYNWAVE laboratory","ps_step":1,"ps_seconds":2,
 "ps_frames":[{"text":"SYNWAVE","seconds":3,"repeats":1,"enabled":true},{"text":"{time}","seconds":2,"repeats":1,"enabled":false}],
 "switches":{"ps_modes":true,"rt_messages":true,"schedule":false,"timetable":true,"sources":true},"rt_clear":true,
@@ -448,6 +449,13 @@ void draw_editing(Ui& ui, const Model& base, const std::string& out, const std::
         scrolled(10000);
         save(out, head + "rds-" + tabs[tab] + "-end");
     }
+    Model two = m;
+    two.rds_profile = 4;
+    ui.update(two);
+    ui.show_rds(5);
+    ui.update(two);
+    save(out, head + "rds-rds2");
+    ui.update(m);
     ui.show_rds(3);
     ui.update(m);
     ui.ask(Question::Edit);
@@ -804,6 +812,58 @@ void draw_front(Ui& ui, const Model& base, const std::string& out, const std::st
     ui.show_config(0);
     ui.update(made);
     save(out, "menu-" + lang + "-factory-fm-config");
+}
+
+// The microSD card section of the settings and what a file would change.
+void draw_card(Ui& ui, const Model& base, const std::string& out, const std::string& head, int& serial) {
+    Model m = base;
+    const auto scrolled = [](int y) { lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), y, LV_ANIM_OFF); };
+    m.settings.card_enabled = false;
+    const auto show = [&](const std::string& name) {
+        m.card.serial = ++serial;
+        ui.update(m);
+        lv_obj_update_layout(lv_screen_active());
+        scrolled(10000);
+        save(out, head + name);
+    };
+    ui.show(Page::Settings);
+    show("card-off");
+    m.settings.card_enabled = true;
+    show("card-on");
+    m.settings.card_passwords = true;
+    for (const auto& [note, name] : {std::pair{Text::card_no_card, "card-no-card"}, std::pair{Text::card_exported_pass, "card-saved"},
+                                     std::pair{Text::card_damaged, "card-damaged"}, std::pair{Text::card_family, "card-family"},
+                                     std::pair{Text::card_needs_pass, "card-needs-pass"}, std::pair{Text::card_secrets_off, "card-secrets-off"}}) {
+        m.card.note = note;
+        m.card.failed = note != Text::card_exported_pass;
+        show(name);
+    }
+    // a file that changes a bit of everything
+    Settings now = m.settings;
+    now.wifi_ssid = "Studio";
+    now.wifi_password = "made-up-password";
+    now.server_url = "https://synwave.local";
+    now.token = "made-up-token";
+    now.ews_screen = false;
+    Settings file = now;
+    file.language = now.language == 0 ? 1 : 0;
+    file.theme = now.theme == 0 ? 1 : 0;
+    file.brightness = 55;
+    file.wifi_ssid = "Transmitter site";
+    file.server_url = "https://site.local:8443";
+    file.source = Source::Network;
+    file.live_meters = false;
+    file.ews_screen = true;
+    const std::uint8_t salt[card::kSaltBytes] = {};
+    const std::uint8_t nonce[cardcrypto::kNonceBytes] = {};
+    auto loaded = std::make_shared<card::Loaded>(card::load(now, card::export_text(file, {}, salt, nonce), {}));
+    m.card.note = Text::count;
+    m.card.preview = loaded;
+    m.card.serial = ++serial;
+    ui.update(m);
+    save(out, head + "card-preview");
+    m.card.preview.reset();
+    show("card-after");
 }
 
 }  // namespace
@@ -1177,6 +1237,8 @@ int main(int argc, char** argv) {
         // equipment never set up: the assistant opens by itself from the first page, once
         draw_editing(ui, m, out, head);
         draw_extras(ui, m, out, head);
+        static int card_serial = 0;
+        draw_card(ui, m, out, head, card_serial);
         Model fresh = m;
         fresh.commissioned = 0;
         ui.show(Page::Status);

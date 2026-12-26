@@ -93,7 +93,10 @@ menu "SYNWAVE HMI: board"
 
     config SYNWAVE_ETHERNET
         bool "Start the cable network (IP101)"
-        default y
+        default n
+        help
+            Off as shipped: the screen built into the equipment gets its data over the USB link or Wi-Fi, not over its own network socket.
+            The code stays for a panel of its own on the network.
 
     config SYNWAVE_CODE_TRIES
         int "Wrong technician codes before the screen waits"

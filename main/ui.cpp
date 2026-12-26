@@ -375,6 +375,8 @@ void Ui::ask(Question question) {
         case Question::EwsStart: words = Text::ews_q_launch; break;
         case Question::EwsStop: words = Text::ews_q_end; break;
         case Question::EwsAllow: words = Text::ews_q_allow; break;
+        case Question::CardImport: words = Text::card_q_import; break;
+        case Question::CardPasswords: words = Text::card_q_passwords; break;
         case Question::Phones: break;  // its own words, below
         case Question::Write:
             words = pending_key_.empty()                ? Text::cfg_rollback_q
@@ -458,6 +460,17 @@ void Ui::ask(Question question) {
                 case Question::EwsAllow:
                     if (actions_.set_ews) {
                         actions_.set_ews(true);
+                    }
+                    break;
+                case Question::CardImport:
+                    if (actions_.card_import) {
+                        actions_.card_import(card_passphrase_);
+                    }
+                    card_passphrase_.clear();
+                    break;
+                case Question::CardPasswords:
+                    if (actions_.set_card_passwords) {
+                        actions_.set_card_passwords(true);
                     }
                     break;
                 case Question::Edit:
@@ -881,6 +894,8 @@ std::string Ui::page_key() const {
                 add(std::to_string(editing(m.settings, static_cast<Editing>(i))));
             }
             add(std::to_string(m.code_set) + std::to_string(m.settings.ews_screen) + std::to_string(m.settings.menu_all));
+            add(std::to_string(m.settings.card_enabled) + std::to_string(m.settings.card_passwords) + std::to_string(m.card.serial) +
+                std::to_string(m.card.busy));
             break;
         case Page::Rds:
         case Page::Level: {
@@ -1107,6 +1122,7 @@ void Ui::update(const Model& model) {
     show_link();
     sample_trend();
     offer_setup();
+    card_changed();
     // never under a person who is typing
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
     refresh_live();
@@ -1145,6 +1161,7 @@ void Ui::build_page() {
     url_field_ = nullptr;
     token_field_ = nullptr;
     http_switch_ = nullptr;
+    card_pass_ = nullptr;
     if (keyboard_ != nullptr) {
         lv_obj_add_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_height(content_, BOARD_H - kBar);
@@ -1229,8 +1246,9 @@ void Ui::build_wifi() {
     const std::string saved = model_.settings.wifi_ssid.empty() ? std::string(tr(as_int(Text::wifi_none)))
                                                                 : model_.settings.wifi_ssid;
     label(content_, "Wi-Fi: " + saved + (model_.wifi_address.empty() ? "" : "  -  " + model_.wifi_address), 1, colors.text);
-    label(content_, std::string(tr(as_int(Text::cable))) + ": " + (model_.cable_text.empty() ? "-" : model_.cable_text), 0,
-          colors.muted);
+    if (!model_.cable_text.empty()) {  // a build with the cable network (CONFIG_SYNWAVE_ETHERNET, off as shipped)
+        label(content_, std::string(tr(as_int(Text::cable))) + ": " + model_.cable_text, 0, colors.muted);
+    }
     lv_obj_t* actions = row(content_);
     button(actions, tr(as_int(model_.scanning ? Text::wifi_searching : Text::wifi_search)), [this] { actions_.scan(); },
            colors.accent, colors.on_accent);
@@ -1449,6 +1467,7 @@ void Ui::build_settings() {
     lv_obj_set_style_bg_color(slider, lv_color_hex(colors.accent), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(slider, lv_color_hex(colors.accent), LV_PART_KNOB);
     bind(slider, LV_EVENT_RELEASED, [this](lv_obj_t* object) { actions_.set_brightness(static_cast<int>(lv_slider_get_value(object))); });
+    build_card();
 }
 
 void Ui::build_update() {

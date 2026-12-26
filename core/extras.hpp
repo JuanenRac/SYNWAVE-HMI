@@ -64,17 +64,21 @@ struct ProgramsView {
     std::vector<ProgramState> units;
 };
 
-// How much of the RDS editor is shown: the four profiles of the server (preference rds_profile). They grant nothing.
+// How much of the RDS editor is shown: the profiles of the server (preference rds_profile); "rds2" is "complete" with the plan of
+// the RDS2 carriers. They grant nothing.
 constexpr const char* kPreferencesPath = "/api/v1/preferences";
-constexpr const char* kRdsProfiles[4] = {"basic", "intermediate", "advanced", "complete"};
+constexpr const char* kRdsProfiles[5] = {"basic", "intermediate", "advanced", "complete", "rds2"};
+constexpr int kRdsProfileCount = 5;
+constexpr int kRds2Profile = 4;
 
-// The tabs of the RDS page: 0 data, 1 station name, 2 messages, 3 timetable, 4 sources.
+// The tabs of the RDS page: 0 data, 1 station name, 2 messages, 3 timetable, 4 sources, 5 RDS2.
 inline bool rds_tab_shown(int profile, std::size_t tab) {
+    if (tab == 5) return profile == kRds2Profile;
     return tab == 0 || (tab <= 2 ? profile >= 1 : profile >= 2);
 }
 
 inline std::string rds_profile_command(const std::string& command_id, const std::string& actor, const std::string& time, int profile) {
-    if (profile < 0 || profile > 3) {
+    if (profile < 0 || profile >= kRdsProfileCount) {
         return {};
     }
     std::string quoted;
@@ -252,7 +256,7 @@ inline int parse_rds_profile(std::string_view body) {
     using namespace extras;
     const auto doc = json::parse(body);
     const std::string name = words(child(data_of(doc), "preferences", json::Value::Kind::Object), "rds_profile", 16);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kRdsProfileCount; ++i) {
         if (name == kRdsProfiles[i]) {
             return i;
         }

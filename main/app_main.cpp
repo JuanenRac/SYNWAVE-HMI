@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -28,6 +29,8 @@
 #include "freertos/task.h"
 #include "net.hpp"
 #include "panel_app.hpp"
+#include "sd_card.hpp"
+#include "settings_file.hpp"
 #include "phone.hpp"
 #include "sdkconfig.h"
 #include "splash.hpp"
@@ -118,11 +121,13 @@ ListState g_usb_list_state = ListState::Idle;
 constexpr std::uint32_t kTouchEveryMs = 20000;  // while somebody is at the screen, the session is kept open
 QueueHandle_t g_jobs = nullptr;  // slow work, one at a time, away from the drawing
 
-void later(std::function<void()> job) {
+bool later(std::function<void()> job) {
     auto* kept = new std::function<void()>(std::move(job));
     if (xQueueSend(g_jobs, &kept, 0) != pdTRUE) {
         delete kept;
+        return false;
     }
+    return true;
 }
 
 void work(void*) {
@@ -195,8 +200,167 @@ void search() {
     g_scanning = false;
 }
 
+// ---- the settings on the microSD card (core/settings_file.hpp) ----
+CardView g_card;       // under g_lock, like the settings it was compared with
+Settings g_card_base;  // under g_lock
+
+void card_say(Text note, bool failed, std::shared_ptr<const card::Loaded> preview = nullptr) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    g_card.busy = false;
+    g_card.note = note;
+    g_card.failed = failed;
+    g_card.preview = std::move(preview);
+    ++g_card.serial;
+}
+
+// False while another copy is being made or read.
+bool card_begin() {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (!g_settings.card_enabled || g_card.busy) {
+        return false;
+    }
+    g_card.busy = true;
+    g_card.note = Text::count;
+    g_card.preview.reset();
+    ++g_card.serial;
+    return true;
+}
+
+Text card_word(card::Why why) {
+    switch (why) {
+        case card::Why::Family: return Text::card_family;
+        case card::Why::Version: return Text::card_version;
+        case card::Why::Damaged: return Text::card_damaged;
+        case card::Why::NeedsPassphrase: return Text::card_needs_pass;
+        case card::Why::WrongPassphrase: return Text::card_wrong_pass;
+        case card::Why::Unchanged: return Text::card_unchanged;
+        case card::Why::None: return Text::count;
+        case card::Why::Invalid: break;
+    }
+    return Text::card_invalid;
+}
+
+__attribute__((noinline)) void card_export_job(const std::string& passphrase) {
+    Settings copy;
+    {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        copy = g_settings;
+    }
+    std::uint8_t salt[card::kSaltBytes];
+    std::uint8_t nonce[cardcrypto::kNonceBytes];
+    esp_fill_random(salt, sizeof salt);
+    esp_fill_random(nonce, sizeof nonce);
+    const std::string text = card::export_text(copy, passphrase, salt, nonce);
+    bool written = false;
+    const sdcard::Open opened = sdcard::with_card([&](const std::string& root) {
+        written = !text.empty() && card::write_file(root + card::kFileName, text);
+    });
+    if (opened != sdcard::Open::Ok) {
+        card_say(opened == sdcard::Open::NoCard ? Text::card_no_card : Text::card_unreadable, true);
+    } else if (!written) {
+        card_say(Text::card_write_failed, true);
+    } else {
+        card_say(passphrase.empty() ? Text::card_exported : Text::card_exported_pass, false);
+    }
+}
+
+__attribute__((noinline)) void card_import_job(const std::string& passphrase) {
+    std::string text;
+    card::Read read = card::Read::Failed;
+    const sdcard::Open opened = sdcard::with_card([&](const std::string& root) { read = card::read_file(root + card::kFileName, text); });
+    if (opened != sdcard::Open::Ok) {
+        card_say(opened == sdcard::Open::NoCard ? Text::card_no_card : Text::card_unreadable, true);
+        return;
+    }
+    if (read != card::Read::Ok) {
+        card_say(read == card::Read::NoFile ? Text::card_no_file : (read == card::Read::TooBig ? Text::card_invalid : Text::card_unreadable), true);
+        return;
+    }
+    Settings base;
+    {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        base = g_settings;
+        g_card_base = base;
+    }
+    auto loaded = std::make_shared<card::Loaded>(card::load(base, text, passphrase));
+    if (loaded->why != card::Why::None) {
+        card_say(card_word(loaded->why), loaded->why != card::Why::Unchanged);
+        return;
+    }
+    card_say(Text::count, false, std::move(loaded));
+}
+
+void card_apply() {
+    std::shared_ptr<const card::Loaded> preview;
+    {
+        const std::lock_guard<std::mutex> lock(g_lock);
+        preview = g_card.preview;
+    }
+    if (preview == nullptr) {
+        return;
+    }
+    bool applied = false;
+    change([&](Settings& s) {
+        if (card::same_settings(s, g_card_base)) {
+            s = preview->next;
+            g_pair = PairPhase::Idle;
+            applied = true;
+        }
+    });
+    if (!applied) {
+        card_say(Text::card_changed_meanwhile, true);
+        return;
+    }
+    later(join_saved);
+    card_say(Text::card_imported, false);
+}
+
 Actions actions() {
     Actions a;
+    a.set_card = [](bool on) {
+        change([on](Settings& s) { s.card_enabled = on; });
+        card_say(Text::count, false);
+    };
+    a.set_card_passwords = [](bool on) {
+        bool set;
+        {
+            const std::lock_guard<std::mutex> lock(g_code_lock);
+            set = g_code.is_set();
+        }
+        if (!on || !set || code_allows()) {
+            change([on](Settings& s) { s.card_passwords = on; });
+        }
+    };
+    a.card_export = [](const std::string& passphrase) {
+        bool passwords;
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            passwords = g_settings.card_passwords;
+        }
+        if (!passphrase.empty() && !passwords) {
+            card_say(Text::card_secrets_off, true);
+        } else if (!passphrase.empty() && !card::passphrase_usable(passphrase)) {
+            card_say(Text::card_short_pass, true);
+        } else if (card_begin()) {
+            if (!later([passphrase] { card_export_job(passphrase); })) {
+                card_say(Text::card_write_failed, true);
+            }
+        }
+    };
+    a.card_import = [](const std::string& passphrase) {
+        bool set;
+        {
+            const std::lock_guard<std::mutex> lock(g_code_lock);
+            set = g_code.is_set();
+        }
+        if ((!set || code_allows()) && card_begin()) {
+            if (!later([passphrase] { card_import_job(passphrase); })) {
+                card_say(Text::card_unreadable, true);
+            }
+        }
+    };
+    a.card_apply = [] { card_apply(); };
+    a.card_cancel = [] { card_say(Text::count, false); };
     a.mute = [] {
         Source source;
         {
@@ -452,6 +616,7 @@ Model model_of(const PanelView& usb, unsigned dropped) {
         m.settings = g_settings;
         m.networks = g_networks;
         m.scanning = g_scanning;
+        m.card = g_card;
         if (g_pair_url == g_settings.server_url) {
             m.pairing = g_pair;
             m.pair_fingerprint = g_pair_fingerprint;

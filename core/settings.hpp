@@ -55,6 +55,9 @@ struct Settings {
     bool live_meters = true;  // the meters follow the level stream of the server (GET /api/levels/stream)
     bool ews_screen = false;   // an emergency warning may be launched from this screen (core/ews.hpp)
     bool menu_all = false;     // every page is offered, whatever the transmitter is switched on for (core/menu.hpp)
+    // The microSD card of the display (core/settings_file.hpp). Both off as shipped and never taken from a file.
+    bool card_enabled = false;    // the settings may be saved to the card and loaded from it
+    bool card_passwords = false;  // a copy made with a passphrase may carry the Wi-Fi password and the token, encrypted
 };
 
 enum class Editing : std::uint8_t { Equipment = 0, Rds, Level, Timetable, Multiplex, ChainNetwork, Analyzer };
