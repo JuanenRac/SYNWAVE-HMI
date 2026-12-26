@@ -33,6 +33,10 @@ add_executable(test_menu test_menu.cpp)
 target_include_directories(test_menu PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_menu COMMAND test_menu)
 
+add_executable(test_processor test_processor.cpp)
+target_include_directories(test_processor PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_processor COMMAND test_processor)
+
 add_executable(test_build_settings test_build_settings.cpp)
 target_compile_definitions(test_build_settings PRIVATE "SYNWAVE_REPO_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}/..\"")
 add_test(NAME test_build_settings COMMAND test_build_settings)

@@ -31,6 +31,7 @@
 #include "monitor.hpp"
 #include "phone_link.hpp"
 #include "preflight.hpp"
+#include "processor_view.hpp"
 #include "screen_text.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
@@ -45,7 +46,7 @@ const lv_font_t* screen_font(int language, int size);
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow, Phones };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow, Phones, Processor };
 
 struct Network {
     std::string ssid;
@@ -130,6 +131,9 @@ struct Model {
     WritePhase ews_write = WritePhase::Idle;  // of the last order of the warning
     std::string ews_why;
     PreflightView preflight;      // while the transmitter page is open
+    ProcessorView processor;      // while the audio processor page is open
+    WritePhase processor_write = WritePhase::Idle;  // of the last change of the audio processor
+    std::string processor_code;   // why it was refused
     Notices notices;        // while the alarms page is open
     PowerView power;        // output level, while the amplifier page is open
     bool may_change = false;  // the permission to configure itself: RDS, timetables, multiplex, tuner
@@ -205,6 +209,9 @@ struct Actions {
     std::function<void()> set_setup_offered;  // the setup assistant opened by itself
     std::function<void(const HistoryAsk&)> watch_history;  // which chart the history page shows
     std::function<void(int)> set_setup_step;
+    // Which unit of the audio processor the meters are of, and one change of it; once confirmed.
+    std::function<void(const std::string& unit)> processor_unit;
+    std::function<void(const std::string& path, const std::string& body)> processor;
     // The paired phones: the switch of this screen, the pairing window and removing one ("all": every one).
     std::function<void(bool on)> phone_access;
     std::function<void(bool open)> phone_window;
@@ -286,6 +293,14 @@ private:
     void build_dab();
     void build_config();
     void build_outputs();
+    // The audio processor (ui_processor.cpp).
+    void build_processor();
+    void processor_meters(const ProcessorUnit& unit);
+    void processor_stage(const ProcessorUnit& unit, const ProcessorStage& stage, bool may);
+    void processor_choose(bool fm, int channel);
+    void processor_order(const std::string& path, const std::string& body);
+    std::string processor_key() const;
+    void moving(std::function<void()> draw);  // drawn now and with every reading
     std::vector<Field> config_fields() const;
     void submit_setting(const Field& field, const std::string& typed);
     void wave_tabs(const std::vector<Text>& names, std::size_t shown, std::function<void(std::size_t)> open);
@@ -471,6 +486,8 @@ private:
     std::size_t fm_tab_ = 0;
     std::size_t dab_tab_ = 0;
     std::size_t rf_part_ = 0;  // of the analyzer tab
+    bool processor_fm_ = true;  // which audio processor its page shows
+    int processor_channel_ = 1;
     std::vector<std::uint16_t> constellation_pixels_;  // of the canvas of the constellation
     std::size_t channel_ = 0;  // of the FM and DAB pages
     std::size_t config_group_ = 0;
