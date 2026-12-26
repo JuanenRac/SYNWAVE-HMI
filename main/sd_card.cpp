@@ -10,7 +10,7 @@
 #include "card_file.hpp"
 #include "ff.h"
 
-// SDXC cards come formatted exFAT: without it (components/fatfs) they would not be read
+// SDXC cards come formatted exFAT: without it (main/fatfs) they would not be read
 static_assert(FF_FS_EXFAT == 1, "FatFs must be built with exFAT");
 
 #include <cstddef>

@@ -15,7 +15,7 @@ def read(name: str) -> str:
 
 class ExFatTest(unittest.TestCase):
     def test_the_component_of_the_project_has_exfat_on(self):
-        self.assertRegex(read("components/fatfs/src/ffconf.h"), re.compile(r"^#define FF_FS_EXFAT\s+1\b", re.M))
+        self.assertRegex(read("main/fatfs/src/ffconf.h"), re.compile(r"^#define FF_FS_EXFAT\s+1\b", re.M))
         self.assertIn("CONFIG_FATFS_LFN_HEAP=y", read("sdkconfig.defaults").splitlines())
 
     def test_the_firmware_does_not_compile_without_it(self):
