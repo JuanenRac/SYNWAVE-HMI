@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Project manifest: maturity `functional` and evidence `bench`. The notes and the README files say what has been seen on real hardware and what is still simulated.
 - README: screen pictures taken again from the current simulator, with new ones of the signal chain, listening and meters, the audio processor, the clock and the memory card.
 - File system of the memory card: sizes are multiplied in the type they are stored in.
 - Memory card: exFAT cards (64 GB and larger, as they come) are read, with a copy of the FatFs component of ESP-IDF 5.5.5 that has it on; the firmware does not compile without it. The screen says apart: no card, a format that is not supported, and a card that cannot be read. Eight languages. Not tried on a board.

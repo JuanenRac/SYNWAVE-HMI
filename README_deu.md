@@ -27,12 +27,12 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
   <img src="https://img.shields.io/badge/Version-0.1.0-D90429.svg" alt="Version: 0.1.0">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
+  <img src="https://img.shields.io/badge/Maturity-functional-0B0B0D.svg" alt="Maturity: functional">
 </p>
 
 ---
 
-**Ehrlicher Stand:** Dieses Repository ist in einer frühen Phase. Umgesetzt ist nur, was unten aufgeführt ist, und nichts lief auf echter SYNWAVE-Hardware.
+**Ehrlicher Stand:** Dieses Repository ist in einer frühen Phase. Am Prüftisch wurde auf echter Hardware nur dies beobachtet: per USB auf ein 7-Zoll-Display mit ESP32-P4 geschrieben, startet der Bildschirm, zeigt seine Seiten und reagiert. Dahinter gibt es weder Sender noch FPGA noch HF-Hardware, daher ist kein Wert auf dem Bildschirm eine Messung, und für die echten LED-Streifen gibt es keinen Treiber.
 
 ---
 
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 | | |
 |---|---|
 | Version | `0.1.0` |
-| Reifegrad | Frühe Phase |
+| Reifegrad | Funktionsfähig |
 | Technik | C++17, ESP-IDF 5.5 |
 | Ziel | ESP32-P4-Touchdisplay |
 | Lizenz | GPL-3.0-or-later |
@@ -314,7 +314,7 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
 |---|---|
 | Struktur, Tests und CI | 🟡 |
 | Funktionen | 🟡 |
-| Prüfung auf echter Hardware | 🔴 |
+| Prüfung auf echter Hardware | 🟡 |
 
 🟡 begonnen, 💡 geplant, 🔴 nicht erfolgt.
 

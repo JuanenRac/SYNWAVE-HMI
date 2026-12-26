@@ -27,12 +27,12 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
   <img src="https://img.shields.io/badge/Version-0.1.0-D90429.svg" alt="Version: 0.1.0">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
+  <img src="https://img.shields.io/badge/Maturity-functional-0B0B0D.svg" alt="Maturity: functional">
 </p>
 
 ---
 
-**Estado real:** Este repositório está numa fase inicial. Só está implementado o indicado abaixo e nada foi executado em hardware real SYNWAVE.
+**Estado real:** Este repositório está numa fase inicial. Em bancada, em hardware real só se viu isto: gravado por USB num ecrã ESP32-P4 de 7 polegadas, arranca, mostra as suas páginas e responde. Não há emissor, FPGA nem hardware de RF por trás, por isso nenhum valor no ecrã é uma medição, e não há controlador para as fitas LED reais.
 
 ---
 
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 | | |
 |---|---|
 | Versão | `0.1.0` |
-| Maturidade | Fase inicial |
+| Maturidade | Funcional |
 | Tecnologia | C++17, ESP-IDF 5.5 |
 | Destino | Ecrã tátil ESP32-P4 |
 | Licença | GPL-3.0-or-later |
@@ -314,7 +314,7 @@ Desenhadas pelo simulador de ecrã deste repositório (`tests/screens`, workflow
 |---|---|
 | Estrutura, testes e CI | 🟡 |
 | Funcionalidades | 🟡 |
-| Validação em hardware real | 🔴 |
+| Validação em hardware real | 🟡 |
 
 🟡 iniciado, 💡 previsto, 🔴 por fazer.
 
