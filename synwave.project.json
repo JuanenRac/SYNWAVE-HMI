@@ -19,5 +19,5 @@
   "parent": "SYNWAVE-CORE",
   "native_version": "0.0.8",
   "build": "cmake -S tests -B build && cmake --build build && ctest --test-dir build",
-  "notes": "Firmware for a 7 inch ESP32-P4 display with pages in eight languages, freshness rule, LED control and USB link with the compute module; compiled in CI and drawn by a simulator, not tried on a display. Nothing has run on SYNWAVE hardware."
+  "notes": "Firmware for a 7 inch ESP32-P4 display with pages in eight languages, freshness rule, LED control and USB link with the compute module; compiled in CI and drawn by a simulator; on a display it has only been seen that the firmware written over USB is shown and responds. Nothing has run on SYNWAVE hardware."
 }

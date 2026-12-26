@@ -17,6 +17,7 @@ All notable changes to this project are documented here.
 - Fixed: the display restarted over and over at start. The main task ran out of stack before the screen was up; it now has 24 KB and the server task 16 KB. The firmware build checks the stack frames of both tasks.
 - The notes of the emergency warning say that SYNWAVE-SERVER now has its routes, and no longer name an area the server does not set.
 - README files and architecture page (eight languages) brought up to date with what is merged. CodeQL action of the shared workflow brought up to date.
+- README files, architecture page (eight languages) and the panel notes brought up to date: the splash, the five-button menu, the equipment profile, the settings over USB, the emergency warning routes of the server and what has been seen on a display.
 
 ## [0.0.8] - Encoder and language of each station, preflight and emergency warning screen
 

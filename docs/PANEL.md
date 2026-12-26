@@ -1,12 +1,14 @@
 # The screen of SYNWAVE-HMI
 
-Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revision 3, ESP32-C6 for Wi-Fi), new panel by default. It is compiled in CI and its screens are drawn by a simulator. **It has not been tried on a display yet.**
+Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revision 3, ESP32-C6 for Wi-Fi), new panel by default. It is compiled in CI and its screens are drawn by a simulator. On hardware, only this has been seen: the firmware written to a display over USB is shown by it and the display responds. **Nothing else has been checked on a display.**
 
 ## Pages
 
 The request to mute is on the bar of every page.
 
 While the screen starts it shows the name, a moving wave and a bar that advances only as each step of the start is done (touch, network, services, link, pages).
+
+At start a splash draws the animated SYNWAVE logo in layers (flowing lines, radio arcs, glow, the pulse of the ring and a shine over the name) with a progress bar that advances only as each step of the start is done. It looks the same with every theme and stays at least 3 s.
 
 On the left there are five large buttons: **Status**, **Signal**, **RF**, **Alarms** and **Maintenance**. Signal is the path of the signal as a diagram of blocks (audio input, RDS, stations, DAB multiplex, transmitter, amplifier, outputs), each a button to its page; RF holds the transmitter, the power amplifier and the history; Maintenance the equipment settings, network, system, update, settings, setup assistant and **About** (version, license, author, source, this screen and the equipment).
 
