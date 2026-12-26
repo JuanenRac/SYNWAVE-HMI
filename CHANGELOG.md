@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.0] - Every page over the USB link, the clock, the audio processor and listening, memory card and phone pairing
+
 - Clock in the top right corner, in the time zone chosen on the screen (IANA zones, summer time followed; the zone of the computer as shipped), with internet time on or off and its time server. The computer gives the time over the link; with no time that can be trusted the screen shows a sign instead of a time.
 - The cable network of the display is off as shipped (`CONFIG_SYNWAVE_ETHERNET`): the screen built into the equipment uses the USB cable or Wi-Fi, and it no longer offers the network cable. The code stays for a panel of its own on the network.
 - RDS page: a fifth profile, **rds2**, which shows what complete shows and the plan of the RDS2 carriers (on or off and the level of each of the three), changed from the screen like the rest of RDS; the other four hide it. The plan is kept by the server and sent to no encoder. With a server that does not take the profile, the choice lasts for the session. Eight languages. Host tests and simulator pictures only; not tried on a display.
