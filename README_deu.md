@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technik | C++17, ESP-IDF 5.5 |
 | Ziel | ESP32-P4-Touchdisplay |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 32 (`ctest`) |
+| Tests | 37 (`ctest`) |
 
 ## 📡 Worum es geht
 
@@ -75,6 +75,10 @@ Es erreicht das Rechenmodul über eine eigene USB-Verbindung, die Voreinstellung
 Firmware für ein 7-Zoll-Display mit ESP32-P4 (1024 x 600) mit Seiten für Zustand, Sender, Audio, DAB, RDS, Alarme, Netzwerk, System, Updates und Einstellungen, fünf Themes und acht Sprachen; ein auf dem Rechner getesteter C++-Kern mit der Aktualitätsregel, der LED-Steuerung der Frontplatte (mit Simulator) und der USB-Verbindung zum Rechenmodul (`USB_PROTOCOL.md`). Es wird in der CI gebaut und seine Bildschirme zeichnet ein Simulator: auf einem Display wurde es nicht erprobt, und für die echten LED-Streifen gibt es noch keinen Treiber.
 
 Am Bildschirm lassen sich außerdem die RDS-Einstellungen, der Ausgangspegel mit Zeitplan und der DAB+-Multiplex ändern, jede Art von Änderung mit eigenem Schalter in den Einstellungen. Nötig ist eine Person mit dem Recht zum Konfigurieren (eine PIN-Sitzung hat es nicht), und der Server lehnt einen Pegel über der lizenzierten Grenze ab. Nur mit Rechnertests und dem Simulator erprobt. Auch die Netzwerkein- und -ausgänge des DAB-Multiplex und der externe Encoder eines Senders werden dort eingestellt. Die Seite der Ausgänge zeigt die 8 UKW- und 4 DAB-Ausgänge (simuliert) und schaltet jeden mit Technikercode und Bestätigung.
+
+Ohne Daten sagt der Bildschirm, warum (WLAN, Adresse, Route, Router, Name, Zertifikat, Token oder der Server selbst). Die Pegelanzeigen sind segmentierte Stereoanzeigen in dBFS mit Spitzenwerthaltung, gespeist vom schnellen Pegelstrom des Servers; ohne Daten bleiben sie dunkel, simulierte Pegel sind gekennzeichnet. Die RDS-Seite hat die vier Editorprofile; außerdem zeigt der Bildschirm den EDI-Empfang mit seinen Schaltern, das Kalibrierprofil des HF-Analysators und die Programme des Servers. Nur Host-Tests und Bilder aus dem Simulator.
+
+Das Senderfenster wählt den Encoder jedes Senders unter den installierten und zeigt, was ihn gerade codiert, und die Sprache eines Senders wird aus der ganzen Tabelle von ETSI TS 101 756 gewählt, in lateinischen Buchstaben. Die Senderseite zeigt die Vorabprüfung des Servers, Bedingung für Bedingung, nur lesend. Eine Seite für Katastrophenwarnungen (EWS) ist gezeichnet, ab Werk aus, funktioniert aber nicht durchgängig: keine veröffentlichte Version von SYNWAVE-SERVER hat die benötigten Routen, und der Bildschirm sagt das.
 
 ## 📸 Bildschirmfotos
 
