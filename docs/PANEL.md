@@ -38,7 +38,7 @@ What belongs only to FM or only to DAB is left out in two steps. First the **fac
 - **Update**: see below.
 - **Settings**: eight languages, five themes (the main one is white, silver, red and black) and the brightness.
 
-All pages work with either data source. Over the USB link the compute module has to offer them (`hmi-bridge` with `SYNWAVE_HMI_API=1`); with an older program only the state, the mute and the lists of stations, audio inputs and alarms are there, and the other pages say so. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. While anything shown is simulated, one notice in the bottom right corner says so on every page; no card or reading repeats it.
+All pages work with either data source. Over the USB link the compute module has to offer them (`hmi-bridge`, as shipped; `SYNWAVE_HMI_API=0` switches it off); with an older program only the state, the mute and the lists of stations, audio inputs and alarms are there, and the other pages say so. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. While anything shown is simulated, one notice in the bottom right corner says so on every page; no card or reading repeats it.
 
 ## Audio processor
 
