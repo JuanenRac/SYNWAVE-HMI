@@ -48,6 +48,7 @@ constexpr std::uint32_t kEditMs = 3000;     // what is being changed: RDS and th
 constexpr std::uint32_t kLevelsMs = 200;    // and their meters
 constexpr std::uint32_t kDiagnoseMs = 5000;     // how often the way to a silent server is looked at
 constexpr std::uint32_t kPanelMs = 10000;       // how often the settings of the server for the screen are asked
+constexpr std::uint64_t kEquipmentMs = 30000;  // the profile changes only in the factory
 constexpr std::uint32_t kOrderShownMs = 15000;  // what was said about an order is forgotten after
 
 std::mutex g_lock;  // guards everything below it
@@ -55,6 +56,8 @@ Settings g_settings;
 unsigned g_generation = 0;
 std::optional<StateReport> g_report;
 Details g_detail;
+int g_modes = -1;  // with g_detail
+std::shared_ptr<const FactoryProfile> g_equipment;
 std::uint64_t g_report_ms = 0;
 LastAsk g_last_ask;          // how the last question for the state ended
 int g_gateway_answers = -1;  // to a ping, asked only while the server is silent
@@ -567,6 +570,11 @@ void run(void*) {
     // the version of the server: asked again only when it can have changed
     std::string version;
     std::string version_of;
+    int modes = -1;  // what is switched on, of the configuration below
+    std::string modes_of_configuration;
+    std::shared_ptr<const FactoryProfile> equipment;
+    unsigned equipment_of = 0;  // the settings of the screen it was asked with
+    std::uint64_t equipment_ms = 0;
     std::uint64_t last_poll = 0;
     int watched_last = 0;
     unsigned panel_of = 0;
@@ -931,6 +939,27 @@ void run(void*) {
             detail.outputs = parse_outputs(ask(s, "/api/v1/outputs", nullptr, 200));
         }
         detail.server_version = version;
+        if (!alarms.empty()) {
+            const std::string key = std::to_string(generation) + "/" + configuration_of(system);
+            if (watched == 13) {
+                modes = modes_of(detail.outputs);
+                modes_of_configuration = modes < 0 ? std::string() : key;
+            } else if (key != modes_of_configuration) {
+                modes = modes_of(parse_outputs(ask(s, "/api/v1/outputs", nullptr, 200)));
+                modes_of_configuration = modes < 0 ? std::string() : key;
+            }
+        }
+        if (!alarms.empty() && (equipment_of != generation || equipment_ms == 0 || asked - equipment_ms >= kEquipmentMs)) {
+            if (equipment_of != generation) {
+                equipment.reset();
+            }
+            // without an answer what was known stays; a server without the route never gives one
+            if (auto told = parse_equipment(ask(s, "/api/v1/equipment", nullptr, 200))) {
+                equipment = std::move(told);
+            }
+            equipment_of = generation;
+            equipment_ms = asked;
+        }
         const std::lock_guard<std::mutex> lock(g_lock);
         if (generation != g_generation) {
             continue;  // the settings changed while asking: the answer is of another server
@@ -951,6 +980,8 @@ void run(void*) {
         }
         g_report = report_from_server(system, telemetry, alarms);
         g_detail = std::move(detail);
+        g_modes = modes;
+        g_equipment = equipment;
         g_report_ms = asked;  // the age counts from before the question
         const NetMute told = parse_mute_request(system);
         if (told != NetMute::None || g_mute != NetMute::Failed) {
@@ -1329,6 +1360,8 @@ Snapshot snapshot(std::uint64_t now) {
     out.air_on = set_up && g_panel.arm;
     out.idle_s = g_panel.idle_s;
     out.commissioned = set_up ? g_panel.commissioned : -1;
+    out.modes = out.linked ? g_modes : -1;
+    out.equipment = out.linked ? g_equipment : nullptr;
     if (out.pin_mode) {
         out.may_configure = false;
         out.may_change = false;

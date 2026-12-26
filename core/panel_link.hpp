@@ -136,6 +136,10 @@ public:
 
     // Whether the last state said that the equipment was ever set up: -1 not said or no link.
     int commissioned(std::uint64_t now_ms) const { return linked(now_ms) && report_ ? report_->commissioned : -1; }
+    int modes(std::uint64_t now_ms) const { return linked(now_ms) && report_ ? report_->modes : -1; }
+    std::shared_ptr<const FactoryProfile> equipment(std::uint64_t now_ms) const {
+        return linked(now_ms) && report_ ? report_->equipment : nullptr;
+    }
     bool linked(std::uint64_t now_ms) const { return heard_ && now_ms - last_heard_ms_ <= kLinkLostMs; }
 
     EquipmentState led_state(std::uint64_t now_ms) const {

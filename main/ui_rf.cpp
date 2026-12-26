@@ -180,13 +180,10 @@ bool Ui::rf_ready(bool dab) {
     return true;
 }
 
-// A card of the analyzer, marked when what it shows is simulated.
+// A card of the analyzer.
 lv_obj_t* Ui::rf_card(Text title) {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* box = card(tr(as_int(title)), colors.border);
-    if (model_.analyzer.simulated) {
-        label(box, tr(as_int(Text::tile_simulated)), 0, colors.warning);
-    }
     return box;
 }
 
@@ -488,9 +485,6 @@ void Ui::rf_check(const rf::Check& check, bool may) {
             }
             return std::make_pair(std::string("-"), colors.muted);
         });
-        if (check.simulated) {
-            label(box, tr(as_int(Text::tile_simulated)), 0, colors.warning);
-        }
     }
     const std::string id = check.id;
     switch_row(box, tr(as_int(Text::rf_alarm)), check.enabled, may,
@@ -551,7 +545,6 @@ void Ui::rf_parts(bool dab, bool may) {
         return;
     }
     lv_obj_t* box = card(tr(as_int(Text::rf_fault_title)), colors.border);
-    label(box, tr(as_int(Text::tile_simulated)), 0, colors.warning);
     lv_obj_t* faults = row(box);
     for (const std::string& fault : options.faults) {
         const Text name = fault_name(fault);

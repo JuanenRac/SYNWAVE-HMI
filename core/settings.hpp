@@ -54,6 +54,7 @@ struct Settings {
     bool analyzer_screens = true;
     bool live_meters = true;  // the meters follow the level stream of the server (GET /api/levels/stream)
     bool ews_screen = false;   // an emergency warning may be launched from this screen (core/ews.hpp)
+    bool menu_all = false;     // every page is offered, whatever the transmitter is switched on for (core/menu.hpp)
 };
 
 enum class Editing : std::uint8_t { Equipment = 0, Rds, Level, Timetable, Multiplex, ChainNetwork, Analyzer };

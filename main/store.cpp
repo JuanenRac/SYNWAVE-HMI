@@ -77,6 +77,7 @@ Settings load() {
     s.analyzer_screens = read_number(handle, "rfan", 1, 1) != 0;
     s.live_meters = read_number(handle, "lvlm", 1, 1) != 0;
     s.ews_screen = read_number(handle, "ews", 0, 1) != 0;
+    s.menu_all = read_number(handle, "allpages", 0, 1) != 0;
     nvs_close(handle);
     return s;
 }
@@ -110,6 +111,7 @@ bool save(const Settings& s) {
     ok = nvs_set_i32(handle, "rfan", s.analyzer_screens) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "lvlm", s.live_meters) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "ews", s.ews_screen) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "allpages", s.menu_all) == ESP_OK && ok;
     ok = nvs_commit(handle) == ESP_OK && ok;
     nvs_close(handle);
     return ok;

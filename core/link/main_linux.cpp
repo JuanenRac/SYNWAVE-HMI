@@ -29,6 +29,7 @@
 #include <string>
 #include <thread>
 
+#include "outputs.hpp"
 #include "link_config.hpp"
 #include "link_service.hpp"
 #include "server_client.hpp"
@@ -136,6 +137,10 @@ private:
                                             http_get(cfg_, token, "/api/v1/alarms"));
                 // so that the screen can offer its setup assistant; a server that does not say it leaves it closed
                 report.commissioned = parse_panel_info(http_get(cfg_, token, "/api/auth/panel")).commissioned;
+                // which pages the screen leaves out; without an answer it is not said and every page is offered
+                report.modes = modes_of(parse_outputs(http_get(cfg_, token, "/api/v1/outputs")));
+                // of the factory; a server without the route answers 404 and everything stays available
+                report.equipment = parse_equipment(http_get(cfg_, token, "/api/v1/equipment"));
             }
             {
                 const std::lock_guard<std::mutex> lock(mutex_);

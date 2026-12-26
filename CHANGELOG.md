@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Start of the screen: a splash with the name, a moving wave and a progress bar that advances only as each step of the start is done.
+- Menu: five large buttons on the left (Status, Signal, RF, Alarms, Maintenance) in place of the list; Signal is a diagram of the signal path whose blocks open their pages. No page was removed.
+- Status page with gauges, FM audio meters and a chart of the forward power, with all the readings one press away; new About page; icons on the stop and mute buttons.
+- Pages that belong only to FM or only to DAB follow what is switched on (server, or `fm_on` and `dab_on` of `STATE` over the USB link) after the factory profile of the equipment (`GET /api/v1/equipment`, or `equipment` in `STATE`; none: everything); "Show all" brings them back, and an alarm that names one keeps its button to it. `synwave-hmi-link` sends these fields. Host tests and simulator pictures only; not tried on a display.
+- Simulated data is said once, by a notice in the bottom right corner of every page, instead of beside each card and reading.
 - Loudness leveller of the streaming stations: the one of the multiplex and that of each station are chosen on the screen (SYNWAVE, FFmpeg loudnorm or the general one), each card says what levels it now, and the alarm of a chosen leveller that is not installed is shown. Offered only where the station service has the choice; eight languages.
 - USB link, `CONFIG` (display settings from the equipment): after the greeting `synwave-hmi-link` gives the display the front LED settings (on or off, brightness, current limit of at most 400 mA) and, only if set, the lock time of the screen; the display checks the version and CRC and answers whether it applied them. Set in `hmi-link.conf`; `panel.config=0` turns it off. An older display drops it.
 - USB link, `LED_STATE`: the display says every second what its front LEDs show (state, colour, brightness, estimated current), when asked (`led.report`). The firmware has no LED strip driver yet and says so (`driver: false`, nothing lit). The current is not compared with any measurement.

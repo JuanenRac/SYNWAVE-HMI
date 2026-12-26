@@ -50,6 +50,8 @@ struct Snapshot {
     bool air_on = false;        // the server lets a person signed in arm from the screen
     std::uint32_t idle_s = kIdleSeconds;  // without anybody at the screen ends a session
     int commissioned = -1;      // -1 not said, 0 never set up, 1 set up
+    int modes = -1;             // what is switched on (core/menu.hpp), -1 not said
+    std::shared_ptr<const FactoryProfile> equipment;  // of the factory; null: everything
     int order = 0;              // of the last order of a person: 0 none, 1 being sent, 2 accepted, 3 refused
     std::string order_why;
     HistoryView history;    // of the chart asked for

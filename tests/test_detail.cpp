@@ -12,6 +12,7 @@
 #include "detail.hpp"
 #include "monitor.hpp"
 #include "readings_view.hpp"
+#include "simulated.hpp"
 #include "streams.hpp"
 
 using namespace synwave::hmi;
@@ -229,9 +230,9 @@ static void readings_are_marked_and_never_zero() {
     const Tile power = tile_of(d, "pa.forward_power", 0);
     CHECK(power.value == "250 W / -" && power.note == "Sensor fault" && power.warn);
     const Tile vswr = tile_of(d, "pa.vswr", 0);
-    CHECK(vswr.value == "1.25" && vswr.note == "Simulated data" && vswr.warn);
+    CHECK(vswr.value == "1.25" && vswr.note.empty() && !vswr.warn);  // simulated is said once, elsewhere
     CHECK(reading_value(d.readings[3], 0) == "Yes");
-    CHECK(reading_note(d.readings[3], 0) == "Simulated data");  // no origin is not a reading of hardware
+    CHECK(reading_note(d.readings[3], 0).empty() && details_simulated(d));  // no origin is not a reading of hardware
     const Tile carrier = tile_of(d, "frequency.carrier", 0);
     CHECK(carrier.value == "100.50 MHz" && carrier.note.empty() && !carrier.warn);
     CHECK(reading_value(d.readings[5], 0) == "GNSS");

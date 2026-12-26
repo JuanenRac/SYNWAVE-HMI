@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "screen_text.hpp"
+#include "simulated.hpp"
 #include "themes.hpp"
 
 LV_FONT_DECLARE(synwave_font_latin_s);
@@ -27,13 +28,17 @@ namespace synwave::hmi {
 namespace {
 
 constexpr int kBar = 56;
-constexpr int kMenu = 184;
+constexpr int kMenu = 140;
 constexpr int BOARD_W = 1024;
 constexpr int BOARD_H = 600;
 
 int as_int(Text id) { return static_cast<int>(id); }
 
-const lv_font_t* font_of(int language, int size) {
+const lv_font_t* font_of(int language, int size) { return screen_font(language, size); }
+
+}  // namespace
+
+const lv_font_t* screen_font(int language, int size) {
     const std::string lang = kLanguages[static_cast<std::size_t>(language)];
     if (lang == "ja") {
         return size == 0 ? &synwave_font_ja_s : (size == 1 ? &synwave_font_ja_m : &synwave_font_ja_l);
@@ -43,6 +48,8 @@ const lv_font_t* font_of(int language, int size) {
     }
     return size == 0 ? &synwave_font_latin_s : (size == 1 ? &synwave_font_latin_m : &synwave_font_latin_l);
 }
+
+namespace {
 
 void plain(lv_obj_t* object) {
     lv_obj_set_style_bg_opa(object, LV_OPA_TRANSP, 0);
@@ -654,38 +661,60 @@ void Ui::rebuild() {
     plain(content_);
     lv_obj_set_pos(content_, kMenu, kBar);
     lv_obj_set_size(content_, BOARD_W - kMenu, BOARD_H - kBar);
+    // over the pages, in a corner, and no touch stops on it
+    simulated_badge_ = label(screen, tr(as_int(Text::simulated)), 0, colors.warning);
+    lv_obj_set_style_bg_color(simulated_badge_, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_bg_opa(simulated_badge_, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(simulated_badge_, 1, 0);
+    lv_obj_set_style_border_color(simulated_badge_, lv_color_hex(colors.warning), 0);
+    lv_obj_set_style_radius(simulated_badge_, 6, 0);
+    lv_obj_set_style_pad_hor(simulated_badge_, 8, 0);
+    lv_obj_align(simulated_badge_, LV_ALIGN_BOTTOM_RIGHT, -6, -4);
     building_fixed_ = false;
     show_link();
     build_page();
 }
 
-void Ui::menu_item(lv_obj_t* menu, Page page, Text name, const char* symbol) {
+void Ui::menu_item(lv_obj_t* menu, Page page) {
     const Palette& colors = theme(model_.settings.theme);
-    const bool here = page == page_;
-    lv_obj_t* item = lv_button_create(menu);
-    lv_obj_set_size(item, LV_PCT(100), 32);  // fourteen entries and three headings in the height of the panel
-    lv_obj_set_style_shadow_width(item, 0, 0);
-    lv_obj_set_style_radius(item, 8, 0);
-    lv_obj_set_style_pad_all(item, 0, 0);
-    lv_obj_set_style_bg_color(item, lv_color_hex(colors.surface), 0);
-    lv_obj_set_style_bg_opa(item, here ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-    lv_obj_remove_flag(item, LV_OBJ_FLAG_SCROLLABLE);
-    if (here) {
-        lv_obj_set_style_border_width(item, 4, 0);
-        lv_obj_set_style_border_side(item, LV_BORDER_SIDE_LEFT, 0);
-        lv_obj_set_style_border_color(item, lv_color_hex(colors.accent), 0);
+    const bool here = rail_of(page_) == page;
+    Text name = Text::nav_home;
+    const char* symbol = LV_SYMBOL_HOME;
+    switch (page) {
+        case Page::Signal: name = Text::area_signal; symbol = LV_SYMBOL_SHUFFLE; break;
+        case Page::Rf: name = Text::area_rf; symbol = LV_SYMBOL_GPS; break;
+        case Page::Alarms: name = Text::nav_alarms; symbol = LV_SYMBOL_BELL; break;
+        case Page::Maintenance: name = Text::area_maintenance; symbol = LV_SYMBOL_SETTINGS; break;
+        default: break;
     }
+    lv_obj_t* item = lv_button_create(menu);
+    lv_obj_set_size(item, LV_PCT(100), 100);
+    lv_obj_set_style_shadow_width(item, 0, 0);
+    lv_obj_set_style_radius(item, 14, 0);
+    lv_obj_set_style_pad_all(item, 0, 0);
+    lv_obj_set_style_pad_row(item, 8, 0);
+    lv_obj_set_style_bg_color(item, lv_color_hex(colors.surface), 0);
+    lv_obj_set_style_border_width(item, here ? 3 : 1, 0);
+    lv_obj_set_style_border_color(item, lv_color_hex(here ? colors.accent : colors.border), 0);
+    lv_obj_set_flex_flow(item, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(item, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_remove_flag(item, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t* icon = lv_label_create(item);
     lv_label_set_text(icon, symbol);
-    lv_obj_set_style_text_font(icon, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(icon, &lv_font_montserrat_32, 0);
     lv_obj_set_style_text_color(icon, lv_color_hex(here ? colors.accent : colors.muted), 0);
-    lv_obj_align(icon, LV_ALIGN_LEFT_MID, here ? 8 : 12, 0);
     lv_obj_t* words = label(item, tr(as_int(name)), 0, colors.text);
-    lv_obj_align(words, LV_ALIGN_LEFT_MID, here ? 34 : 38, 0);
-    bind(item, LV_EVENT_CLICKED, [this, page](lv_obj_t*) { show(page); });
+    lv_label_set_long_mode(words, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(words, LV_PCT(100));
+    lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_letter_space(words, -1, 0);
+    bind(item, LV_EVENT_CLICKED, [this, page](lv_obj_t*) {
+        status_all_ = false;
+        show(page);
+    });
 }
 
-// The pages by area, each with its icon.
+// Five groups, the same whatever the transmitter does: what changes with the mode is inside them.
 void Ui::build_menu(lv_obj_t* screen) {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* menu = lv_obj_create(screen);
@@ -697,32 +726,14 @@ void Ui::build_menu(lv_obj_t* screen) {
     lv_obj_set_style_border_width(menu, 1, 0);
     lv_obj_set_style_border_side(menu, LV_BORDER_SIDE_RIGHT, 0);
     lv_obj_set_style_border_color(menu, lv_color_hex(colors.border), 0);
-    lv_obj_set_style_pad_hor(menu, 6, 0);
-    lv_obj_set_style_pad_ver(menu, 3, 0);
-    lv_obj_set_style_pad_row(menu, 1, 0);
+    lv_obj_set_style_pad_all(menu, 8, 0);
+    lv_obj_set_style_pad_hor(menu, 5, 0);
+    lv_obj_set_style_pad_row(menu, 7, 0);
     lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
-    const auto area = [this, menu, &colors](Text name) {
-        lv_obj_t* words = label(menu, tr(as_int(name)), 0, colors.muted);
-        lv_obj_set_style_pad_left(words, 6, 0);
-    };
-    menu_item(menu, Page::Status, Text::nav_home, LV_SYMBOL_HOME);
-    menu_item(menu, Page::Alarms, Text::nav_alarms, LV_SYMBOL_BELL);
-    area(Text::area_signal);
-    menu_item(menu, Page::Fm, Text::nav_fm, LV_SYMBOL_AUDIO);
-    menu_item(menu, Page::Rds, Text::nav_rds, LV_SYMBOL_KEYBOARD);
-    menu_item(menu, Page::Dab, Text::nav_dab, LV_SYMBOL_LIST);
-    menu_item(menu, Page::Stations, Text::nav_stations, LV_SYMBOL_VOLUME_MAX);
-    menu_item(menu, Page::Outputs, Text::nav_outputs, LV_SYMBOL_SHUFFLE);
-    area(Text::area_rf);
-    menu_item(menu, Page::Transmitter, Text::nav_tx, LV_SYMBOL_GPS);
-    menu_item(menu, Page::Power, Text::nav_pa, LV_SYMBOL_CHARGE);
-    area(Text::area_maintenance);
-    menu_item(menu, Page::Config, Text::nav_config, LV_SYMBOL_EDIT);
-    menu_item(menu, Page::Network, Text::nav_network, LV_SYMBOL_WIFI);
-    menu_item(menu, Page::System, Text::nav_system, LV_SYMBOL_DRIVE);
-    menu_item(menu, Page::Update, Text::nav_update, LV_SYMBOL_DOWNLOAD);
-    menu_item(menu, Page::Settings, Text::nav_settings, LV_SYMBOL_SETTINGS);
+    for (const Page group : kRail) {
+        menu_item(menu, group);
+    }
 }
 
 void Ui::show_link() {
@@ -744,6 +755,12 @@ void Ui::show_link() {
     lv_obj_align_to(stop_bar_, mute_bar_, LV_ALIGN_OUT_LEFT_MID, -14, 0);
     const int taken = 12 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
     lv_obj_align(link_label_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
+    const Model& m = model_;
+    if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get())) {
+        lv_obj_remove_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
+    }
     if (model_.can_mute) {
         lv_obj_remove_state(mute_bar_, LV_STATE_DISABLED);
     } else {
@@ -751,13 +768,37 @@ void Ui::show_link() {
     }
 }
 
+namespace {
+
+std::string shape_of(const FactoryProfile* profile) { return profile == nullptr ? std::string() : to_json(*profile); }
+
+}  // namespace
+
 std::string Ui::page_key() const {
     const Model& m = model_;
     std::string key = std::to_string(static_cast<int>(page_));
     const auto add = [&key](const std::string& part) { key += '|' + part; };
     add(std::to_string(static_cast<int>(m.why)) + m.why_detail);
     switch (page_) {
+        case Page::Signal:
+            add(shape_of(m.profile.get()) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
+                std::to_string(static_cast<int>(m.state)) +
+                std::to_string(m.linked));
+            add(std::to_string(m.server_set) + std::to_string(m.detail.valid) + std::to_string(m.detail.simulated));
+            break;
+        case Page::Rf:
+        case Page::Maintenance:
+            add(std::to_string(m.modes) + std::to_string(m.settings.menu_all) + shape_of(m.profile.get()));
+            break;
+        case Page::About:
+            add(shape_of(m.profile.get()));
+            add(m.version + std::to_string(m.server_set) + std::to_string(m.detail.valid) + std::to_string(m.uptime_s / 60));
+            add(m.detail.health + m.detail.server_version + m.settings.server_url +
+                std::to_string(static_cast<int>(m.settings.source)));
+            break;
         case Page::Status:
+            add(shape_of(m.profile.get()) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
+                std::to_string(status_all_));
             add(std::to_string(static_cast<int>(m.state)) + std::to_string(static_cast<int>(m.mute)));
             add(std::to_string(m.linked) + std::to_string(m.can_mute) + std::to_string(static_cast<int>(m.settings.source)));
             add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(m.detail.valid));
@@ -797,7 +838,7 @@ std::string Ui::page_key() const {
             for (int i = 0; i < kEditings; ++i) {
                 add(std::to_string(editing(m.settings, static_cast<Editing>(i))));
             }
-            add(std::to_string(m.code_set) + std::to_string(m.settings.ews_screen));
+            add(std::to_string(m.code_set) + std::to_string(m.settings.ews_screen) + std::to_string(m.settings.menu_all));
             break;
         case Page::Rds:
         case Page::Level: {
@@ -855,6 +896,7 @@ std::string Ui::page_key() const {
             break;
         case Page::Config: {
             const SettingsView& e = m.detail.equipment;
+            add(shape_of(m.profile.get()) + std::to_string(m.settings.menu_all));
             add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(m.detail.valid) +
                 std::to_string(m.detail.simulated));
             add(std::to_string(config_group_) + "," + std::to_string(config_channel_) + "," + std::to_string(config_quantity_));
@@ -884,6 +926,7 @@ std::string Ui::page_key() const {
         case Page::Stations:
         case Page::Alarms: {
             const Details& d = m.detail;
+            add(std::to_string(m.modes) + std::to_string(m.settings.menu_all) + shape_of(m.profile.get()));
             add(std::to_string(inputs_tab_) + std::to_string(static_cast<int>(m.list_state)) + std::to_string(m.list_usb));
             add(std::to_string(m.list.offset) + "/" + std::to_string(m.list.total));
             add(std::to_string(m.may_programme) + std::to_string(m.code_set) + m.user + std::to_string(static_cast<int>(m.write)));
@@ -1020,6 +1063,7 @@ void Ui::update(const Model& model) {
         return;
     }
     show_link();
+    sample_trend();
     offer_setup();
     // never under a person who is typing
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
@@ -1082,6 +1126,13 @@ void Ui::build_page() {
         case Page::History: build_history(); break;
         case Page::Rds: build_rds(); break;
         case Page::Level: build_level(); break;
+        case Page::Signal: build_signal(); break;
+        case Page::Rf:
+        case Page::Maintenance: build_group(page_); break;
+        case Page::About: build_about(); break;
+    }
+    if (page_ != Page::Status) {
+        lv_obj_set_style_pad_bottom(content_, 36, 0);  // room for the notice of the corner
     }
     key_ = page_key();
     lv_obj_update_layout(content_);
@@ -1107,59 +1158,6 @@ void Ui::refresh_live() {
     for (const auto& write : dialog_live_) {
         write();
     }
-}
-
-void Ui::build_status() {
-    const Palette& colors = theme(model_.settings.theme);
-    const bool readings = model_.server_set && !model_.audit_only && model_.detail.valid;
-    if (readings) {
-        // the state is in the bar; the page is for the readings
-        lv_obj_set_style_pad_all(content_, 6, 0);
-        lv_obj_set_style_pad_ver(content_, 4, 0);
-        lv_obj_set_style_pad_row(content_, 6, 0);
-    } else {
-        const auto state = state_of(model_.state, colors);
-        lv_obj_t* banner = lv_obj_create(content_);
-        lv_obj_set_size(banner, LV_PCT(100), 200);
-        lv_obj_set_style_bg_color(banner, lv_color_hex(colors.surface), 0);
-        lv_obj_set_style_border_color(banner, lv_color_hex(state.second), 0);
-        lv_obj_set_style_border_width(banner, 3, 0);
-        lv_obj_set_style_radius(banner, 10, 0);
-        lv_obj_remove_flag(banner, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_center(label(banner, tr(as_int(state.first)), 2, state.second));
-    }
-
-    if (model_.mute != NetMute::None) {
-        Text said = Text::mute_pending;
-        std::uint32_t color = colors.warning;
-        if (model_.mute == NetMute::Confirmed) {
-            said = Text::mute_confirmed;
-            color = colors.ok;
-        } else if (model_.mute == NetMute::Unconfirmed) {
-            said = Text::mute_unconfirmed;
-            color = colors.danger;
-        } else if (model_.mute == NetMute::Failed) {
-            said = Text::mute_failed;
-            color = colors.danger;
-        }
-        note(tr(as_int(said)), color);
-    }
-    if (model_.stop_failed && model_.mute != NetMute::Failed) {
-        note(tr(as_int(Text::mute_failed)), colors.warning);
-    }
-    if (readings) {
-        build_tiles();
-    } else {
-        server_page();  // says why there are no readings
-        // it silences, it never starts anything; with readings on the page the one of the bar is enough
-        lv_obj_t* mute = button(content_, tr(as_int(Text::mute_btn)), [this] { ask(Question::Mute); }, colors.accent,
-                                colors.on_accent);
-        lv_obj_set_size(mute, LV_PCT(100), 70);
-        if (!model_.can_mute) {
-            lv_obj_add_state(mute, LV_STATE_DISABLED);
-        }
-    }
-    note(tr(as_int(Text::no_transmit)), colors.muted);
 }
 
 void Ui::build_network() {
@@ -1347,6 +1345,7 @@ void Ui::build_settings() {
         lv_obj_set_style_border_color(item, lv_color_hex(palette.accent), 0);
         lv_obj_set_width(item, 148);
     }
+    all_pages_switch();
     toggle(content_, tr(as_int(Text::set_rf_screens)), model_.settings.analyzer_screens, [this](bool on) {
         if (actions_.set_analyzer_screens) {
             actions_.set_analyzer_screens(on);

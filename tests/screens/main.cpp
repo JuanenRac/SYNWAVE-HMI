@@ -19,6 +19,7 @@
 #include "editing.hpp"
 #include "readings_view.hpp"
 #include "screen_text.hpp"
+#include "splash.hpp"
 #include "streams.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
@@ -83,6 +84,25 @@ void check_fit(lv_obj_t* object, const std::string& picture) {
     }
 }
 
+// The visible labels that say the data is simulated, in any language.
+int simulated_notices(lv_obj_t* object) {
+    if (lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) {
+        return 0;
+    }
+    int found = 0;
+    if (lv_obj_check_type(object, &lv_label_class)) {
+        for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
+            if (std::strstr(lv_label_get_text(object), text(Text::simulated, language)) != nullptr) {
+                found = 1;
+            }
+        }
+    }
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(object); ++i) {
+        found += simulated_notices(lv_obj_get_child(object, static_cast<std::int32_t>(i)));
+    }
+    return found;
+}
+
 void save(const std::string& directory, const std::string& name) {
     for (int i = 0; i < 20; ++i) {
         g_tick += 20;
@@ -92,6 +112,10 @@ void save(const std::string& directory, const std::string& name) {
     lv_refr_now(nullptr);
     check_fit(lv_screen_active(), name);
     check_fit(lv_layer_top(), name);
+    if (simulated_notices(lv_screen_active()) > 1) {
+        std::fprintf(stderr, "simulated data is said more than once in %s\n", name.c_str());
+        ++g_failures;
+    }
     const std::string path = directory + "/" + name + ".ppm";
     std::FILE* file = std::fopen(path.c_str(), "wb");
     if (file == nullptr) {
@@ -518,6 +542,158 @@ void check_glyphs() {
     }
 }
 
+void collect_buttons(lv_obj_t* object, std::vector<lv_obj_t*>& into) {
+    for (std::uint32_t i = 0; i < lv_obj_get_child_count(object); ++i) {
+        lv_obj_t* child = lv_obj_get_child(object, static_cast<std::int32_t>(i));
+        if (lv_obj_check_type(child, &lv_button_class)) {
+            into.push_back(child);
+        }
+        collect_buttons(child, into);
+    }
+}
+
+// A made-up profile of the factory for FM, DAB or both.
+std::shared_ptr<const FactoryProfile> made_for(int purpose) {
+    auto made = std::make_shared<FactoryProfile>();
+    made->purpose = purpose == kModeFm ? "FM" : (purpose == kModeDab ? "DAB" : "FM_DAB");
+    made->features.fm = made->features.rds = (purpose & kModeFm) != 0;
+    made->features.dab = made->features.dab_multiplex = made->features.dab_streaming = made->features.eti_edi = (purpose & kModeDab) != 0;
+    return made;
+}
+
+// Presses the real buttons: from the five on the left, every page the mode offers can be opened.
+void check_menu(Ui& ui, const Model& base, int purpose, int modes, bool all) {
+    Model m = base;
+    m.profile = made_for(purpose);
+    m.modes = modes;
+    m.settings.menu_all = all;
+    ui.show(Page::Status);
+    ui.update(m);
+    for (std::size_t at = 0; at < sizeof kRail / sizeof kRail[0]; ++at) {
+        lv_obj_send_event(lv_obj_get_child(lv_obj_get_child(lv_screen_active(), 1), static_cast<std::int32_t>(at)), LV_EVENT_CLICKED,
+                          nullptr);
+        const Page group = kRail[at];
+        if (ui.page() != group) {
+            std::fprintf(stderr, "the button %zu on the left does not open its page\n", at);
+            ++g_failures;
+        }
+        bool reached[kPages] = {};
+        std::vector<lv_obj_t*> buttons;
+        collect_buttons(lv_obj_get_child(lv_screen_active(), 2), buttons);
+        const std::size_t count = buttons.size();
+        for (std::size_t i = 0; i < count; ++i) {
+            ui.show(group);
+            buttons.clear();
+            collect_buttons(lv_obj_get_child(lv_screen_active(), 2), buttons);
+            if (i < buttons.size() && !lv_obj_has_state(buttons[i], LV_STATE_DISABLED)) {
+                lv_obj_send_event(buttons[i], LV_EVENT_CLICKED, nullptr);
+                reached[static_cast<std::size_t>(ui.page())] = true;
+            }
+        }
+        ui.show(group);
+        if (group != Page::Signal && group != Page::Rf && group != Page::Maintenance) {
+            continue;
+        }
+        for (const MenuEntry& entry : kMenuEntries) {
+            const bool offered = page_offer(entry.page, m.profile.get(), modes, all) == Offer::Shown;
+            const bool there = reached[static_cast<std::size_t>(entry.page)];
+            if (entry.parent == group && offered != there) {
+                std::fprintf(stderr, "page %d with purpose %d, mode %d, all %d: %s\n", static_cast<int>(entry.page), purpose, modes,
+                             static_cast<int>(all), offered ? "cannot be reached" : "is offered and should not be");
+                ++g_failures;
+            }
+        }
+    }
+    ui.show(Page::Status);
+}
+
+// On every page: one notice with simulated data, none with data of hardware.
+void check_notice(Ui& ui, const Model& base) {
+    Model real = base;
+    real.detail.simulated = false;
+    for (Reading& reading : real.detail.readings) {
+        reading.hardware = true;
+    }
+    for (FmChannel& channel : real.detail.fm) {
+        channel.hardware = true;
+    }
+    for (DabChannel& channel : real.detail.dab) {
+        channel.hardware = true;
+    }
+    for (std::size_t page = 0; page < kPages; ++page) {
+        for (const bool simulated : {true, false}) {
+            ui.show(static_cast<Page>(page));
+            ui.update(simulated ? base : real);
+            const int found = simulated_notices(lv_screen_active());
+            if (found != (simulated ? 1 : 0)) {
+                std::fprintf(stderr, "page %zu, %s data: %d notices\n", page, simulated ? "simulated" : "real", found);
+                ++g_failures;
+            }
+        }
+    }
+    ui.show(Page::Status);
+}
+
+// The splash, the groups of the menu, the signal path, About and what the mode and the factory leave out.
+void draw_front(Ui& ui, const Model& base, const std::string& out, const std::string& head, bool modes_too) {
+    const int language = base.settings.language;
+    splash_show(language, base.settings.theme, "0.0.0");
+    save(out, head + "splash-start");
+    splash_step(BootStep::Services);
+    save(out, head + "splash-half");
+    splash_step(BootStep::Ready);
+    save(out, head + "splash-ready");
+    splash_close();
+
+    const std::pair<Page, const char*> groups[] = {
+        {Page::Signal, "signal"}, {Page::Rf, "rf"}, {Page::Maintenance, "maintenance"}, {Page::About, "about"}};
+    for (const auto& group : groups) {
+        ui.show(group.first);
+        ui.update(base);
+        save(out, head + group.second);
+    }
+    ui.show_status(true);
+    ui.update(base);
+    save(out, head + "status-all");
+    ui.show_status(false);
+    if (!modes_too) {
+        return;
+    }
+    const std::string lang = kLanguages[static_cast<std::size_t>(language)];
+    const std::pair<int, const char*> modes[] = {{kModeFm, "fm"}, {kModeDab, "dab"}, {kModeFm | kModeDab, "fm-dab"}};
+    for (const auto& mode : modes) {
+        Model m = base;
+        m.modes = mode.first;
+        const std::string name = "menu-" + lang + "-" + mode.second;
+        ui.show(Page::Status);
+        ui.update(m);
+        save(out, name + "-status");
+        ui.show(Page::Signal);
+        ui.update(m);
+        save(out, name + "-signal");
+        m.settings.menu_all = true;
+        ui.update(m);
+        save(out, name + "-signal-all");
+    }
+    Model made = base;
+    auto profile = std::make_shared<FactoryProfile>(*made_for(kModeFm));
+    profile->source = "factory";
+    profile->dac_module = "ECO";
+    profile->power_model.id = "LAB-300";
+    profile->setting_groups = {"fm", "rds", "audio", "reference", "system"};
+    made.profile = profile;
+    made.settings.menu_all = true;
+    ui.show(Page::Signal);
+    ui.update(made);
+    save(out, "menu-" + lang + "-factory-fm-signal");
+    ui.show(Page::About);
+    ui.update(made);
+    save(out, "menu-" + lang + "-factory-fm-about");
+    ui.show_config(0);
+    ui.update(made);
+    save(out, "menu-" + lang + "-factory-fm-config");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -543,6 +719,28 @@ int main(int argc, char** argv) {
                                  "network", "system", "update", "settings"};
     static_assert(static_cast<int>(Page::Stations) == 11, "the pages above are in the order of Page");
     constexpr int kPages = 11;
+    {
+        // what the screen saw of the forward power, two seconds apart
+        Model m = sample();
+        for (int i = 0; i < 60; ++i) {
+            for (Reading& reading : m.detail.readings) {
+                if (reading.id == "pa.forward_power") {
+                    reading.value = std::to_string(230 + (i * 7) % 23) + " W";
+                }
+            }
+            g_tick += 2000;
+            ui.update(m);
+        }
+        for (const bool all : {false, true}) {
+            for (const int modes : {-1, 0, kModeFm, kModeDab, kModeFm | kModeDab}) {
+                for (const int purpose : {kModeFm, kModeDab, kModeFm | kModeDab}) {
+                    check_menu(ui, m, purpose, modes, all);
+                }
+            }
+        }
+        check_notice(ui, sample());
+        ui.update(sample());
+    }
     for (int language = 0; language < static_cast<int>(kLanguages.size()); ++language) {
         Model m = sample();
         m.settings.language = language;
@@ -552,6 +750,7 @@ int main(int argc, char** argv) {
             ui.update(m);
             save(out, head + pages[page]);
         }
+        draw_front(ui, m, out, head, language < 2);
         for (std::size_t part = 1; part < kPowerParts.size(); ++part) {
             ui.show_power(part);
             ui.update(m);

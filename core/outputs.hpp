@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "json.hpp"
+#include "menu.hpp"
 
 namespace synwave::hmi {
 
@@ -119,6 +120,20 @@ inline std::vector<OutputItem> parse_outputs(std::string_view body) {
     outputs::band(data->find("fm"), true, hardware, out);
     outputs::band(data->find("dab"), false, hardware, out);
     return out;
+}
+
+// What is switched on according to that list (kModeFm | kModeDab); -1 when the answer does not say.
+inline int modes_of(const std::vector<OutputItem>& outputs) {
+    if (outputs.empty()) {
+        return -1;
+    }
+    int modes = 0;
+    for (const OutputItem& item : outputs) {
+        if (item.enabled) {
+            modes |= item.fm ? kModeFm : kModeDab;
+        }
+    }
+    return modes;
 }
 
 }  // namespace synwave::hmi

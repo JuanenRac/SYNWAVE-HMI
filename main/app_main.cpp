@@ -27,6 +27,7 @@
 #include "net.hpp"
 #include "panel_app.hpp"
 #include "sdkconfig.h"
+#include "splash.hpp"
 #include "store.hpp"
 #include "ui.hpp"
 #include "update.hpp"
@@ -239,6 +240,9 @@ Actions actions() {
         if (may_write()) {
             net::ews(start);
         }
+    };
+    a.set_menu_all = [](bool on) {
+        change([on](Settings& s) { s.menu_all = on; });
     };
     a.set_ews = [](bool on) {
         change([on](Settings& s) { s.ews_screen = on; });
@@ -471,6 +475,8 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.tune_write = static_cast<WritePhase>(s.tune_write);
     m.streams_field = std::move(s.streams_field);
     m.commissioned = m.server_set ? s.commissioned : usb.commissioned;
+    m.modes = m.server_set && s.modes >= 0 ? s.modes : usb.modes;
+    m.profile = m.server_set && s.equipment != nullptr ? std::move(s.equipment) : usb.equipment;
     m.write = static_cast<WritePhase>(s.write);
     m.write_why = std::move(s.write_why);
     m.user = std::move(s.user);
@@ -522,7 +528,26 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     return m;
 }
 
-Ui* start_screen() {
+// The bar of the splash moves only when what came before is done.
+void boot_step(bool screen, BootStep step) {
+    if (screen && lvgl_port_lock(0)) {
+        splash_step(step);
+        lvgl_port_unlock();
+    }
+}
+
+__attribute__((noinline)) Ui* build_screens() {
+    Ui* ui = nullptr;
+    if (lvgl_port_lock(0)) {
+        ui = new Ui(model_of(PanelView(), 0), actions());
+        ui->start();
+        lvgl_port_unlock();
+    }
+    return ui;
+}
+
+// The display, the splash on it, the light and the touch. The pages are built at the end of the start.
+bool start_screen() {
     lv_display_t* display = nullptr;
     esp_err_t error = board_display_start();
     if (error == ESP_OK) {
@@ -530,19 +555,19 @@ Ui* start_screen() {
     }
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "no screen: %s", esp_err_to_name(error));
-        return nullptr;
+        return false;
     }
+    if (lvgl_port_lock(0)) {
+        splash_show(g_settings.language, g_settings.theme, esp_app_get_description()->version);
+        lvgl_port_unlock();
+    }
+    vTaskDelay(pdMS_TO_TICKS(150));  // the first picture is drawn before the light goes on
+    board_backlight(g_settings.brightness);
     int address = 0;
     if (board_i2c_start() != ESP_OK || board_touch_start(display, &address) != ESP_OK) {
         ESP_LOGW(TAG, "no touch: the screen only shows");
     }
-    static Ui* ui = nullptr;
-    if (lvgl_port_lock(0)) {
-        ui = new Ui(model_of(PanelView(), 0), actions());
-        ui->start();
-        lvgl_port_unlock();
-    }
-    return ui;
+    return true;
 }
 
 }  // namespace
@@ -553,25 +578,27 @@ extern "C" void app_main(void) {
     g_jobs = xQueueCreate(8, sizeof(std::function<void()>*));
     update::switches(g_settings.update_github, g_settings.update_package);
 
-    Ui* ui = start_screen();
-    if (ui != nullptr) {
-        vTaskDelay(pdMS_TO_TICKS(150));  // the first picture is drawn before the light goes on
-        board_backlight(g_settings.brightness);
-    }
+    const bool screen = start_screen();
+    boot_step(screen, BootStep::Network);
     const esp_err_t cable = board_ethernet_start(nullptr);
     if (cable != ESP_OK) {
         ESP_LOGW(TAG, "no cable network: %s", esp_err_to_name(cable));
     }
+    boot_step(screen, BootStep::Services);
     xTaskCreate(work, "jobs", 12288, nullptr, 4, nullptr);
     net::start(g_settings);
     later(join_saved);
 
+    boot_step(screen, BootStep::Link);
     static UsbPort port;
     static PanelApp app(port);
     const bool usb = port.open();
     if (!usb) {
         ESP_LOGE(TAG, "cannot open the USB port: no data from the compute module (unknown)");
     }
+    boot_step(screen, BootStep::Pages);
+    Ui* const ui = screen ? build_screens() : nullptr;
+    boot_step(screen, BootStep::Ready);
     ESP_LOGI(TAG, "SYNWAVE-HMI %s started", esp_app_get_description()->version);
 
     std::uint64_t drawn = 0;
