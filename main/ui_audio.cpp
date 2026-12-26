@@ -117,7 +117,7 @@ void Ui::build_audio() {
     lv_obj_t* head = card("", colors.border);
     view_selector(head);
     lv_obj_t* loud = row(head);
-    label(loud, LV_SYMBOL_VOLUME_MID, 1, colors.muted);
+    lv_obj_set_style_text_font(label(loud, LV_SYMBOL_VOLUME_MID, 1, colors.muted), &lv_font_montserrat_24, 0);
     const auto volume = [this](int by) {
         volume_ = std::max(0, std::min(100, volume_ + by));
         if (actions_.volume) {
@@ -154,7 +154,7 @@ void Ui::build_audio() {
         }, sounding);
         label(line, tr(as_int(point_words(point.point))), 1, colors.text);
         if (point.simulated) {
-            label(line, LV_SYMBOL_WARNING, 1, colors.warning);
+            lv_obj_set_style_text_font(label(line, LV_SYMBOL_WARNING, 1, colors.warning), &lv_font_montserrat_24, 0);
         }
         for (std::size_t side = 0; side < 2; ++side) {
             lv_obj_t* holder = lv_obj_create(box);
