@@ -145,9 +145,17 @@ void Ui::clock_window() {
             }
         });
     }
-    enable(toggle(dialog_, tr(as_int(Text::ck_internet)), clock.internet, [this](bool on) {
-        clock_order(on ? "{\"internet\":true}" : "{\"internet\":false}");
-    }));
+    // where the time comes from: the one in use is filled
+    label(dialog_, tr(as_int(Text::ck_source)), 0, colors.muted);
+    lv_obj_t* sources = row(dialog_);
+    const auto source = [this, &colors, &enable, &clock, sources](Text words, bool internet) {
+        const bool here = clock.internet == internet;
+        enable(button(sources, tr(as_int(words)),
+                      [this, internet] { clock_order(internet ? "{\"internet\":true}" : "{\"internet\":false}"); },
+                      here ? colors.accent : colors.border, here ? colors.on_accent : 0xFFFFFF));
+    };
+    source(Text::ck_internet, true);
+    source(Text::ck_computer, false);
     if (clock.internet) {
         label(dialog_, tr(as_int(Text::ck_ntp)), 0, colors.muted);
         lv_obj_t* server = row(dialog_);
@@ -173,7 +181,7 @@ void Ui::clock_show_time() {
     }
     const std::string now = clock_words(model_.clock_minute);
     lv_label_set_text(clock_now_, now.empty() ? "--:--" : (now + "  " + model_.clock.zone).c_str());
-    lv_label_set_text(clock_state_, now.empty() ? tr(as_int(Text::ck_unsynced)) : "");
+    lv_label_set_text(clock_state_, now.empty() || !model_.clock.synced ? tr(as_int(Text::ck_unsynced)) : "");
 }
 
 // Called with every new model. Never under a person who is choosing or typing.

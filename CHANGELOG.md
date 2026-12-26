@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - Signs on the buttons of the screen. Everyday actions (cancel, save, edit, add, delete, turn on and off, previous, next, search) show a sign alone, and a finger held on it shows its words, in the eight languages, without giving the order. What stops, restarts, removes something kept or changes what goes on air keeps its words beside the sign and its confirmation. The state of the equipment on the top bar has a shape of its own besides its colour. Simulator pictures only; not tried on a display.
+- Clock: the source of the time is chosen, internet (NTP) or the time of the computer, which is shown with a small sign when the computer has not synchronised it.
 
 ## [0.1.0] - Every page over the USB link, the clock, the audio processor and listening, memory card and phone pairing
 

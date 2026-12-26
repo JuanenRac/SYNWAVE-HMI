@@ -4,8 +4,9 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The clock of the screen. The screen has no network of its own: the computer gives the time, the time zone and where
-// the time comes from (GET /api/v1/time), and the screen only counts on from the last answer. With no time that can be
-// trusted, or once the answer is old, no time is shown.
+// the time comes from (GET /api/v1/time), and the screen only counts on from the last answer. The source is the internet
+// time or the clock of the computer as it is; a time of the computer that is not synchronised is shown with a mark.
+// With no time at all, or once the answer is old, none is shown.
 #pragma once
 
 #include <cstdint>
@@ -50,8 +51,9 @@ inline ClockView parse_clock(std::string_view body, std::uint64_t read_ms) {
     const json::Value* utc = doc->find("utc_ms");
     const json::Value* offset = doc->find("offset_minutes");
     out.valid = true;
-    out.synced = flag("synced") && utc != nullptr && utc->kind == Kind::Number && utc->number > 0;
-    out.utc_ms = out.synced ? static_cast<std::int64_t>(utc->number) : 0;
+    const bool given = utc != nullptr && utc->kind == Kind::Number && utc->number > 0 && utc->number < 1e14;
+    out.synced = given && flag("synced");
+    out.utc_ms = given ? static_cast<std::int64_t>(utc->number) : 0;
     if (offset != nullptr && offset->kind == Kind::Number && offset->number >= -1440 && offset->number <= 1440) {
         out.offset_minutes = static_cast<int>(offset->number);
     }
@@ -66,7 +68,7 @@ inline ClockView parse_clock(std::string_view body, std::uint64_t read_ms) {
 
 // Minutes since midnight in the zone, or -1 when there is no time to show.
 inline int clock_minute(const ClockView& clock, std::uint64_t now_ms) {
-    if (!clock.valid || !clock.synced || now_ms < clock.read_ms || now_ms - clock.read_ms > kClockOldMs) {
+    if (!clock.valid || clock.utc_ms <= 0 || now_ms < clock.read_ms || now_ms - clock.read_ms > kClockOldMs) {
         return -1;
     }
     const std::int64_t local = clock.utc_ms + static_cast<std::int64_t>(now_ms - clock.read_ms) + clock.offset_minutes * 60000LL;

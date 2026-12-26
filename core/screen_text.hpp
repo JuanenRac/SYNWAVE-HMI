@@ -879,6 +879,8 @@ enum class Text : std::size_t {
     ck_ntp,
     ck_unsynced,
     ck_refused,
+    ck_source,
+    ck_computer,
     count
 };
 
@@ -1751,10 +1753,12 @@ inline constexpr std::array<TextRow, static_cast<std::size_t>(Text::count)> kTex
     {"ck_title", {"Clock", "Reloj", "Uhr", "Horloge", "Orologio", "時計", "时钟", "Relógio"}},
     {"ck_zone", {"Time zone", "Huso horario", "Zeitzone", "Fuseau horaire", "Fuso orario", "タイムゾーン", "时区", "Fuso horário"}},
     {"ck_auto", {"Zone of the computer", "Huso del equipo", "Zone des Rechners", "Fuseau de l'ordinateur", "Fuso del computer", "コンピューターのゾーン", "计算机的时区", "Fuso do computador"}},
-    {"ck_internet", {"Internet time", "Hora de internet", "Internetzeit", "Heure d'internet", "Ora da internet", "インターネット時刻", "网络时间", "Hora da internet"}},
+    {"ck_internet", {"Internet (NTP)", "Internet (NTP)", "Internet (NTP)", "Internet (NTP)", "Internet (NTP)", "インターネット (NTP)", "互联网 (NTP)", "Internet (NTP)"}},
     {"ck_ntp", {"Time server", "Servidor de hora", "Zeitserver", "Serveur de temps", "Server dell'ora", "時刻サーバー", "时间服务器", "Servidor de hora"}},
     {"ck_unsynced", {"Time not synchronised", "Hora sin sincronizar", "Zeit nicht synchronisiert", "Heure non synchronisée", "Ora non sincronizzata", "時刻が同期されていません", "时间未同步", "Hora não sincronizada"}},
     {"ck_refused", {"The change was not saved", "El cambio no se guardó", "Die Änderung wurde nicht gespeichert", "La modification n'a pas été enregistrée", "La modifica non è stata salvata", "変更は保存されませんでした", "更改未保存", "A alteração não foi guardada"}},
+    {"ck_source", {"Time source", "Fuente de la hora", "Zeitquelle", "Source de l'heure", "Fonte dell'ora", "時刻の取得元", "时间来源", "Fonte da hora"}},
+    {"ck_computer", {"Computer time", "Hora del equipo", "Zeit des Rechners", "Heure de l'ordinateur", "Ora del computer", "コンピューターの時刻", "计算机时间", "Hora do computador"}},
 }};
 
 // An unknown language reads as English.

@@ -323,6 +323,7 @@ private:
     lv_obj_t* clock_now_ = nullptr;
     lv_obj_t* clock_state_ = nullptr;
     lv_obj_t* clock_button_ = nullptr;
+    lv_obj_t* clock_mark_ = nullptr;
     std::string phone_key() const;
     void phone_refresh();
     std::string phone_shown_;   // empty while the page of the phones is closed

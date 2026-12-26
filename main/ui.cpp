@@ -829,6 +829,13 @@ void Ui::rebuild() {
     lv_obj_set_style_pad_all(clock_button_, 0, 0);
     lv_obj_set_size(clock_button_, kClock, 44);
     lv_obj_align(clock_button_, LV_ALIGN_RIGHT_MID, -12, 0);
+    // a small sign in its corner: the time shown is that of a computer that has not synchronised it
+    clock_mark_ = lv_label_create(clock_button_);
+    lv_label_set_text(clock_mark_, LV_SYMBOL_WARNING);
+    lv_obj_set_style_text_font(clock_mark_, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(clock_mark_, lv_color_hex(colors.warning), 0);
+    lv_obj_align(clock_mark_, LV_ALIGN_TOP_RIGHT, -2, 1);
+    lv_obj_add_flag(clock_mark_, LV_OBJ_FLAG_HIDDEN);
     // stop and mute are on every page, apart from the rest; neither starts anything, and both ask first
     const auto order = [this, bar](Text words, Question question, std::uint32_t fill, std::uint32_t ink) {
         lv_obj_t* item = button(bar, tr(as_int(words)), [this, question] { ask(question); }, fill, ink);
@@ -953,6 +960,11 @@ void Ui::show_link() {
     lv_label_set_text(time, now.empty() ? LV_SYMBOL_REFRESH : now.c_str());
     lv_obj_set_style_text_font(time, now.empty() ? &lv_font_montserrat_32 : &synwave_font_latin_m, 0);
     lv_obj_set_style_text_color(time, lv_color_hex(now.empty() ? colors.warning : colors.text), 0);
+    if (!now.empty() && !model_.clock.synced) {
+        lv_obj_remove_flag(clock_mark_, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(clock_mark_, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_t* link_icon = lv_obj_get_child(link_button_, 0);
     lv_label_set_text(link_icon, usb ? LV_SYMBOL_USB : LV_SYMBOL_WIFI);
     lv_obj_set_style_text_color(link_icon, lv_color_hex(tone), 0);
