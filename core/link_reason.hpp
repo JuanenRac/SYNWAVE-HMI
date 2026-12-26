@@ -38,9 +38,11 @@ enum class LinkWhy : std::uint8_t {
     TooMany,        // 429
     ServerError,    // 5xx
     BadAnswer,      // an answer that is not understood (another program or version at that address)
-    Waiting         // nothing has failed yet: the first answer has not arrived
+    Waiting,        // nothing has failed yet: the first answer has not arrived
+    UsbNoLink,      // USB link: the compute module does not answer
+    UsbNoPages      // USB link: the compute module does not pass the pages
 };
-constexpr int kLinkWhys = static_cast<int>(LinkWhy::Waiting) + 1;
+constexpr int kLinkWhys = static_cast<int>(LinkWhy::UsbNoPages) + 1;
 
 // How the last question to the server ended.
 enum class Reached : std::uint8_t { Nothing = 0, NameFailed, ConnectFailed, CertMismatch, TlsFailed, Status, Unreadable };
@@ -170,6 +172,38 @@ inline LinkWhy link_why(const Settings& s, const LinkFacts& f, bool linked) {
         return LinkWhy::GatewaySilent;
     }
     return f.ask.reached == Reached::NameFailed ? LinkWhy::NameUnknown : LinkWhy::NoAnswer;
+}
+
+// Why there is no data over the USB link: no address, network or token of the screen take part.
+inline LinkWhy usb_why(bool cable, bool pages, const LastAsk& ask, bool linked) {
+    if (linked) {
+        return LinkWhy::None;
+    }
+    if (!cable) {
+        return LinkWhy::UsbNoLink;
+    }
+    if (!pages) {
+        return LinkWhy::UsbNoPages;
+    }
+    if (ask.reached == Reached::Status) {
+        if (ask.status == 401) {
+            return LinkWhy::TokenRefused;
+        }
+        if (ask.status == 403) {
+            return LinkWhy::Forbidden;
+        }
+        if (ask.status == 429) {
+            return LinkWhy::TooMany;
+        }
+        if (ask.status >= 500) {
+            return LinkWhy::ServerError;
+        }
+        return ask.status == 200 ? LinkWhy::Waiting : LinkWhy::BadAnswer;
+    }
+    if (ask.reached == Reached::Nothing) {
+        return LinkWhy::Waiting;
+    }
+    return ask.reached == Reached::Unreadable ? LinkWhy::BadAnswer : LinkWhy::NoAnswer;
 }
 
 // What is added after the words of a reason: the figures that help to look for it.

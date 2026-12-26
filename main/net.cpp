@@ -134,6 +134,21 @@ std::optional<std::pair<std::string, std::string>> g_source;  // program and sou
 
 std::uint64_t now_ms() { return static_cast<std::uint64_t>(esp_timer_get_time() / 1000); }
 
+usb::Channel g_api;  // the pages over the USB link (locked inside)
+
+bool can_ask(const Settings& s) { return s.source == Source::Usb ? g_api.now().pages() : server_usable(s); }
+
+// The settings a request is made with: over USB the screen has no server, token or certificate of its own.
+Settings effective(Settings s) {
+    if (s.source == Source::Usb) {
+        s.server_url.clear();
+        s.token.clear();
+        s.cert_sha256.clear();
+        s.allow_plain_http = false;
+    }
+    return s;
+}
+
 pin::Context g_pin;  // the handshake in progress; a request owns it through a Scope
 
 // Only the certificate of the server itself is compared, whoever signed it: the fingerprint is the whole decision.
@@ -263,11 +278,38 @@ LinkFacts facts_of_network() {
     return facts;
 }
 
+// As `ask`, over the USB link: the computer passes the request to the server, with its own token where nobody is
+// signed in on the screen.
+std::string ask_usb(const Settings& s, const char* path, const std::string* body, int wanted, std::size_t most, bool* too_long,
+                    LastAsk* outcome) {
+    const std::string bearer = s.token.empty() ? std::string() : "Bearer " + s.token;
+    const std::uint32_t id = g_api.request(body == nullptr ? "GET" : "POST", path, bearer,
+                                           body == nullptr ? std::string_view() : std::string_view(*body), most, now_ms());
+    usb::Reply reply;
+    while (id != 0 && !g_api.take(id, now_ms(), reply)) {
+        vTaskDelay(1);
+    }
+    if (too_long != nullptr) {
+        *too_long = reply.too_long || reply.error == "too_large";
+    }
+    if (outcome != nullptr) {
+        *outcome = reply.status != 0 ? LastAsk{Reached::Status, reply.status} : LastAsk{Reached::ConnectFailed, 0};
+        if (reply.too_long) {
+            outcome->reached = Reached::Unreadable;
+        }
+    }
+    const bool taken = reply.status != 0 && !reply.too_long && (wanted == 0 || reply.status == wanted);
+    return taken ? std::move(reply.body) : std::string();
+}
+
 // The body of the answer when its status is the wanted one (0: whatever it is), otherwise empty. A redirect is never followed: the token
 // goes only to the address that was set, and over HTTPS only to the certificate that was paired. `too_long` says that the answer was left
 // out because it is longer than `most`.
 std::string ask(const Settings& s, const char* path, const std::string* body, int wanted, std::size_t most = kMaxAnswer,
                 bool* too_long = nullptr, LastAsk* outcome = nullptr) {
+    if (s.source == Source::Usb) {
+        return ask_usb(s, path, body, wanted, most, too_long, outcome);
+    }
     const std::string url = server_base(s) + path;
     esp_http_client_config_t config = {};
     config.url = url.c_str();
@@ -349,6 +391,8 @@ void drop_session_locked() {
     g_session = Session();
     g_session_who = Identity();
 }
+
+void forget_locked();  // below, with configure()
 
 // Signing in, out, and setting a PIN (with the one-time code of a person with two-step sign in). A password or a PIN stays in memory only until it is sent.
 void account(const Settings& s, Account& order, unsigned generation) {
@@ -581,6 +625,7 @@ void run(void*) {
     std::uint64_t panel_ms = 0;
     std::uint64_t levels_at = 0;
     std::uint64_t diagnosed_ms = 0;
+    std::uint32_t usb_session = 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(50));
         Settings s;
@@ -588,11 +633,17 @@ void run(void*) {
         unsigned generation = 0;
         {
             const std::lock_guard<std::mutex> lock(g_lock);
-            s = g_settings;
+            // a new session of the USB link, or its loss: everything is read again
+            const std::uint32_t session = g_api.session();
+            if (g_settings.source == Source::Usb && session != usb_session) {
+                usb_session = session;
+                forget_locked();
+            }
+            s = effective(g_settings);
             who = g_identity;
             generation = g_generation;
         }
-        if (!server_usable(s)) {
+        if (!can_ask(s)) {
             g_mute_asked = false;
             g_stop_asked = false;
             g_renew_asked = false;
@@ -615,7 +666,7 @@ void run(void*) {
             last_poll = 0;
             continue;
         }
-        if (g_renew_asked.exchange(false) && s.source == Source::Network) {
+        if (g_renew_asked.exchange(false)) {
             RenewNote note = RenewNote::Refused;
             Session session;
             std::string actor = who.actor;
@@ -913,7 +964,7 @@ void run(void*) {
             telemetry.empty() ? std::string() : ask(s, "/api/v1/alarms", nullptr, 200, kMaxAnswer, nullptr, &ended);
         const bool silent = alarms.empty() && ended.reached != Reached::Status && ended.reached != Reached::Unreadable;
         int gateway = -1;
-        const bool diagnose = silent && asked - diagnosed_ms >= kDiagnoseMs;
+        const bool diagnose = silent && s.source == Source::Network && asked - diagnosed_ms >= kDiagnoseMs;
         if (diagnose) {
             diagnosed_ms = asked;
             gateway = ping_gateway();
@@ -996,11 +1047,48 @@ live::Store g_live;
 constexpr std::uint64_t kLiveRetryMs = 10000;  // after a server that does not give the stream (an older one, or switched off)
 
 bool meters_shown(const Settings& s, int watched) {
-    return server_usable(s) && s.live_meters && (watched == 1 || watched == 2 || watched == 8);
+    return can_ask(s) && s.live_meters && (watched == 1 || watched == 2 || watched == 8);
+}
+
+void keep_levels(std::string_view data) {
+    if (auto meters = live::parse_frame(data)) {
+        const std::lock_guard<std::mutex> lock(g_live_lock);
+        g_live.meters = std::move(*meters);
+        g_live.at_ms = now_ms();
+    }
+}
+
+// The same over the USB link, where the computer reads the stream and passes each message on.
+bool follow_levels(const Settings& s, unsigned generation) {
+    const std::uint32_t id = g_api.subscribe("levels", s.token.empty() ? std::string() : "Bearer " + s.token, 10);
+    bool heard = false;
+    std::string data;
+    while (id != 0) {
+        vTaskDelay(pdMS_TO_TICKS(30));
+        if (g_api.take_live(id, data)) {
+            heard = true;
+            keep_levels(data);
+        }
+        if (g_api.live_over(id)) {
+            break;
+        }
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation != g_generation || !meters_shown(effective(g_settings), g_watch)) {
+            heard = true;
+            break;
+        }
+    }
+    g_api.unsubscribe();
+    const std::lock_guard<std::mutex> lock(g_live_lock);
+    g_live = live::Store();
+    return heard;
 }
 
 // Reads the stream until it ends, the page changes or the settings do. False when the server does not give it.
 bool read_levels(const Settings& s, unsigned generation) {
+    if (s.source == Source::Usb) {
+        return follow_levels(s, generation);
+    }
     const std::string url = server_base(s) + "/api/levels/stream?rate=20&kinds=station,chain,fm_audio";
     esp_http_client_config_t config = {};
     config.url = url.c_str();
@@ -1034,17 +1122,12 @@ bool read_levels(const Settings& s, unsigned generation) {
             break;
         }
         reader.feed(std::string_view(chunk, static_cast<std::size_t>(got)), [](std::string_view event, std::string_view data) {
-            if (event != "levels") {
-                return;
-            }
-            if (auto meters = live::parse_frame(data)) {
-                const std::lock_guard<std::mutex> lock(g_live_lock);
-                g_live.meters = std::move(*meters);
-                g_live.at_ms = now_ms();
+            if (event == "levels") {
+                keep_levels(data);
             }
         });
         const std::lock_guard<std::mutex> lock(g_lock);
-        if (generation != g_generation || !meters_shown(g_settings, g_watch)) {
+        if (generation != g_generation || !meters_shown(effective(g_settings), g_watch)) {
             break;
         }
     }
@@ -1064,7 +1147,7 @@ void run_levels(void*) {
         bool may = false;
         {
             const std::lock_guard<std::mutex> lock(g_lock);
-            s = g_settings;
+            s = effective(g_settings);
             generation = g_generation;
             may = !g_identity.actor.empty() && !g_identity.audit_only();
         }
@@ -1078,11 +1161,76 @@ void run_levels(void*) {
 
 }  // namespace
 
+usb::Channel& usb_channel() { return g_api; }
+
+bool usable(const Settings& s) { return can_ask(s); }
+
 std::optional<live::Meter> live_level(const std::string& id, std::uint64_t now) {
     const std::lock_guard<std::mutex> lock(g_live_lock);
     const live::Meter* meter = g_live.find(id, now);
     return meter == nullptr ? std::nullopt : std::optional<live::Meter>(*meter);
 }
+
+namespace {
+
+// What was read belongs to another server, data source or session: it goes, and nobody stays signed in.
+void forget_locked() {
+    ++g_generation;
+    g_identity = Identity();
+    g_report.reset();
+    g_last_ask = LastAsk();
+    g_gateway_answers = -1;
+    g_detail = Details();
+    g_mute = NetMute::None;
+    g_renew_note = RenewNote::None;
+    g_panel = PanelInfo();
+    g_history = HistoryView();
+    g_analyzer = AnalyzerView();
+    g_notices = Notices();
+    g_power = PowerView();
+    g_rds.reset();
+    g_sources.reset();
+    g_level.reset();
+    g_edit_order.reset();
+    g_edit_write = 0;
+    g_edit_answer = edit::Answer();
+    g_streams = StreamsView();
+    g_reception = ReceptionView();
+    g_calibration = CalibrationView();
+    g_programs = ProgramsView();
+    g_rds_profile = 3;
+    g_profile_order.reset();
+    g_ews = EwsView();
+    g_ews_order.reset();
+    g_ews_write = 0;
+    g_ews_why.clear();
+    g_preflight = PreflightView();
+    g_chain = ChainNetworkView();
+    g_chain_order.reset();
+    g_chain_write = 0;
+    g_chain_answer = edit::Answer();
+    g_streams_order.reset();
+    g_streams_write = 0;
+    g_tune_write = 0;
+    g_tune_order.reset();
+    g_streams_refusal = Refusal();
+    g_order.reset();
+    g_order_state = 0;
+    g_order_why.clear();
+    g_write.reset();
+    g_write_state = 0;
+    g_write_why.clear();
+    // another server or another source: nobody stays signed in
+    drop_session_locked();
+    g_account.reset();
+    g_account_note = AccountNote::None;
+    g_source.reset();
+    g_list = ListPage();
+    g_list_state = g_list_kind == ListKind::None ? ListState::Idle : ListState::Waiting;
+    ++g_list_turn;
+}
+
+}  // namespace
 
 void configure(const Settings& settings) {
     const std::lock_guard<std::mutex> lock(g_lock);
@@ -1091,59 +1239,7 @@ void configure(const Settings& settings) {
                        settings.cert_sha256 != g_settings.cert_sha256;
     g_settings = settings;
     if (other) {
-        ++g_generation;
-        g_identity = Identity();
-        g_report.reset();
-        g_last_ask = LastAsk();
-        g_gateway_answers = -1;
-        g_detail = Details();
-        g_mute = NetMute::None;
-        g_renew_note = RenewNote::None;
-        g_panel = PanelInfo();
-        g_history = HistoryView();
-        g_analyzer = AnalyzerView();
-        g_notices = Notices();
-        g_power = PowerView();
-        g_rds.reset();
-        g_sources.reset();
-        g_level.reset();
-        g_edit_order.reset();
-        g_edit_write = 0;
-        g_edit_answer = edit::Answer();
-        g_streams = StreamsView();
-        g_reception = ReceptionView();
-        g_calibration = CalibrationView();
-        g_programs = ProgramsView();
-        g_rds_profile = 3;
-        g_profile_order.reset();
-        g_ews = EwsView();
-        g_ews_order.reset();
-        g_ews_write = 0;
-        g_ews_why.clear();
-        g_preflight = PreflightView();
-        g_chain = ChainNetworkView();
-        g_chain_order.reset();
-        g_chain_write = 0;
-        g_chain_answer = edit::Answer();
-        g_streams_order.reset();
-        g_streams_write = 0;
-        g_tune_write = 0;
-        g_tune_order.reset();
-        g_streams_refusal = Refusal();
-        g_order.reset();
-        g_order_state = 0;
-        g_order_why.clear();
-        g_write.reset();
-        g_write_state = 0;
-        g_write_why.clear();
-        // another server or another source: nobody stays signed in
-        drop_session_locked();
-        g_account.reset();
-        g_account_note = AccountNote::None;
-        g_source.reset();
-        g_list = ListPage();
-        g_list_state = g_list_kind == ListKind::None ? ListState::Idle : ListState::Waiting;
-        ++g_list_turn;
+        forget_locked();
     }
 }
 
@@ -1243,7 +1339,8 @@ namespace {
 // A PIN and a password only travel over HTTPS to the paired certificate.
 void queue_account(Account order) {
     const std::lock_guard<std::mutex> lock(g_lock);
-    if (!server_usable(g_settings) || !is_https(g_settings.server_url)) {
+    // over the network only HTTPS; the USB cable goes nowhere but to the computer of the equipment
+    if (!can_ask(g_settings) || (g_settings.source == Source::Network && !is_https(g_settings.server_url))) {
         return;
     }
     g_account_note = order.what == 3 ? AccountNote::None : AccountNote::Busy;
@@ -1342,20 +1439,25 @@ Snapshot snapshot(std::uint64_t now) {
     const std::uint64_t elapsed = g_report && now > g_report_ms ? now - g_report_ms : 0;
     out.linked = g_report.has_value() && elapsed <= kStaleAfterMs;
     out.state = panel_state(g_report, elapsed);
-    LinkFacts facts = facts_of_network();
-    facts.gateway_answers = g_gateway_answers;
-    facts.ask = g_last_ask;
-    out.why = link_why(g_settings, facts, out.linked);
-    out.why_detail = link_detail(out.why, g_settings, facts);
+    if (g_settings.source == Source::Usb) {
+        const usb::Offer offer = g_api.now();
+        out.why = usb_why(offer.linked, offer.pages(), g_last_ask, out.linked);
+    } else {
+        LinkFacts facts = facts_of_network();
+        facts.gateway_answers = g_gateway_answers;
+        facts.ask = g_last_ask;
+        out.why = link_why(g_settings, facts, out.linked);
+        out.why_detail = link_detail(out.why, g_settings, facts);
+    }
     out.mute = g_mute;
-    out.may_mute = server_usable(g_settings) && g_identity.may_mute;
-    out.audit_only = server_usable(g_settings) && g_identity.audit_only();
-    out.may_configure = server_usable(g_settings) && g_identity.may_configure;
-    out.may_change = server_usable(g_settings) && g_identity.may_change;
-    out.may_programme = server_usable(g_settings) && g_identity.may_programme;
-    out.may_arm = server_usable(g_settings) && g_identity.may_arm;
+    out.may_mute = can_ask(g_settings) && g_identity.may_mute;
+    out.audit_only = can_ask(g_settings) && g_identity.audit_only();
+    out.may_configure = can_ask(g_settings) && g_identity.may_configure;
+    out.may_change = can_ask(g_settings) && g_identity.may_change;
+    out.may_programme = can_ask(g_settings) && g_identity.may_programme;
+    out.may_arm = can_ask(g_settings) && g_identity.may_arm;
     out.renew_note = g_renew_note;
-    const bool set_up = server_usable(g_settings);
+    const bool set_up = can_ask(g_settings);
     out.pin_mode = set_up && g_panel.needs_person();
     out.air_on = set_up && g_panel.arm;
     out.idle_s = g_panel.idle_s;

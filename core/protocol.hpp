@@ -35,6 +35,11 @@ enum class MessageType : std::uint8_t {
     Page = 10,
     Config = 11,    // module to display: its settings; the display answers with the same type
     LedState = 12,  // display to module: what the front LEDs are doing
+    // the pages over the cable (core/usb_api.hpp)
+    ApiRequest = 32,
+    ApiResponse = 33,
+    Subscribe = 34,
+    Live = 35,
 };
 
 struct Frame {

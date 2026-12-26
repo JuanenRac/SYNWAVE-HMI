@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Every page works over the USB cable to the compute module, reading and writing, with the permissions, PIN sign in and confirmations of the server, and the level meters live. No server address nor access token is asked for while the data source is the USB link, and pages without data say why. Needs `hmi-bridge` of SYNWAVE-SERVER with `SYNWAVE_HMI_API=1`. Tests on a PC only.
+- The port has its own task, with larger buffers, so that long answers are not lost while the screen draws.
+- About: the equipment card shows every line (power model, server, server version, health); without a value, a dash and why.
+
 ## [0.0.9] - Animated splash, visual menu, factory mode and a fix of a boot loop
 
 - The splash is the animated SYNWAVE logo, drawn in layers: flowing lines, radio arcs, glow, pulse of the ring and shine over the name, with the loading bar below. It looks the same with every theme and stays at least 3 s. About shows the logo as a badge. The layers are kept compressed in the program and unpacked into the external RAM. Simulator pictures only; not tried on a display.

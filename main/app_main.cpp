@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,16 +61,25 @@ class UsbPort final : public SerialPort {
 public:
     bool open() {
         usb_serial_jtag_driver_config_t config = {};
-        config.rx_buffer_size = 8192;  // more than the largest frame
-        config.tx_buffer_size = 1024;
+        config.rx_buffer_size = 32768;  // the answers of the pages come in many frames, one after another
+        config.tx_buffer_size = 16384;
         return usb_serial_jtag_driver_install(&config) == ESP_OK;
     }
     std::size_t read(char* data, std::size_t size, std::uint32_t wait_ms) override {
         const int got = usb_serial_jtag_read_bytes(data, static_cast<std::uint32_t>(size), pdMS_TO_TICKS(wait_ms));
         return got > 0 ? static_cast<std::size_t>(got) : 0;
     }
+    // Waits 50 ms at most for room: without a reader the bytes are dropped.
     bool write(std::string_view data) override {
-        return usb_serial_jtag_write_bytes(data.data(), data.size(), 0) == static_cast<int>(data.size());
+        for (std::size_t sent = 0; sent < data.size();) {
+            const std::size_t piece = data.size() - sent < 1024 ? data.size() - sent : 1024;
+            const int took = usb_serial_jtag_write_bytes(data.data() + sent, piece, pdMS_TO_TICKS(50));
+            if (took <= 0) {
+                return false;
+            }
+            sent += static_cast<std::size_t>(took);
+        }
+        return true;
     }
 };
 
@@ -83,6 +93,8 @@ PairPhase g_pair = PairPhase::Idle;  // guarded by g_lock, like the two below
 std::string g_pair_url;
 std::string g_pair_fingerprint;
 std::atomic<bool> g_usb_mute{false};
+std::mutex g_usb_lock;  // guards the USB link (PanelApp) and g_usb_view
+PanelView g_usb_view;
 std::atomic<bool> g_on_air{false};
 std::mutex g_code_lock;
 CodeGate g_code;  // the technician code, guarded by g_code_lock
@@ -428,7 +440,7 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     net::Snapshot s = net::snapshot(now_ms());
     {
         const std::lock_guard<std::mutex> lock(g_lock);
-        m.server_set = server_usable(g_settings);
+        m.server_set = net::usable(g_settings);
     }
     m.detail = std::move(s.detail);
     m.why = s.why;
@@ -481,7 +493,7 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.write_why = std::move(s.write_why);
     m.user = std::move(s.user);
     m.account = s.account;
-    m.can_sign_in = m.server_set && is_https(m.settings.server_url);
+    m.can_sign_in = m.server_set && (m.settings.source == Source::Usb || is_https(m.settings.server_url));
     // with a server the lists come from it; without one, over the USB link
     if (m.server_set) {
         m.list = std::move(s.list);
@@ -570,6 +582,21 @@ bool start_screen() {
     return true;
 }
 
+// The port has a task of its own, so that drawing never leaves the bytes of the computer waiting.
+void usb_link(void* given) {
+    PanelApp& app = *static_cast<PanelApp*>(given);
+    for (;;) {
+        {
+            const std::lock_guard<std::mutex> lock(g_usb_lock);
+            if (g_usb_mute.exchange(false)) {
+                app.link().mute(now_ms());
+            }
+            g_usb_view = app.step(now_ms, 0);
+        }
+        vTaskDelay(1);
+    }
+}
+
 }  // namespace
 
 extern "C" void app_main(void) {
@@ -592,8 +619,10 @@ extern "C" void app_main(void) {
     boot_step(screen, BootStep::Link);
     static UsbPort port;
     static PanelApp app(port);
-    const bool usb = port.open();
-    if (!usb) {
+    app.link().set_api(&net::usb_channel());
+    if (port.open()) {
+        xTaskCreate(usb_link, "usb", 12288, &app, 6, nullptr);
+    } else {
         ESP_LOGE(TAG, "cannot open the USB port: no data from the compute module (unknown)");
     }
     boot_step(screen, BootStep::Pages);
@@ -605,15 +634,9 @@ extern "C" void app_main(void) {
     std::uint64_t touched = 0;
     PanelView view;
     bool confirmed = false;
+    bool listed_by_server = false;
     for (;;) {
-        if (usb) {
-            if (g_usb_mute.exchange(false)) {
-                app.link().mute(now_ms());
-            }
-            view = app.step(now_ms, kReadWaitMs);
-        } else {
-            vTaskDelay(pdMS_TO_TICKS(kReadWaitMs));
-        }
+        vTaskDelay(pdMS_TO_TICKS(kReadWaitMs));
         const std::uint64_t now = now_ms();
         // the list of the open page goes to whoever answers it: the server or, without one, the USB link
         {
@@ -627,12 +650,21 @@ extern "C" void app_main(void) {
                 g_list_asked = false;
                 kind = g_open_list;
                 offset = g_open_offset;
-                server = server_usable(g_settings);
+                server = net::usable(g_settings);
             }
+            // a list asked for before the computer offered the pages moves to whoever answers it now
+            if (server != listed_by_server && kind != ListKind::None) {
+                asked = true;
+            }
+            listed_by_server = server;
             if (asked) {
                 net::open_list(server ? kind : ListKind::None, offset);
+            }
+            const std::lock_guard<std::mutex> usb_lock(g_usb_lock);
+            if (asked) {
                 app.link().open_list(server ? ListKind::None : kind, offset, now);
             }
+            view = g_usb_view;
             const std::lock_guard<std::mutex> lock(g_lock);
             g_usb_list = app.link().list();
             g_usb_list_state = app.link().list_state();
@@ -646,7 +678,11 @@ extern "C" void app_main(void) {
                 const std::uint32_t idle = lv_display_get_inactive_time(nullptr);
                 // the lock time of CONFIG over USB and that of the server: the shorter one applies
                 std::uint32_t idle_s = session.idle_s;
-                const auto& given = app.link().settings();
+                std::optional<PanelSettings> given;
+                {
+                    const std::lock_guard<std::mutex> lock(g_usb_lock);
+                    given = app.link().settings();
+                }
                 if (given && given->session_idle_s != 0 && given->session_idle_s < idle_s) {
                     idle_s = given->session_idle_s;
                 }
@@ -658,7 +694,13 @@ extern "C" void app_main(void) {
                     net::touch();
                 }
             }
-            ui->update(model_of(view, app.link().dropped_frames()));
+            unsigned dropped = 0;
+            {
+                const std::lock_guard<std::mutex> lock(g_usb_lock);
+                view = g_usb_view;
+                dropped = app.link().dropped_frames();
+            }
+            ui->update(model_of(view, dropped));
             lvgl_port_unlock();
         }
         update::tick();
