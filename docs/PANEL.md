@@ -4,7 +4,7 @@ Firmware for the Guition JC1060P470C display (7 inch, 1024 x 600, ESP32-P4 revis
 
 ## Pages
 
-The request to mute is on the bar of every page.
+The request to mute is on the bar of every page, a large button with a crossed speaker that fills in once the RF is said to be silenced; it asks before sending anything. Beside it an icon shows the data source (USB or network) in the colour of the link: green, data arrives; amber, the other end is there and data is missing; red, nobody answers. Touching it opens the Network page, which says it in words.
 
 While the screen starts it shows the name, a moving wave and a bar that advances only as each step of the start is done (touch, network, services, link, pages).
 
