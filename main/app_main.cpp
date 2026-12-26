@@ -255,6 +255,13 @@ Actions actions() {
             net::processor(path, body);
         }
     };
+    a.clock = [](const std::string& parameters) {
+        // the zone and the internet time: the computer decides who may; the code, where one is set, was asked to open the window
+        const net::Snapshot s = net::snapshot(now_ms());
+        if (!s.pin_mode || !s.user.empty()) {
+            net::clock(parameters);
+        }
+    };
     a.set_rds_profile = [](int profile) { net::rds_profile(profile); };
     a.ews = [](bool start) {
         if (may_write()) {
@@ -496,6 +503,10 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.ews_write = static_cast<WritePhase>(s.ews_write);
     m.ews_why = std::move(s.ews_why);
     m.preflight = std::move(s.preflight);
+    m.clock = std::move(s.clock);
+    m.clock_minute = clock_minute(m.clock, now_ms());
+    m.zones = std::move(s.zones);
+    m.clock_write = static_cast<WritePhase>(s.clock_write);
     m.processor = std::move(s.processor);
     m.processor_write = static_cast<WritePhase>(s.processor_write);
     m.processor_code = std::move(s.processor_code);

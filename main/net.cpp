@@ -97,6 +97,10 @@ std::optional<bool> g_ews_order;  // start or end, waiting
 int g_ews_write = 0;
 std::string g_ews_why;
 PreflightView g_preflight;
+ClockView g_clock;
+std::shared_ptr<const std::vector<std::string>> g_zones;
+std::optional<std::string> g_clock_order;  // the parameters of a change, waiting
+int g_clock_write = 0;
 ProcessorView g_processor;
 std::string g_processor_unit = "fm:1";
 std::optional<std::pair<std::string, std::string>> g_processor_order;  // path and body, waiting
@@ -638,6 +642,7 @@ void run(void*) {
     std::uint64_t panel_ms = 0;
     std::uint64_t levels_at = 0;
     std::uint64_t processor_at = 0;
+    std::uint64_t clock_at = 0;
     std::uint64_t diagnosed_ms = 0;
     std::uint32_t usb_session = 0;
     for (;;) {
@@ -830,6 +835,44 @@ void run(void*) {
             const std::string body = rds_profile_command(new_command_id(), actor, server_time, *profile);
             ask(writer, kPreferencesPath, &body, 0);  // a preference: refused or not, the screen keeps the choice
             continue;
+        }
+        std::optional<std::string> timing;  // of the clock
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            timing.swap(g_clock_order);
+        }
+        if (timing) {
+            Refusal result;
+            if (!need_person && !actor.empty()) {
+                const std::string body = time_command(new_command_id(), actor, server_time, *timing);
+                result = parse_refusal(ask(writer, kClockPath, &body, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_clock_write = result.done ? 2 : 3;
+            }
+            clock_at = 0;  // the clock is read again at once
+            continue;
+        }
+        // the clock: now and then, the screen counts on by itself in between
+        if (clock_at == 0 || now_ms() - clock_at >= kClockReadMs) {
+            clock_at = now_ms();
+            const ClockView read = parse_clock(ask(s, kClockPath, nullptr, 200), now_ms());
+            bool zones_wanted = false;
+            {
+                const std::lock_guard<std::mutex> lock(g_lock);
+                if (generation == g_generation && read.valid) {
+                    g_clock = read;
+                    zones_wanted = g_zones == nullptr;
+                }
+            }
+            if (zones_wanted) {
+                auto zones = std::make_shared<const std::vector<std::string>>(parse_zones(ask(s, kClockZonesPath, nullptr, 200)));
+                const std::lock_guard<std::mutex> lock(g_lock);
+                if (generation == g_generation && !zones->empty()) {
+                    g_zones = std::move(zones);
+                }
+            }
         }
         std::optional<std::pair<std::string, std::string>> processing;  // path and body
         {
@@ -1250,6 +1293,10 @@ void forget_locked() {
     g_ews_write = 0;
     g_ews_why.clear();
     g_preflight = PreflightView();
+    g_clock = ClockView();
+    g_zones.reset();
+    g_clock_order.reset();
+    g_clock_write = 0;
     g_processor = ProcessorView();
     g_processor_order.reset();
     g_processor_write = 0;
@@ -1367,6 +1414,15 @@ void tune(const std::string& body) { analyzer_order("/api/analyzer/tuning", body
 void processor_unit(const std::string& unit) {
     const std::lock_guard<std::mutex> lock(g_lock);
     g_processor_unit = unit;
+}
+
+void clock(const std::string& parameters) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_clock_write == 1 || parameters.empty()) {
+        return;
+    }
+    g_clock_order = parameters;
+    g_clock_write = 1;
 }
 
 void processor(const std::string& path, const std::string& body) {
@@ -1578,6 +1634,9 @@ Snapshot snapshot(std::uint64_t now) {
         out.ews_write = g_ews_write;
         out.ews_why = g_ews_why;
         out.preflight = g_preflight;
+        out.clock = g_clock;
+        out.zones = g_zones;
+        out.clock_write = g_clock_write;
         out.processor = g_processor;
         out.processor_write = g_processor_write;
         out.processor_code = g_processor_code;
