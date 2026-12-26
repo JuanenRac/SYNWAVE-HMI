@@ -284,7 +284,7 @@ void Ui::processor_meters(const ProcessorUnit& unit) {
         add(Text::proc_s_agc, f.agc_gain);
         add(Text::proc_s_slow_gain, f.leveller_gain);
         if (!f.band_reduction.empty()) {
-            out += (out.empty() ? "" : "\n") + std::string(tr(as_int(Text::proc_s_multiband)));
+            out += (out.empty() ? "" : "\n") + std::string(tr(as_int(Text::proc_s_multiband))) + "\n";
             for (const float band : f.band_reduction) {
                 out += "  " + wave::number(band, 1);
             }
