@@ -17,6 +17,7 @@
 #include "catalog_data.hpp"
 #include "rf_sample.hpp"
 #include "editing.hpp"
+#include "logo/logo_images.hpp"
 #include "readings_view.hpp"
 #include "screen_text.hpp"
 #include "splash.hpp"
@@ -634,15 +635,28 @@ void check_notice(Ui& ui, const Model& base) {
     ui.show(Page::Status);
 }
 
-// The splash, the groups of the menu, the signal path, About and what the mode and the factory leave out.
+// The splash (the animated logo), the groups of the menu, the signal path, About and what the mode and the factory leave out.
 void draw_front(Ui& ui, const Model& base, const std::string& out, const std::string& head, bool modes_too) {
     const int language = base.settings.language;
-    splash_show(language, base.settings.theme, "0.0.0");
+    splash_show(language, "0.0.0");
     save(out, head + "splash-start");
     splash_step(BootStep::Services);
     save(out, head + "splash-half");
+    if (language == 0) {
+        // the animated logo at later moments
+        for (int frame = 1; frame <= 3; ++frame) {
+            g_tick += 300;
+            save(out, head + "splash-frame" + std::to_string(frame));
+        }
+    }
     splash_step(BootStep::Ready);
     save(out, head + "splash-ready");
+    for (int id = 0; id < logo::kAssets; ++id) {
+        if (logo::image(static_cast<logo::Id>(id)) == nullptr) {
+            std::fprintf(stderr, "layer %d of the logo does not unpack\n", id);
+            ++g_failures;
+        }
+    }
     splash_close();
 
     const std::pair<Page, const char*> groups[] = {

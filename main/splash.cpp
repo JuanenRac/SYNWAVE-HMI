@@ -4,18 +4,22 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // See splash.hpp. Everything it keeps is static: nothing of it lies on the stack of the caller.
+//
+// The picture is the animated logo, drawn in layers (logo/logo_assets.h) whose movements follow the same periods, delays
+// and easing as the drawing it was made from: flowing lines (15 s and 19 s), the three radio arcs (2.8 s, 0.9 s apart),
+// the breathing glow (4.5 s), the pulse of the ring (3.5 s) and the shine over the name (3.6 s).
 #include "splash.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
+#include "logo/logo_images.hpp"
 #include "lvgl.h"
 #include "screen_text.hpp"
-#include "themes.hpp"
 #include "ui.hpp"
 
 LV_FONT_DECLARE(synwave_font_latin_s);
-LV_FONT_DECLARE(synwave_font_latin_l);
 
 namespace synwave::hmi {
 
@@ -23,25 +27,41 @@ namespace {
 
 constexpr int kWidth = 1024;
 constexpr int kHeight = 600;
-constexpr int kWavePoints = 97;
-constexpr int kWaveWidth = 768;
-constexpr int kWaveHeight = 60;
-constexpr std::uint32_t kWaveEveryMs = 50;
-constexpr std::uint32_t kShownAtLeastMs = 2000;
+constexpr std::uint32_t kFrameMs = 50;
+constexpr std::uint32_t kShownAtLeastMs = 3000;  // one whole round of the radio arcs
 constexpr std::uint32_t kFadeMs = 300;
+constexpr std::uint32_t kBackground = 0x040406;
+constexpr int kBarWidth = 600;
+constexpr int kBarTop = 500;
+constexpr int kWordsTop = 522;
+constexpr int kGlintWidth = 90;
+constexpr int kArcs = 3;
+// the point the radio arcs grow from
+constexpr int kOriginX = 600;
+constexpr int kOriginY = 164;
+// the name, outside of which the shine is not seen
+constexpr int kNameLeft = 98;
+constexpr int kNameTop = 330;
+constexpr int kNameWidth = 884;
+constexpr int kNameHeight = 89;
 
 struct Splash {
     lv_obj_t* root = nullptr;
-    lv_obj_t* wave = nullptr;
+    lv_obj_t* glow = nullptr;
+    lv_obj_t* halo = nullptr;
+    lv_obj_t* waves[2][2] = {};
+    lv_obj_t* arcs[kArcs] = {};
+    lv_obj_t* shine = nullptr;
     lv_obj_t* bar = nullptr;
+    lv_obj_t* glint = nullptr;
     lv_obj_t* percent = nullptr;
     lv_obj_t* words = nullptr;
     lv_timer_t* timer = nullptr;
     lv_timer_t* closing = nullptr;
     std::uint32_t shown_at = 0;
-    float phase = 0.0f;
+    int glow_opa = -1;
+    int halo_opa = -1;
     int language = 0;
-    lv_point_precise_t points[kWavePoints] = {};  // the line keeps a pointer to them
 };
 
 Splash g_splash;
@@ -58,22 +78,97 @@ Text words_of(BootStep step) {
     return Text::boot_ready;
 }
 
-// A carrier whose swing grows and shrinks along the line: what a modulated signal looks like.
-void draw_wave() {
-    for (int i = 0; i < kWavePoints; ++i) {
-        const float at = static_cast<float>(i) / (kWavePoints - 1);
-        const float envelope = std::sin(at * 3.14159265f);
-        const float swing = std::sin(at * 34.0f - g_splash.phase) * (0.65f + 0.35f * std::sin(at * 9.0f + g_splash.phase / 3.0f));
-        g_splash.points[i].x = static_cast<lv_value_precise_t>(kWaveWidth * i / (kWavePoints - 1));
-        g_splash.points[i].y = static_cast<lv_value_precise_t>(kWaveHeight / 2 + envelope * swing * (kWaveHeight / 2 - 3));
+// The y of a CSS cubic-bezier(x1, y1, x2, y2) at the time x (0 to 1).
+float eased(float x, float x1, float y1, float x2, float y2) {
+    const auto at = [](float t, float a, float b) {
+        const float u = 1.0f - t;
+        return 3.0f * u * u * t * a + 3.0f * u * t * t * b + t * t * t;
+    };
+    float low = 0.0f;
+    float high = 1.0f;
+    for (int i = 0; i < 16; ++i) {
+        const float middle = (low + high) / 2.0f;
+        (at(middle, x1, x2) < x ? low : high) = middle;
     }
-    lv_line_set_points(g_splash.wave, g_splash.points, kWavePoints);
+    return at(low, y1, y2);
 }
 
-void move(lv_timer_t*) {
-    g_splash.phase += 0.55f;
-    draw_wave();
+float phase(std::uint32_t now, std::uint32_t period) { return static_cast<float>(now % period) / static_cast<float>(period); }
+
+// From `low` to `high` and back, each half eased in and out.
+float breathe(float at, float low, float high) {
+    const float half = at < 0.5f ? at * 2.0f : (1.0f - at) * 2.0f;
+    return low + (high - low) * eased(half, 0.42f, 0.0f, 0.58f, 1.0f);
 }
+
+// Only a change that can be seen is drawn again: these two layers are large.
+void pulse(lv_obj_t* object, int& last, float opacity) {
+    if (object == nullptr) {
+        return;
+    }
+    const int value = std::min(255, static_cast<int>(opacity * 255.0f) / 8 * 8 + 4);
+    if (value != last) {
+        last = value;
+        lv_obj_set_style_image_opa(object, static_cast<lv_opa_t>(value), 0);
+    }
+}
+
+// Two copies of one period side by side, moving left (-1) or right (+1) and swaying up or down by 3 pixels.
+void flow(lv_obj_t* (&pair)[2], const logo::Asset& asset, float at, int direction) {
+    if (pair[0] == nullptr || pair[1] == nullptr) {
+        return;
+    }
+    const int moved = static_cast<int>(at * kWidth);
+    const int left = direction < 0 ? -moved : moved - kWidth;
+    const float sway = (at < 0.5f ? at : 1.0f - at) * 6.0f;
+    const int top = asset.y + static_cast<int>(std::lround(static_cast<float>(direction) * sway));
+    lv_obj_set_pos(pair[0], left, top);
+    lv_obj_set_pos(pair[1], left + kWidth, top);
+}
+
+void arc(int index, std::uint32_t now) {
+    lv_obj_t* object = g_splash.arcs[index];
+    const std::uint32_t delay = 900u * static_cast<std::uint32_t>(index);
+    if (object == nullptr || now < delay) {
+        return;  // until its turn it stays where it is drawn
+    }
+    const float at = phase(now - delay, 2800);
+    const float moved = eased(at, 0.16f, 1.0f, 0.3f, 1.0f);
+    const float size = 0.96f + 0.13f * moved;
+    const float x = -8.0f + 20.0f * moved;
+    const float y = 4.0f - 10.4f * moved;
+    float opacity = 0.0f;
+    if (at < 0.15f) {
+        opacity = 0.95f * eased(at / 0.15f, 0.16f, 1.0f, 0.3f, 1.0f);
+    } else if (at < 0.85f) {
+        opacity = 0.95f - 0.10f * eased((at - 0.15f) / 0.70f, 0.16f, 1.0f, 0.3f, 1.0f);
+    } else {
+        opacity = 0.85f * (1.0f - eased((at - 0.85f) / 0.15f, 0.16f, 1.0f, 0.3f, 1.0f));
+    }
+    const logo::Asset& asset = logo::kTable[logo::kArc1 + index];
+    lv_image_set_scale(object, static_cast<std::uint32_t>(std::lround(size * LV_SCALE_NONE)));
+    lv_obj_set_pos(object, asset.x + static_cast<int>(std::lround(size * x)), asset.y + static_cast<int>(std::lround(size * y)));
+    lv_obj_set_style_image_opa(object, static_cast<lv_opa_t>(opacity * 255.0f), 0);
+}
+
+void animate(std::uint32_t now) {
+    pulse(g_splash.glow, g_splash.glow_opa, breathe(phase(now, 4500), 0.70f, 0.95f));
+    pulse(g_splash.halo, g_splash.halo_opa, breathe(phase(now, 3500), 0.35f, 1.0f));
+    flow(g_splash.waves[0], logo::kTable[logo::kWave1], phase(now, 15000), -1);
+    flow(g_splash.waves[1], logo::kTable[logo::kWave2], phase(now, 19000), 1);
+    for (int i = 0; i < kArcs; ++i) {
+        arc(i, now);
+    }
+    if (g_splash.shine != nullptr) {
+        // the drawing moves its bar from -160 to 1320 units; the layer was drawn at 400
+        const float units = -160.0f + 1480.0f * phase(now, 3600);
+        const logo::Asset& asset = logo::kTable[logo::kShimmer];
+        lv_obj_set_pos(g_splash.shine, asset.x + static_cast<int>((units - 400.0f) * 0.8f) - kNameLeft, asset.y - kNameTop);
+    }
+    lv_obj_set_x(g_splash.glint, static_cast<int>(phase(now, 1200) * (kBarWidth + kGlintWidth)) - kGlintWidth);
+}
+
+void move(lv_timer_t*) { animate(lv_tick_elaps(g_splash.shown_at)); }
 
 void gone(lv_event_t*) {
     if (g_splash.timer != nullptr) {
@@ -82,15 +177,38 @@ void gone(lv_event_t*) {
     if (g_splash.closing != nullptr) {
         lv_timer_delete(g_splash.closing);
     }
-    g_splash.timer = nullptr;
-    g_splash.closing = nullptr;
-    g_splash.root = nullptr;
+    g_splash = Splash();
+    // the layers go with the picture; the badge of About is kept
+    for (int id = 0; id < logo::kAbout; ++id) {
+        logo::release(static_cast<logo::Id>(id));
+    }
 }
 
 void bare(lv_obj_t* object) {
     lv_obj_remove_style_all(object);
     lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(object, LV_OBJ_FLAG_CLICKABLE);
+}
+
+lv_obj_t* layer(lv_obj_t* parent, logo::Id id) {
+    const lv_image_dsc_t* source = logo::image(id);
+    if (source == nullptr) {
+        return nullptr;
+    }
+    lv_obj_t* object = lv_image_create(parent);
+    lv_image_set_src(object, source);
+    lv_obj_set_pos(object, logo::kTable[id].x, logo::kTable[id].y);
+    return object;
+}
+
+// A layer of one colour: only its shape is kept.
+lv_obj_t* light(lv_obj_t* parent, logo::Id id, std::uint32_t color) {
+    lv_obj_t* object = layer(parent, id);
+    if (object != nullptr) {
+        lv_obj_set_style_image_recolor(object, lv_color_hex(color), 0);
+        lv_obj_set_style_image_recolor_opa(object, LV_OPA_COVER, 0);
+    }
+    return object;
 }
 
 lv_obj_t* words(lv_obj_t* parent, const char* value, const lv_font_t* font, std::uint32_t color) {
@@ -101,105 +219,82 @@ lv_obj_t* words(lv_obj_t* parent, const char* value, const lv_font_t* font, std:
     return object;
 }
 
-// One ring of the radio waves on one side of the mast; they light one after the other.
-void ring(lv_obj_t* parent, int radius, int from, int to, std::uint32_t color, std::uint32_t delay) {
-    lv_obj_t* arc = lv_arc_create(parent);
-    bare(arc);
-    lv_obj_set_size(arc, radius * 2, radius * 2);
-    lv_obj_set_pos(arc, kWidth / 2 - radius, 130 - radius);
-    lv_arc_set_bg_angles(arc, static_cast<lv_value_precise_t>(from), static_cast<lv_value_precise_t>(to));
-    lv_obj_set_style_arc_color(arc, lv_color_hex(color), LV_PART_MAIN);
-    lv_obj_set_style_arc_width(arc, 7, LV_PART_MAIN);
-    lv_obj_set_style_arc_rounded(arc, true, LV_PART_MAIN);
-    lv_obj_set_style_arc_opa(arc, LV_OPA_20, LV_PART_MAIN);
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, arc);
-    lv_anim_set_exec_cb(&anim, [](void* object, std::int32_t value) {
-        lv_obj_set_style_arc_opa(static_cast<lv_obj_t*>(object), static_cast<lv_opa_t>(value), LV_PART_MAIN);
-    });
-    lv_anim_set_values(&anim, LV_OPA_20, LV_OPA_COVER);
-    lv_anim_set_duration(&anim, 450);
-    lv_anim_set_playback_duration(&anim, 450);
-    lv_anim_set_delay(&anim, delay);
-    lv_anim_set_repeat_delay(&anim, 300);
-    lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_start(&anim);
+// From the back to the front, in the order of the drawing.
+void draw_logo(lv_obj_t* root) {
+    layer(root, logo::kBase);
+    g_splash.glow = light(root, logo::kGlow, 0xC50A1C);
+    for (int family = 0; family < 2; ++family) {
+        const logo::Id id = family == 0 ? logo::kWave1 : logo::kWave2;
+        for (lv_obj_t*& copy : g_splash.waves[family]) {
+            copy = layer(root, id);
+        }
+    }
+    g_splash.halo = light(root, logo::kHalo, 0xFF2637);
+    layer(root, logo::kMark);
+    for (int i = 0; i < kArcs; ++i) {
+        const auto id = static_cast<logo::Id>(logo::kArc1 + i);
+        g_splash.arcs[i] = layer(root, id);
+        if (g_splash.arcs[i] != nullptr) {
+            lv_image_set_pivot(g_splash.arcs[i], kOriginX - logo::kTable[id].x, kOriginY - logo::kTable[id].y);
+        }
+    }
+    layer(root, logo::kWord);
+    lv_obj_t* name = lv_obj_create(root);
+    bare(name);
+    lv_obj_set_size(name, kNameWidth, kNameHeight);
+    lv_obj_set_pos(name, kNameLeft, kNameTop);
+    g_splash.shine = layer(name, logo::kShimmer);
 }
 
 }  // namespace
 
-void splash_show(int language, int theme_index, const char* version) {
+void splash_show(int language, const char* version) {
     if (g_splash.root != nullptr) {
         return;
     }
-    const Palette& colors = theme(theme_index);
     g_splash.language = language;
-    g_splash.phase = 0.0f;
     g_splash.shown_at = lv_tick_get();
 
+    // the logo is drawn for a black ground: the splash looks the same with every theme
     lv_obj_t* root = lv_obj_create(lv_layer_top());
     g_splash.root = root;
     lv_obj_remove_style_all(root);
     lv_obj_set_size(root, kWidth, kHeight);
-    lv_obj_set_style_bg_color(root, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_bg_color(root, lv_color_hex(kBackground), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);  // no touch reaches a page that is not finished
     lv_obj_add_event_cb(root, gone, LV_EVENT_DELETE, nullptr);
+    draw_logo(root);
 
-    ring(root, 46, 145, 215, colors.accent, 0);
-    ring(root, 46, 325, 35, colors.accent, 0);
-    ring(root, 78, 145, 215, colors.accent, 250);
-    ring(root, 78, 325, 35, colors.accent, 250);
-    ring(root, 110, 145, 215, colors.accent, 500);
-    ring(root, 110, 325, 35, colors.accent, 500);
-    lv_obj_t* source = lv_obj_create(root);
-    bare(source);
-    lv_obj_set_size(source, 26, 26);
-    lv_obj_set_pos(source, kWidth / 2 - 13, 130 - 13);
-    lv_obj_set_style_radius(source, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(source, lv_color_hex(colors.accent), 0);
-    lv_obj_set_style_bg_opa(source, LV_OPA_COVER, 0);
-
-    lv_obj_t* brand = lv_obj_create(root);
-    bare(brand);
-    lv_obj_set_size(brand, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(brand, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(brand, 6, 0);
-    lv_obj_set_style_text_letter_space(words(brand, "SYN", &synwave_font_latin_l, colors.text), 6, 0);
-    lv_obj_set_style_text_letter_space(words(brand, "WAVE", &synwave_font_latin_l, colors.accent), 6, 0);
-    lv_obj_align(brand, LV_ALIGN_TOP_MID, 0, 254);
-    lv_obj_t* subtitle = words(root, text(Text::subtitle, language), screen_font(language, 0), colors.muted);
-    lv_obj_align(subtitle, LV_ALIGN_TOP_MID, 0, 328);
-
-    g_splash.wave = lv_line_create(root);
-    lv_obj_set_size(g_splash.wave, kWaveWidth, kWaveHeight);
-    lv_obj_set_pos(g_splash.wave, (kWidth - kWaveWidth) / 2, 376);
-    lv_obj_set_style_line_width(g_splash.wave, 3, 0);
-    lv_obj_set_style_line_rounded(g_splash.wave, true, 0);
-    lv_obj_set_style_line_color(g_splash.wave, lv_color_hex(colors.accent), 0);
-    draw_wave();
-
+    // the loading bar, under the logo, with a light that runs along it
     g_splash.bar = lv_bar_create(root);
-    lv_obj_set_size(g_splash.bar, 600, 16);
-    lv_obj_set_pos(g_splash.bar, (kWidth - 600) / 2, 474);
+    lv_obj_set_size(g_splash.bar, kBarWidth, 12);
+    lv_obj_set_pos(g_splash.bar, (kWidth - kBarWidth) / 2, kBarTop);
     lv_bar_set_range(g_splash.bar, 0, 100);
-    lv_obj_set_style_bg_color(g_splash.bar, lv_color_hex(colors.surface), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(g_splash.bar, lv_color_hex(0x2A0A10), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(g_splash.bar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_width(g_splash.bar, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(g_splash.bar, lv_color_hex(colors.border), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(g_splash.bar, lv_color_hex(colors.accent), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(g_splash.bar, lv_color_hex(0xE60017), LV_PART_INDICATOR);
     lv_obj_set_style_anim_duration(g_splash.bar, 250, 0);
+    g_splash.glint = lv_obj_create(g_splash.bar);
+    bare(g_splash.glint);
+    lv_obj_set_size(g_splash.glint, kGlintWidth, 12);
+    lv_obj_set_style_bg_color(g_splash.glint, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_grad_color(g_splash.glint, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_grad_dir(g_splash.glint, LV_GRAD_DIR_HOR, 0);
+    lv_obj_set_style_bg_main_opa(g_splash.glint, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_grad_opa(g_splash.glint, LV_OPA_60, 0);
+    lv_obj_set_style_bg_opa(g_splash.glint, LV_OPA_COVER, 0);
 
-    g_splash.words = words(root, "", screen_font(language, 0), colors.text);
-    lv_obj_align(g_splash.words, LV_ALIGN_TOP_MID, 0, 500);
-    g_splash.percent = words(root, "", &synwave_font_latin_s, colors.muted);
-    lv_obj_align(g_splash.percent, LV_ALIGN_TOP_LEFT, (kWidth + 600) / 2 + 14, 470);
-    lv_obj_t* stated = words(root, version, &synwave_font_latin_s, colors.muted);
-    lv_obj_align(stated, LV_ALIGN_BOTTOM_MID, 0, -18);
+    g_splash.words = words(root, "", screen_font(language, 0), 0xF2F4F7);
+    lv_obj_align(g_splash.words, LV_ALIGN_TOP_MID, 0, kWordsTop);
+    g_splash.percent = words(root, "", &synwave_font_latin_s, 0xB2BAC2);
+    lv_obj_align(g_splash.percent, LV_ALIGN_TOP_LEFT, (kWidth + kBarWidth) / 2 + 14, kBarTop - 5);
+    lv_obj_t* stated = words(root, version, &synwave_font_latin_s, 0x8F98A3);
+    lv_obj_align(stated, LV_ALIGN_BOTTOM_MID, 0, -12);
 
-    g_splash.timer = lv_timer_create(move, kWaveEveryMs, nullptr);
+    animate(0);
+    g_splash.timer = lv_timer_create(move, kFrameMs, nullptr);
     splash_step(BootStep::Touch);
 }
 
@@ -210,7 +305,7 @@ void splash_step(BootStep step) {
     lv_bar_set_value(g_splash.bar, boot_percent(step), LV_ANIM_ON);
     lv_label_set_text_fmt(g_splash.percent, "%d %%", boot_percent(step));
     lv_label_set_text(g_splash.words, text(words_of(step), g_splash.language));
-    lv_obj_align(g_splash.words, LV_ALIGN_TOP_MID, 0, 500);
+    lv_obj_align(g_splash.words, LV_ALIGN_TOP_MID, 0, kWordsTop);
     if (step != BootStep::Ready || g_splash.closing != nullptr) {
         return;
     }
