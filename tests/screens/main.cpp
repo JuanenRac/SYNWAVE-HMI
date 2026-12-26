@@ -25,6 +25,7 @@
 #include "splash.hpp"
 #include "streams.hpp"
 #include "themes.hpp"
+#include "phone_text.hpp"
 #include "ui.hpp"
 
 LV_FONT_DECLARE(synwave_font_latin_s);
@@ -540,6 +541,25 @@ void draw_extras(Ui& ui, const Model& base, const std::string& out, const std::s
     ui.show(Page::Status);
 }
 
+// The page of the paired phones: the switch off, a pairing window with its QR and a phone to remove.
+void draw_phones(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.wifi_address = "192.168.1.60";  // made up
+    m.phone.offered = true;
+    ui.show(Page::Settings);
+    ui.update(m);
+    ui.phone_window();
+    save(out, head + "phones-off");
+    m.phone.enabled = true;
+    m.phone.open = true;
+    m.phone.left_s = 118;
+    m.phone.url = "synwave://phone?v=1&h=192.168.1.60&p=7443&w=0a1b2c3d&s=ycnKy8zNzs_Q0dLT1NXW1w";  // made up
+    m.phone.phones = {{"0123456789abcdef", "Pixel 9", true}, {"fedcba9876543210", "Tablet", false}};
+    ui.update(m);
+    save(out, head + "phones-pairing");
+    ui.close_phones();
+}
+
 // Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.
 void check_glyphs() {
     const lv_font_t* const latin[] = {&synwave_font_latin_s, &synwave_font_latin_m, &synwave_font_latin_l};
@@ -565,6 +585,11 @@ void check_glyphs() {
         const std::string code = kLanguages[static_cast<std::size_t>(language)];
         const auto& fonts = code == "ja" ? japanese : (code == "zh" ? chinese : latin);
         for (const TextRow& row : kTexts) {
+            for (const lv_font_t* font : fonts) {
+                need(font, row.words[static_cast<std::size_t>(language)], row.key);
+            }
+        }
+        for (const PhoneRow& row : kPhoneTexts) {
             for (const lv_font_t* font : fonts) {
                 need(font, row.words[static_cast<std::size_t>(language)], row.key);
             }
@@ -815,6 +840,7 @@ int main(int argc, char** argv) {
         }
         draw_front(ui, m, out, head, language < 2);
         draw_processor(ui, m, out, head);
+        draw_phones(ui, m, out, head);
         for (std::size_t part = 1; part < kPowerParts.size(); ++part) {
             ui.show_power(part);
             ui.update(m);

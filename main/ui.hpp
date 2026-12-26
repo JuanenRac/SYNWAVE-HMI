@@ -29,6 +29,7 @@
 #include "lvgl.h"
 #include "menu.hpp"
 #include "monitor.hpp"
+#include "phone_link.hpp"
 #include "preflight.hpp"
 #include "processor_view.hpp"
 #include "screen_text.hpp"
@@ -45,7 +46,7 @@ const lv_font_t* screen_font(int language, int size);
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow, Processor };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow, Phones, Processor };
 
 struct Network {
     std::string ssid;
@@ -144,6 +145,7 @@ struct Model {
     ListState list_state = ListState::Idle;  // of the list the open page shows
     ListPage list;
     bool list_usb = false;  // it comes over the USB link, where nothing is changed
+    PhoneView phone;        // the paired phones, over the USB link
 };
 
 struct Actions {
@@ -210,6 +212,10 @@ struct Actions {
     // Which unit of the audio processor the meters are of, and one change of it; once confirmed.
     std::function<void(const std::string& unit)> processor_unit;
     std::function<void(const std::string& path, const std::string& body)> processor;
+    // The paired phones: the switch of this screen, the pairing window and removing one ("all": every one).
+    std::function<void(bool on)> phone_access;
+    std::function<void(bool open)> phone_window;
+    std::function<void(const std::string& id)> phone_revoke;
 };
 
 class Ui {
@@ -265,8 +271,16 @@ public:
     void ask_code(Question next);
     // The keypad that sets or changes the code.
     void define_code();
+    // The page of the paired phones (ui_phone.cpp).
+    void phone_window();
+    void close_phones() { close_dialog(); }
 
 private:
+    std::string phone_key() const;
+    void phone_refresh();
+    std::string phone_shown_;   // empty while the page of the phones is closed
+    std::string phone_remove_;  // the phone whose removal waits for the second touch
+    lv_obj_t* phone_left_ = nullptr;
     static void on_event(lv_event_t* event);
     void rebuild();
     void show_link();

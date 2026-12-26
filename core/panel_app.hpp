@@ -90,6 +90,9 @@ public:
     }
 
     PanelLink& link() { return link_; }
+    // Bytes of an extra frame, from the task that runs step().
+    bool send(std::string_view bytes) { return port_.write(bytes); }
+
     std::uint32_t dropped_writes() const { return dropped_writes_; }
 
 private:
