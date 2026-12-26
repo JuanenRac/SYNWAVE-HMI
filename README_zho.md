@@ -105,6 +105,36 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-signal.png" alt="信号：从输入到两路输出的链路" width="70%">
+  <br>
+  <sub>信号：从输入到两路输出的链路</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="音频通路各点的监听和电平表" width="70%">
+  <br>
+  <sub>音频通路各点的监听和电平表</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-processor.png" alt="音频处理器，FM 与 DAB 分开" width="70%">
+  <br>
+  <sub>音频处理器，FM 与 DAB 分开</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-clock.png" alt="时钟：时区和时间来源" width="70%">
+  <br>
+  <sub>时钟：时区和时间来源</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-memory-card.png" alt="存储卡上的设置" width="70%">
+  <br>
+  <sub>存储卡上的设置</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="发射机" width="70%">
   <br>
   <sub>发射机</sub>

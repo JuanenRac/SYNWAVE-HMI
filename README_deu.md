@@ -105,6 +105,36 @@ Gezeichnet vom Bildschirmsimulator dieses Repositorys (`tests/screens`, Workflow
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-signal.png" alt="Signal: die Kette von den Eingängen bis zu den zwei Ausgängen" width="70%">
+  <br>
+  <sub>Signal: die Kette von den Eingängen bis zu den zwei Ausgängen</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Mithören und Pegelmesser an den Punkten des Audiowegs" width="70%">
+  <br>
+  <sub>Mithören und Pegelmesser an den Punkten des Audiowegs</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-processor.png" alt="Audioprozessor, FM und DAB getrennt" width="70%">
+  <br>
+  <sub>Audioprozessor, FM und DAB getrennt</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-clock.png" alt="Uhr: Zeitzone und Zeitquelle" width="70%">
+  <br>
+  <sub>Uhr: Zeitzone und Zeitquelle</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-memory-card.png" alt="Einstellungen auf der Speicherkarte" width="70%">
+  <br>
+  <sub>Einstellungen auf der Speicherkarte</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="Sender" width="70%">
   <br>
   <sub>Sender</sub>
