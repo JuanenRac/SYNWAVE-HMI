@@ -19,6 +19,7 @@
 #include "readings_view.hpp"
 #include "screen_text.hpp"
 #include "themes.hpp"
+#include "logo/rds_logo.hpp"
 #include "ui.hpp"
 
 LV_FONT_DECLARE(synwave_font_latin_s);
@@ -464,6 +465,8 @@ void Ui::build_signal() {
     const Offer dab_offer = offer(Page::Dab);
     const bool fm = fm_offer != Offer::Hidden;
     const bool dab = dab_offer != Offer::Hidden;
+    // FM and DAB together have an amplifier and an output each; alone, one
+    const bool both = fm_offer == Offer::Shown && dab_offer == Offer::Shown;
     const bool known = model_.linked && model_.state != EquipmentState::Unknown;
     std::uint32_t tone = colors.border;
     if (known) {
@@ -508,12 +511,23 @@ void Ui::build_signal() {
     } else {
         wire(kStraight, 4, air);
     }
-    wire(kToPower, 2, air);
-    wire(kToAir, 2, air);
+    if (both) {
+        static const lv_point_precise_t kFmPower[] = {{506, 180}, {521, 180}, {521, 90}, {537, 90}};
+        static const lv_point_precise_t kDabPower[] = {{506, 240}, {521, 240}, {521, 320}, {537, 320}};
+        static const lv_point_precise_t kFmAir[] = {{685, 90}, {716, 90}};
+        static const lv_point_precise_t kDabAir[] = {{685, 320}, {716, 320}};
+        wire(kFmPower, 4, air);
+        wire(kDabPower, 4, air);
+        wire(kFmAir, 2, air);
+        wire(kDabAir, 2, air);
+    } else {
+        wire(kToPower, 2, air);
+        wire(kToAir, 2, air);
+    }
 
-    const auto block = [this, board, &colors](int x, int y, const char* symbol, Text name, std::uint32_t lamp,
+    const auto block = [this, board, &colors](int x, int y, const char* symbol, const std::string& name, std::uint32_t lamp,
                                               std::function<std::string()> figure, std::function<void()> open,
-                                              Offer offered = Offer::Shown) {
+                                              Offer offered = Offer::Shown, const lv_image_dsc_t* picture = nullptr) {
         lv_obj_t* item = lv_button_create(board);
         lv_obj_set_pos(item, x, y);
         lv_obj_set_size(item, 148, 180);
@@ -532,8 +546,14 @@ void Ui::build_signal() {
         lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
         lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, -8, 8);
-        lv_obj_align(icon_of(item, symbol, &lv_font_montserrat_32, colors.accent), LV_ALIGN_TOP_MID, 0, 16);
-        lv_obj_t* words = label(item, tr(as_int(name)), 0, colors.text);
+        if (picture != nullptr) {
+            lv_obj_t* image = lv_image_create(item);
+            lv_image_set_src(image, picture);
+            lv_obj_align(image, LV_ALIGN_TOP_MID, 0, 4);
+        } else {
+            lv_obj_align(icon_of(item, symbol, &lv_font_montserrat_32, colors.accent), LV_ALIGN_TOP_MID, 0, 16);
+        }
+        lv_obj_t* words = label(item, name.c_str(), 0, colors.text);
         lv_label_set_long_mode(words, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(words, 136);
         lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
@@ -565,34 +585,84 @@ void Ui::build_signal() {
         };
     };
     const auto nothing = [] { return std::string(); };
-    if (fm) {
-        block(0, 0, LV_SYMBOL_AUDIO, Text::sg_audio, colors.border, reading("fm.audio_level_left"), [this] { show_fm(1); }, fm_offer);
-        if (rds_offer != Offer::Hidden) {
-            block(179, 0, LV_SYMBOL_KEYBOARD, Text::nav_rds, colors.border, nothing, [this] { show(Page::Rds); }, rds_offer);
+    const auto name_of = [this](Text id) { return std::string(tr(as_int(id))); };
+    // the carriers in use of each band, once the server has said which outputs there are
+    const auto carriers = [this](bool band_fm) {
+        int count = 0;
+        for (const OutputItem& item : model_.detail.outputs) {
+            count += item.fm == band_fm && item.enabled ? 1 : 0;
         }
+        return count;
+    };
+    if (fm) {
+        block(0, 0, LV_SYMBOL_AUDIO, name_of(Text::sg_audio), colors.border, reading("fm.audio_level_left"), [this] { show_fm(1); }, fm_offer);
+        // the stereo coder with its RDS, and RDS2 named when its carriers are on
+        const bool rds = rds_offer != Offer::Hidden;
+        const std::string coder = !rds ? "MUX Stereo" : (model_.detail.rds2_on ? "MUX Stereo + RDS/RDS2" : "MUX Stereo + RDS");
+        block(179, 0, LV_SYMBOL_KEYBOARD, coder, colors.border, nothing, [this, rds] {
+            if (rds) {
+                show(Page::Rds);
+            } else {
+                show_fm(0);
+            }
+        }, rds ? rds_offer : fm_offer, rds ? logo::rds() : nullptr);
     }
-    block(0, 230, LV_SYMBOL_VOLUME_MAX, Text::nav_stations, colors.border, nothing, [this] { show_stations(false); });
+    block(0, 230, LV_SYMBOL_VOLUME_MAX, name_of(Text::nav_stations), colors.border, nothing, [this] { show_stations(false); });
     if (dab) {
-        block(179, 230, LV_SYMBOL_LIST, Text::sg_mux, colors.border, reading("dab.capacity_used"), [this] { show_dab(0); }, dab_offer);
+        block(179, 230, LV_SYMBOL_LIST, name_of(Text::sg_mux), colors.border, reading("dab.capacity_used"), [this] { show_dab(0); }, dab_offer);
     }
-    block(358, 120, LV_SYMBOL_GPS, Text::nav_tx, tone, reading("frequency.carrier"), [this] { show(Page::Transmitter); });
-    block(537, 120, LV_SYMBOL_CHARGE, Text::sg_pa, tone, reading("pa.forward_power"), [this] { show_power(0); });
-    block(716, 120, LV_SYMBOL_SHUFFLE, Text::nav_outputs, tone, reading("pa.vswr"), [this] { show(Page::Outputs); });
+    // the modulator: which bands it makes and how many carriers of each
+    const bool made_fm = fm_offer == Offer::Shown;
+    const bool made_dab = dab_offer == Offer::Shown;
+    block(358, 120, LV_SYMBOL_GPS, name_of(Text::sg_mod), tone, [carriers, made_fm, made_dab] {
+        std::string said;
+        if (made_fm) {
+            said = carriers(true) > 0 ? "FM " + std::to_string(carriers(true)) : "FM";
+        }
+        if (made_dab) {
+            said += said.empty() ? "" : " + ";
+            said += carriers(false) > 0 ? "DAB " + std::to_string(carriers(false)) : "DAB";
+        }
+        return said;
+    }, [this] { show(Page::Transmitter); });
+    if (both) {
+        // a reading belongs to an amplifier only when the server says of which band it is
+        const auto of_band = [this](const char* id, const char* band) {
+            return [this, id, band]() -> std::string {
+                if (model_.detail.valid) {
+                    for (const auto* found : readings_of(model_.detail, id)) {
+                        if (found->instance.find(band) != std::string::npos && !found->value.empty() && found->quality == "VALID") {
+                            return found->value;
+                        }
+                    }
+                }
+                return "-";
+            };
+        };
+        block(537, 0, LV_SYMBOL_CHARGE, name_of(Text::sg_pa) + " FM", tone, of_band("pa.forward_power", "fm"), [this] { show_power(0); });
+        block(716, 0, LV_SYMBOL_SHUFFLE, name_of(Text::nav_outputs) + " FM", tone, of_band("pa.vswr", "fm"), [this] { show(Page::Outputs); });
+        block(537, 230, LV_SYMBOL_CHARGE, name_of(Text::sg_pa) + " DAB", tone, of_band("pa.forward_power", "dab"), [this] { show_power(0); });
+        block(716, 230, LV_SYMBOL_SHUFFLE, name_of(Text::nav_outputs) + " DAB", tone, of_band("pa.vswr", "dab"), [this] { show(Page::Outputs); });
+    } else {
+        block(537, 120, LV_SYMBOL_CHARGE, name_of(Text::sg_pa), tone, reading("pa.forward_power"), [this] { show_power(0); });
+        block(716, 120, LV_SYMBOL_SHUFFLE, name_of(Text::nav_outputs), tone, reading("pa.vswr"), [this] { show(Page::Outputs); });
+    }
     lv_obj_t* processing = button(board, tr(as_int(Text::nav_processor)), [this] { show(Page::Processor); }, colors.surface, colors.text);
-    lv_obj_set_pos(processing, 537, 340);
-    lv_obj_set_size(processing, 160, 70);
+    lv_obj_set_pos(processing, 358, 22);
+    lv_obj_set_size(processing, 148, 74);
     lv_obj_set_style_border_width(processing, 3, 0);
     lv_obj_set_style_border_color(processing, lv_color_hex(colors.accent), 0);
     lv_obj_t* listening = button(board, tr(as_int(Text::nav_listen)), [this] { show(Page::Audio); }, colors.surface, colors.text);
-    lv_obj_set_pos(listening, 704, 340);
-    lv_obj_set_size(listening, 160, 70);
+    lv_obj_set_pos(listening, 358, 326);
+    lv_obj_set_size(listening, 148, 74);
     lv_obj_set_style_border_width(listening, 3, 0);
     lv_obj_set_style_border_color(listening, lv_color_hex(colors.accent), 0);
     for (lv_obj_t* one : {processing, listening}) {
         lv_obj_set_style_pad_all(one, 6, 0);
         lv_obj_t* words = lv_obj_get_child(one, 0);
         lv_label_set_long_mode(words, LV_LABEL_LONG_WRAP);
-        lv_obj_set_width(words, 142);
+        lv_obj_set_width(words, 130);
+        lv_obj_set_style_text_font(words, font_of_screen(0), 0);  // long names keep whole words
         lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
     }
     note(tr(as_int(Text::sg_hint)), colors.muted);

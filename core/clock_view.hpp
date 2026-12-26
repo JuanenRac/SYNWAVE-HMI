@@ -37,14 +37,24 @@ struct ClockView {
     std::uint64_t read_ms = 0;  // of the screen, when the answer came
 };
 
+// The answers of the clock routes come inside the envelope of the API: {"status":"ok",...,"data":{...}}. Null otherwise.
+inline const json::Value* clock_data(const std::optional<json::Value>& doc) {
+    if (!doc || doc->string_at("status") != "ok") {
+        return nullptr;
+    }
+    const json::Value* data = doc->find("data");
+    return data != nullptr && data->kind == json::Value::Kind::Object ? data : nullptr;
+}
+
 inline ClockView parse_clock(std::string_view body, std::uint64_t read_ms) {
     using Kind = json::Value::Kind;
     ClockView out;
-    const auto doc = json::parse(body);
-    if (!doc || doc->kind != Kind::Object || doc->find("synced") == nullptr) {
+    const auto parsed = json::parse(body);
+    const json::Value* doc = clock_data(parsed);
+    if (doc == nullptr || doc->find("synced") == nullptr) {
         return out;
     }
-    const auto flag = [&doc](const char* key) {
+    const auto flag = [doc](const char* key) {
         const json::Value* v = doc->find(key);
         return v != nullptr && v->kind == Kind::Boolean && v->boolean;
     };
@@ -87,8 +97,9 @@ inline std::string clock_words(int minute) {
 inline std::vector<std::string> parse_zones(std::string_view body) {
     using Kind = json::Value::Kind;
     std::vector<std::string> out;
-    const auto doc = json::parse(body);
-    const json::Value* zones = doc && doc->kind == Kind::Object ? doc->find("zones") : nullptr;
+    const auto parsed = json::parse(body);
+    const json::Value* doc = clock_data(parsed);
+    const json::Value* zones = doc != nullptr ? doc->find("zones") : nullptr;
     if (zones == nullptr || zones->kind != Kind::Array) {
         return out;
     }

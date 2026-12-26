@@ -863,6 +863,7 @@ void draw_card(Ui& ui, const Model& base, const std::string& out, const std::str
     show("card-on");
     m.settings.card_passwords = true;
     for (const auto& [note, name] : {std::pair{Text::card_no_card, "card-no-card"}, std::pair{Text::card_exported_pass, "card-saved"},
+                                     std::pair{Text::card_format, "card-format"}, std::pair{Text::card_unreadable, "card-unreadable"},
                                      std::pair{Text::card_damaged, "card-damaged"}, std::pair{Text::card_family, "card-family"},
                                      std::pair{Text::card_needs_pass, "card-needs-pass"}, std::pair{Text::card_secrets_off, "card-secrets-off"}}) {
         m.card.note = note;

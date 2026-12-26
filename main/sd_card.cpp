@@ -7,6 +7,12 @@
 // ON A BOARD.
 #include "sd_card.hpp"
 
+#include "card_file.hpp"
+#include "ff.h"
+
+// SDXC cards come formatted exFAT: without it (main/fatfs) they would not be read
+static_assert(FF_FS_EXFAT == 1, "FatFs must be built with exFAT");
+
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -97,14 +103,18 @@ Open with_card(const std::function<void(const std::string& root)>& use) {
     esp_err_t result = ESP_FAIL;
     for (const auto& way : ways) {
         result = mount_with(way.width, way.khz, &card);
-        // ESP_FAIL: the card answers and holds no file system that can be read
+        // ESP_FAIL: the card answers and holds no file system that can be mounted
         if (result == ESP_OK || result == ESP_FAIL) {
             break;
         }
         ESP_LOGI(TAG, "mount with %d data line(s) at %d kHz: %s", way.width, way.khz, esp_err_to_name(result));
     }
     if (result != ESP_OK) {
-        return result == ESP_FAIL ? Open::Unreadable : Open::NoCard;
+        switch (card::mount_fault(result)) {
+            case card::MountFault::NoCard: return Open::NoCard;
+            case card::MountFault::Format: return Open::Format;
+            default: return Open::Unreadable;
+        }
     }
     use(kRoot);
     synwave_sdmmc_lock();

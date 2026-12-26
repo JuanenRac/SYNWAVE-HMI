@@ -1,0 +1,3 @@
+main/logo/rds_logo.cpp: the RDS symbol, scaled and not redrawn nor recoloured.
+
+RDS symbol © EBU and BBC.

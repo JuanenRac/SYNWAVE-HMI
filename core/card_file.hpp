@@ -24,6 +24,15 @@ namespace synwave::hmi::card {
 
 constexpr std::size_t kMaxFile = 16 * 1024;
 
+// Why a card was not mounted, from the code of the mount. No answer: there is none. It answers and no file system can be
+// mounted (ESP_FAIL): a format that is not read. Anything else: it could not be read.
+enum class MountFault { NoCard, Format, Unreadable };
+
+constexpr MountFault mount_fault(int code) {
+    if (code == 0x107 || code == 0x105) return MountFault::NoCard;  // ESP_ERR_TIMEOUT, ESP_ERR_NOT_FOUND
+    return code == -1 ? MountFault::Format : MountFault::Unreadable;  // -1: ESP_FAIL
+}
+
 enum class Read { Ok, NoFile, TooBig, Failed };
 
 namespace detail {

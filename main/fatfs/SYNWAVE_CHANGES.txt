@@ -1,0 +1,16 @@
+SYNWAVE-HMI - the FAT file system component of ESP-IDF 5.5.5, copied into the project
+Copyright of the changes (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+
+Why: ESP-IDF 5.5.5 builds FatFs with FF_FS_EXFAT 0 and offers no Kconfig option to change it, so an SDXC card
+(larger than 32 GB, formatted exFAT from the factory) is not read. A component of the project with the same
+name as one of ESP-IDF replaces it, so this copy is the one that is built.
+
+What changed: only src/ffconf.h, FF_FS_EXFAT 0 -> 1, and FF_USE_LABEL is 0 when CONFIG_FATFS_USE_LABEL is off
+(undefined), because the exFAT code uses it in a C expression (exFAT needs long file names, which sdkconfig.defaults
+turns on: CONFIG_FATFS_LFN_HEAP). Nothing else was changed; the tests and test applications of the original
+component were not copied, nor its Python tools that make and read disk images (nothing here uses them). When ESP-IDF is updated, copy the new component again and make the same change.
+
+Licences: FatFs is (C) ChaN, under the FatFs licence written at the top of src/ff.c and in src/00readme.txt
+(a BSD-style licence that allows this use). The rest of the component (port, vfs, diskio)
+is (C) Espressif Systems, Apache License 2.0, as written in each file. The project as a whole is
+GPL-3.0-or-later; these files keep their own licences.

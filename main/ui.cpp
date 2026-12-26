@@ -698,6 +698,7 @@ int Ui::watched() const {
         case Page::History: return 4;
         case Page::Alarms: return 7;
         case Page::Transmitter: return 15;
+        case Page::Signal: return 30;
         case Page::Power: return 9;
         case Page::Rds: return 10;
         case Page::Level: return 11;
@@ -1025,6 +1026,10 @@ std::string Ui::page_key() const {
                 std::to_string(static_cast<int>(m.state)) +
                 std::to_string(m.linked));
             add(std::to_string(m.server_set) + std::to_string(m.detail.valid) + std::to_string(m.detail.simulated));
+            add(std::to_string(m.detail.rds2_on));
+            for (const OutputItem& item : m.detail.outputs) {
+                add(std::to_string(item.fm) + std::to_string(item.enabled));
+            }
             break;
         case Page::Rf:
         case Page::Maintenance:

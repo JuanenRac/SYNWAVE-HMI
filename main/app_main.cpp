@@ -226,6 +226,12 @@ bool card_begin() {
     return true;
 }
 
+// What is said of a card that could not be opened.
+Text card_fault(sdcard::Open opened) {
+    if (opened == sdcard::Open::NoCard) return Text::card_no_card;
+    return opened == sdcard::Open::Format ? Text::card_format : Text::card_unreadable;
+}
+
 Text card_word(card::Why why) {
     switch (why) {
         case card::Why::Family: return Text::card_family;
@@ -256,7 +262,7 @@ __attribute__((noinline)) void card_export_job(const std::string& passphrase) {
         written = !text.empty() && card::write_file(root + card::kFileName, text);
     });
     if (opened != sdcard::Open::Ok) {
-        card_say(opened == sdcard::Open::NoCard ? Text::card_no_card : Text::card_unreadable, true);
+        card_say(card_fault(opened), true);
     } else if (!written) {
         card_say(Text::card_write_failed, true);
     } else {
@@ -269,7 +275,7 @@ __attribute__((noinline)) void card_import_job(const std::string& passphrase) {
     card::Read read = card::Read::Failed;
     const sdcard::Open opened = sdcard::with_card([&](const std::string& root) { read = card::read_file(root + card::kFileName, text); });
     if (opened != sdcard::Open::Ok) {
-        card_say(opened == sdcard::Open::NoCard ? Text::card_no_card : Text::card_unreadable, true);
+        card_say(card_fault(opened), true);
         return;
     }
     if (read != card::Read::Ok) {
