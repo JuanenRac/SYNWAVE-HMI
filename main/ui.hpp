@@ -33,6 +33,7 @@
 #include "screen_text.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
+#include "settings_file.hpp"
 #include "streams.hpp"
 #include "tech_code.hpp"
 
@@ -44,7 +45,16 @@ const lv_font_t* screen_font(int language, int size);
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow, CardImport, CardPasswords };
+
+// The microSD card section of the settings page.
+struct CardView {
+    int serial = 0;  // goes up with each thing to say
+    bool busy = false;
+    Text note = Text::count;  // of the last operation; count: nothing to say
+    bool failed = false;
+    std::shared_ptr<const card::Loaded> preview;  // a file that waits to be applied
+};
 
 struct Network {
     std::string ssid;
@@ -109,6 +119,7 @@ struct Model {
     std::uint32_t idle_s = kIdleSeconds;  // without anybody at the screen ends the session
     WritePhase order = WritePhase::Idle;  // of the last order to arm, confirm, acknowledge or clear
     std::string order_why;
+    CardView card;
     int commissioned = -1;  // -1 not said, 0 never set up, 1 set up
     int modes = -1;         // what the transmitter is switched on for (core/menu.hpp), -1 not said
     std::shared_ptr<const FactoryProfile> profile;  // what the factory made it for; null: everything
@@ -186,6 +197,14 @@ struct Actions {
     std::function<void(bool on)> set_live_meters;
     std::function<void(bool on)> set_menu_all;  // every page, whatever is switched on
     std::function<void(bool on)> set_ews;  // whether the warning may be launched from the screen
+    // The microSD card: the switches of the screen and the copy of the settings. A passphrase is empty for a copy
+    // without passwords. Loading only reads; card_apply changes what the preview showed.
+    std::function<void(bool on)> set_card;
+    std::function<void(bool on)> set_card_passwords;
+    std::function<void(const std::string& passphrase)> card_export;
+    std::function<void(const std::string& passphrase)> card_import;
+    std::function<void()> card_apply;
+    std::function<void()> card_cancel;
     // Once confirmed, and as write. The server decides.
     std::function<void(bool start)> ews;
     std::function<void(int)> set_rds_profile;
@@ -309,11 +328,16 @@ private:
     void build_rds();
     void build_level();
     void build_editing_switches();
+    // The microSD card (ui_card.cpp).
+    void build_card();
+    void card_window();
+    void card_changed();
     void rds_data(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_name(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_messages(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_schedule(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_sources(const std::shared_ptr<const edit::RdsDoc>& doc);
+    void rds_two(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_change(const std::shared_ptr<const edit::RdsDoc>& doc, const std::function<void(edit::Value&)>& alter);
     void rds_text(lv_obj_t* parent, const std::shared_ptr<const edit::RdsDoc>& doc, Text name, const char* key, std::size_t limit);
     void rds_number(lv_obj_t* parent, const std::shared_ptr<const edit::RdsDoc>& doc, Text name, const char* key);
@@ -506,6 +530,10 @@ private:
     std::vector<std::function<void(lv_obj_t*)>*> fixed_handlers_;
     bool building_fixed_ = false;
     std::string join_ssid_;
+    lv_obj_t* card_pass_ = nullptr;
+    std::string card_passphrase_;  // typed for the operation that waits for its question
+    int card_seen_ = 0;
+    lv_obj_t* card_dialog_ = nullptr;
 };
 
 }  // namespace synwave::hmi

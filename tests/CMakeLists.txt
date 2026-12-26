@@ -104,6 +104,11 @@ add_executable(test_panel_core test_panel_core.cpp)
 target_include_directories(test_panel_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_panel_core COMMAND test_panel_core)
 
+# The settings on the microSD card: the file, its cryptography and how it is written.
+add_executable(test_settings_file test_settings_file.cpp)
+target_include_directories(test_settings_file PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_settings_file COMMAND test_settings_file)
+
 # The network settings of a DAB multiplex and the external encoder of a station.
 add_executable(test_dab_network test_dab_network.cpp)
 target_include_directories(test_dab_network PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")

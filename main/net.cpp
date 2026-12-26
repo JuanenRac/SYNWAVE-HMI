@@ -90,6 +90,7 @@ ReceptionView g_reception;
 CalibrationView g_calibration;
 ProgramsView g_programs;
 int g_rds_profile = 3;                // shown until the server says otherwise
+bool g_profile_kept = false;          // the server did not take the profile chosen here: it holds until another one is chosen
 std::optional<int> g_profile_order;  // waiting
 EwsView g_ews;
 std::optional<bool> g_ews_order;  // start or end, waiting
@@ -476,7 +477,7 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
             }
             const int profile = parse_rds_profile(ask(as_person(s, session), kPreferencesPath, nullptr, 200));
             const std::lock_guard<std::mutex> lock(g_lock);
-            if (generation == g_generation && profile >= 0 && !g_profile_order) {
+            if (generation == g_generation && profile >= 0 && !g_profile_order && !g_profile_kept) {
                 g_rds_profile = profile;
             }
         }
@@ -763,7 +764,10 @@ void run(void*) {
         }
         if (profile && !actor.empty()) {
             const std::string body = rds_profile_command(new_command_id(), actor, server_time, *profile);
-            ask(writer, kPreferencesPath, &body, 0);  // a preference: refused or not, the screen keeps the choice
+            // a preference: refused (a server without this profile) or not, the screen keeps the choice
+            const bool taken = parse_refusal(ask(writer, kPreferencesPath, &body, 0)).done;
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation && !g_profile_order) g_profile_kept = !taken;
             continue;
         }
         std::optional<std::pair<const char*, std::string>> tuning;  // route and body
@@ -1115,6 +1119,7 @@ void configure(const Settings& settings) {
         g_calibration = CalibrationView();
         g_programs = ProgramsView();
         g_rds_profile = 3;
+        g_profile_kept = false;
         g_profile_order.reset();
         g_ews = EwsView();
         g_ews_order.reset();
@@ -1211,9 +1216,10 @@ void ews(bool start) {
 
 void rds_profile(int profile) {
     const std::lock_guard<std::mutex> lock(g_lock);
-    if (profile >= 0 && profile <= 3) {
+    if (profile >= 0 && profile < kRdsProfileCount) {
         g_rds_profile = profile;
         g_profile_order = profile;
+        g_profile_kept = true;  // until the server has answered
     }
 }
 
