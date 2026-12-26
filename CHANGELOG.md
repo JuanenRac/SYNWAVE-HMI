@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.1] - Editing from the screen, the audio signal chain, the clock and exFAT cards
+
 - About: the logo reads SYNWAVE HMI and takes the whole frame; the version stays as a line of the data below.
 - Simulated data: one yellow S in the top bar, on every page and only while the data is simulated, in place of the words in a corner; holding it shows the words.
 - Clock: while there is no time to show, it is asked again every 3 seconds instead of every 30, so that the time shows soon after the source is changed.

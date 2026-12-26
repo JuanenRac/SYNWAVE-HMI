@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "ecosystem": "SYNWAVE",
   "name": "SYNWAVE-HMI",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "role": "Local console on the equipment",
   "stack": "C++17, ESP-IDF 5.5",
   "technologies": [
@@ -17,7 +17,7 @@
   "hardware_bound": true,
   "family": "Clients",
   "parent": "SYNWAVE-CORE",
-  "native_version": "0.1.0",
+  "native_version": "0.1.1",
   "build": "cmake -S tests -B build && cmake --build build && ctest --test-dir build",
   "notes": "Firmware for a 7 inch ESP32-P4 display with pages in eight languages, freshness rule, LED control and USB link with the compute module; compiled in CI and drawn by a simulator. Seen on a bench: written to the display over USB, the screen starts, shows its pages and responds. Still simulated: the transmitter, FPGA and RF behind it, so no value on the screen is a measurement; there is no driver for the real LED strips."
 }
