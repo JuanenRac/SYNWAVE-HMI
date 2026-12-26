@@ -243,7 +243,7 @@ void Ui::audio_meters(lv_obj_t* parent) {
 
 void Ui::trend_card(lv_obj_t* parent) {
     const Palette& colors = theme(model_.settings.theme);
-    const int width = shows(kModeFm) ? 342 : 880;
+    const int width = shows(Page::Fm) ? 342 : 880;
     lv_obj_t* box = panel(parent, width, 140, colors);
     bind(box, LV_EVENT_CLICKED, [this](lv_obj_t*) { show_history(0, history_span_); });
     lv_obj_t* title = label(box, tr(as_int(Text::tile_fwd)), 0, colors.muted);
@@ -350,9 +350,9 @@ void Ui::build_status() {
         for (std::size_t i = 0; i < kFmGauge; ++i) {
             gauge(top, i);
         }
-        gauge(top, shows(kModeFm) ? kFmGauge : kDabGauge);
+        gauge(top, shows(Page::Fm) ? kFmGauge : kDabGauge);
         lv_obj_t* middle = strip(140);
-        if (shows(kModeFm)) {
+        if (shows(Page::Fm)) {
             audio_meters(middle);
         }
         trend_card(middle);
@@ -384,7 +384,7 @@ void Ui::alarm_link(lv_obj_t* parent, const AlarmRow& alarm) {
     }
     const Palette& colors = theme(model_.settings.theme);
     const Page page = *found;
-    if (page_offer(page, model_.profile.purpose, model_.modes, true) == Offer::Unavailable) {
+    if (!factory_has(model_.profile.get(), page)) {
         return;  // there is nothing to open on this equipment
     }
     const Text name = page == Page::Rds          ? Text::nav_rds
@@ -423,7 +423,7 @@ void Ui::build_group(Page group) {
     lv_obj_set_style_pad_row(grid, 12, 0);
     for (const Face& face : kFaces) {
         const MenuEntry* entry = entry_of(face.page);
-        if (entry == nullptr || entry->parent != group || offer(entry->needs) == Offer::Hidden) {
+        if (entry == nullptr || entry->parent != group || offer(face.page) == Offer::Hidden) {
             continue;
         }
         const Page page = face.page;
@@ -439,7 +439,7 @@ void Ui::build_group(Page group) {
         lv_obj_set_flex_flow(item, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(item, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_remove_flag(item, LV_OBJ_FLAG_SCROLLABLE);
-        if (offer(entry->needs) == Offer::Unavailable) {
+        if (offer(face.page) == Offer::Unavailable) {
             lv_obj_add_state(item, LV_STATE_DISABLED);
             lv_obj_set_style_opa(item, LV_OPA_50, 0);
         }
@@ -458,8 +458,9 @@ void Ui::build_signal() {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_set_style_pad_all(content_, 10, 0);
     lv_obj_set_style_pad_row(content_, 8, 0);
-    const Offer fm_offer = offer(kModeFm);
-    const Offer dab_offer = offer(kModeDab);
+    const Offer fm_offer = offer(Page::Fm);
+    const Offer rds_offer = offer(Page::Rds);
+    const Offer dab_offer = offer(Page::Dab);
     const bool fm = fm_offer != Offer::Hidden;
     const bool dab = dab_offer != Offer::Hidden;
     const bool known = model_.linked && model_.state != EquipmentState::Unknown;
@@ -565,7 +566,9 @@ void Ui::build_signal() {
     const auto nothing = [] { return std::string(); };
     if (fm) {
         block(0, 0, LV_SYMBOL_AUDIO, Text::sg_audio, colors.border, reading("fm.audio_level_left"), [this] { show_fm(1); }, fm_offer);
-        block(179, 0, LV_SYMBOL_KEYBOARD, Text::nav_rds, colors.border, nothing, [this] { show(Page::Rds); }, fm_offer);
+        if (rds_offer != Offer::Hidden) {
+            block(179, 0, LV_SYMBOL_KEYBOARD, Text::nav_rds, colors.border, nothing, [this] { show(Page::Rds); }, rds_offer);
+        }
     }
     block(0, 230, LV_SYMBOL_VOLUME_MAX, Text::nav_stations, colors.border, nothing, [this] { show_stations(false); });
     if (dab) {
@@ -575,7 +578,7 @@ void Ui::build_signal() {
     block(537, 120, LV_SYMBOL_CHARGE, Text::sg_pa, tone, reading("pa.forward_power"), [this] { show_power(0); });
     block(716, 120, LV_SYMBOL_SHUFFLE, Text::nav_outputs, tone, reading("pa.vswr"), [this] { show(Page::Outputs); });
     note(tr(as_int(Text::sg_hint)), colors.muted);
-    if (fm_offer == Offer::Unavailable || dab_offer == Offer::Unavailable) {
+    if (fm_offer == Offer::Unavailable || rds_offer == Offer::Unavailable || dab_offer == Offer::Unavailable) {
         note(tr(as_int(Text::fac_none)), colors.warning);
     }
     all_pages_switch();
@@ -613,10 +616,16 @@ void Ui::build_about() {
     const Details& d = model_.detail;
     lv_obj_t* equipment = card(tr(as_int(Text::nav_config)), colors.border);
     line(equipment, tr(as_int(Text::about_board)), model_.board, colors.text);
-    const bool fm_made = offer_of(kModeFm, model_.profile.purpose, -1, false) == Offer::Shown;
-    const bool dab_made = offer_of(kModeDab, model_.profile.purpose, -1, false) == Offer::Shown;
-    line(equipment, tr(as_int(Text::fac_purpose)), fm_made && dab_made ? "FM + DAB" : (fm_made ? "FM" : "DAB"), colors.text);
-    line(equipment, tr(as_int(Text::fac_model)), model_.profile.power_model.empty() ? "-" : model_.profile.power_model, colors.text);
+    const FactoryProfile* made = model_.profile.get();
+    const bool fm_made = factory_has(made, Page::Fm);
+    const bool dab_made = factory_has(made, Page::Dab);
+    line(equipment, tr(as_int(Text::fac_purpose)), fm_made && dab_made ? "FM + DAB" : (fm_made ? "FM" : (dab_made ? "DAB" : "-")),
+         colors.text);
+    std::string power = made == nullptr || made->power_model.id.empty() ? std::string("-") : made->power_model.id;
+    if (made != nullptr && !made->dac_module.empty()) {
+        power += "  (DAC " + made->dac_module + ")";
+    }
+    line(equipment, tr(as_int(Text::fac_model)), power, colors.text);
     line(equipment, tr(as_int(Text::data_source)),
          tr(as_int(model_.settings.source == Source::Usb ? Text::src_usb : Text::src_net)), colors.text);
     line(equipment, tr(as_int(Text::nav_server)), model_.settings.server_url.empty() ? "-" : model_.settings.server_url, colors.text);

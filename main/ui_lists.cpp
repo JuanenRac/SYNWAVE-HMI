@@ -135,10 +135,10 @@ void Ui::build_stations() {
         button(tabs, tr(as_int(inputs ? Text::tab_inputs : Text::tab_stations)), [this, inputs] { show_stations(inputs); },
                here ? colors.accent : colors.surface, here ? colors.on_accent : colors.text);
     }
-    if (offer(kModeDab) != Offer::Hidden) {
+    if (streaming_offer() != Offer::Hidden) {
         lv_obj_t* multiplex = button(tabs, tr(as_int(Text::tab_streaming)), [this] { show_streams(); },
                                      streams_tab_ ? colors.accent : colors.surface, streams_tab_ ? colors.on_accent : colors.text);
-        if (offer(kModeDab) == Offer::Unavailable) {
+        if (streaming_offer() == Offer::Unavailable) {
             lv_obj_add_state(multiplex, LV_STATE_DISABLED);
         }
     }

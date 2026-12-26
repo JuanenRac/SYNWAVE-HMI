@@ -28,13 +28,13 @@ int failures = 0;
     } while (false)
 
 // A page is reachable when every step from a group on the left down to it is offered.
-bool reachable(Page page, int purpose, int modes, bool all) {
+bool reachable(Page page, const FactoryProfile* made, int modes, bool all) {
     for (std::size_t step = 0; step < kPages; ++step) {
         if (on_rail(page)) {
             return true;
         }
         const MenuEntry* entry = entry_of(page);
-        if (entry == nullptr || page_offer(page, purpose, modes, all) != Offer::Shown) {
+        if (entry == nullptr || page_offer(page, made, modes, all) != Offer::Shown) {
             return false;
         }
         page = entry->parent;
@@ -43,42 +43,53 @@ bool reachable(Page page, int purpose, int modes, bool all) {
 }
 
 void every_page_in_every_mode() {
-    constexpr int kBoth = kModeFm | kModeDab;
     for (std::size_t i = 0; i < kPages; ++i) {
         const Page page = static_cast<Page>(i);
         CHECK(on_rail(rail_of(page)));
         CHECK(on_rail(page) || entry_of(page) != nullptr);
-        for (const int modes : {kModeFm, kModeDab, kBoth}) {
+        for (const int modes : {kModeFm, kModeDab, kModeFm | kModeDab}) {
             // as it comes, or with "show all": nothing is lost on a complete equipment
-            CHECK(reachable(page, kBoth, modes, false) || reachable(page, kBoth, modes, true));
-            CHECK(reachable(page, kBoth, modes, true));
+            CHECK(reachable(page, nullptr, modes, false) || reachable(page, nullptr, modes, true));
+            CHECK(reachable(page, nullptr, modes, true));
         }
         // a mode that is not known, or nothing switched on: everything
-        CHECK(reachable(page, kBoth, -1, false));
-        CHECK(reachable(page, kBoth, 0, false));
+        CHECK(reachable(page, nullptr, -1, false));
+        CHECK(reachable(page, nullptr, 0, false));
     }
 }
 
 void the_mode_leaves_out_the_other_one() {
-    constexpr int kBoth = kModeFm | kModeDab;
-    CHECK(page_offer(Page::Dab, kBoth, kModeFm, false) == Offer::Hidden);
-    CHECK(page_offer(Page::Fm, kBoth, kModeDab, false) == Offer::Hidden);
-    CHECK(page_offer(Page::Rds, kBoth, kModeDab, false) == Offer::Hidden);
-    CHECK(page_offer(Page::Fm, kBoth, kBoth, false) == Offer::Shown);
-    CHECK(page_offer(Page::Dab, kBoth, kBoth, false) == Offer::Shown);
-    CHECK(page_offer(Page::Transmitter, kBoth, kModeDab, false) == Offer::Shown);
+    CHECK(page_offer(Page::Dab, nullptr, kModeFm, false) == Offer::Hidden);
+    CHECK(page_offer(Page::Fm, nullptr, kModeDab, false) == Offer::Hidden);
+    CHECK(page_offer(Page::Rds, nullptr, kModeDab, false) == Offer::Hidden);
+    CHECK(page_offer(Page::Fm, nullptr, kModeFm | kModeDab, false) == Offer::Shown);
+    CHECK(page_offer(Page::Transmitter, nullptr, kModeDab, false) == Offer::Shown);
 }
 
 void the_factory_comes_first() {
-    // made for FM only: DAB is not offered even when it says it is on, and "show all" does not switch it on
-    CHECK(page_offer(Page::Dab, kModeFm, -1, false) == Offer::Hidden);
-    CHECK(page_offer(Page::Dab, kModeFm, kModeDab, false) == Offer::Hidden);
-    CHECK(page_offer(Page::Dab, kModeFm, -1, true) == Offer::Unavailable);
-    CHECK(page_offer(Page::Fm, kModeDab, -1, true) == Offer::Unavailable);
-    CHECK(page_offer(Page::Fm, kModeFm, -1, false) == Offer::Shown);
-    // no profile: a complete equipment
-    CHECK(FactoryProfile().purpose == (kModeFm | kModeDab) && FactoryProfile().power_model.empty());
-    CHECK(page_offer(Page::Dab, 0, -1, false) == Offer::Shown);
+    // the answer of the server, made up, for a unit made for FM only
+    const auto made = parse_equipment(
+        R"({"status":"ok","data":{"source":"factory","purpose":"FM","dac_module":"ECO","power_model":{"id":"LAB-300","pa_modules":2,"max_fm_w":300,"max_dab_w":null},)"
+        R"("features":{"fm":true,"rds":true,"dab":false,"dab_multiplex":false,"dab_streaming":false,"eti_edi":false,"fm_and_dab":false},)"
+        R"("outputs":{"fm":1,"dab":0},"setting_groups":["fm","rds","audio","reference","system"]}})");
+    CHECK(made != nullptr && made->purpose == "FM" && made->power_model.id == "LAB-300" && !made->power_model.max_dab_w);
+    CHECK(made->setting_groups.size() == 5 && !made->features.dab && made->features.rds);
+    // DAB is not offered even when it says it is on, and "show all" does not switch it on
+    CHECK(page_offer(Page::Dab, made.get(), -1, false) == Offer::Hidden);
+    CHECK(page_offer(Page::Dab, made.get(), kModeDab, false) == Offer::Hidden);
+    CHECK(page_offer(Page::Dab, made.get(), -1, true) == Offer::Unavailable);
+    CHECK(page_offer(Page::Fm, made.get(), -1, false) == Offer::Shown);
+    // a server without the route, or an answer that is not understood: everything
+    CHECK(parse_equipment("") == nullptr);
+    CHECK(parse_equipment(R"({"status":"error","error":{"code":"NOT_FOUND"}})") == nullptr);
+    CHECK(parse_equipment(R"({"status":"ok","data":{}})") == nullptr);
+    CHECK(page_offer(Page::Dab, nullptr, -1, false) == Offer::Shown);
+    // the same object over the USB link
+    StateReport report;
+    report.equipment = made;
+    const auto read = parse_state_report(to_json(report));
+    CHECK(read && read->equipment != nullptr && to_json(*read->equipment) == to_json(*made));
+    CHECK(to_json(StateReport()).find("equipment") == std::string::npos);
 }
 
 void alarms_lead_to_their_page() {

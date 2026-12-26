@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The pages of the screen and how one gets to each: five groups on the left, the other pages inside them. What belongs
-// only to FM or only to DAB is left out first by what the factory made the equipment for (FactoryProfile) and then by
+// only to FM or only to DAB is left out first by what the factory made the equipment for (core/equipment.hpp) and then by
 // what it is switched on for now. "Show all" brings back what the mode leaves out; what the factory left out it only
 // shows as not available. Without a profile, and with a mode that is not known or with nothing switched on, everything
 // is offered.
@@ -14,6 +14,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include "equipment.hpp"
 
 namespace synwave::hmi {
 
@@ -56,23 +58,14 @@ constexpr MenuEntry kMenuEntries[] = {
     {Page::About, Page::Maintenance, 0},
 };
 
-// What the factory made the equipment for. The defaults are a complete equipment: what a screen has that was told nothing.
-struct FactoryProfile {
-    int purpose = kModeFm | kModeDab;  // FM only, DAB only or both
-    std::string power_model;           // as the factory names it; empty: not said
-};
-
 enum class Offer { Hidden, Shown, Unavailable };
 
-constexpr Offer offer_of(int needs, int purpose, int modes, bool all) {
-    if (needs == 0) {
-        return Offer::Shown;
-    }
-    // a purpose that names neither is not believed
-    if ((purpose & (kModeFm | kModeDab)) != 0 && (purpose & needs) == 0) {
+// `made`: the factory profile has it. What it has not is at most shown as not available.
+constexpr Offer offer_of(bool made, int needs, int modes, bool all) {
+    if (!made) {
         return all ? Offer::Unavailable : Offer::Hidden;
     }
-    return all || modes <= 0 || (modes & needs) != 0 ? Offer::Shown : Offer::Hidden;
+    return needs == 0 || all || modes <= 0 || (modes & needs) != 0 ? Offer::Shown : Offer::Hidden;
 }
 
 constexpr bool on_rail(Page page) {
@@ -93,9 +86,22 @@ constexpr const MenuEntry* entry_of(Page page) {
     return nullptr;
 }
 
-constexpr Offer page_offer(Page page, int purpose, int modes, bool all) {
+// Without a profile (null) the equipment has everything.
+inline bool factory_has(const FactoryProfile* profile, Page page) {
+    if (profile == nullptr) {
+        return true;
+    }
+    switch (page) {
+        case Page::Fm: return profile->features.fm;
+        case Page::Rds: return profile->features.rds;
+        case Page::Dab: return profile->features.dab;
+        default: return true;
+    }
+}
+
+inline Offer page_offer(Page page, const FactoryProfile* profile, int modes, bool all) {
     const MenuEntry* entry = entry_of(page);
-    return entry == nullptr ? Offer::Shown : offer_of(entry->needs, purpose, modes, all);
+    return offer_of(factory_has(profile, page), entry == nullptr ? 0 : entry->needs, modes, all);
 }
 
 // The group lit on the left while this page is open.

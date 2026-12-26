@@ -918,15 +918,34 @@ std::vector<Field> Ui::config_fields() const {
 void Ui::build_config() {
     const Palette& colors = theme(model_.settings.theme);
     const int language = model_.settings.language;
+    // the factory profile may leave groups out; the one shown is always one the equipment has
+    const FactoryProfile* made = model_.profile.get();
+    const auto has_group = [made](std::size_t i) {
+        return made == nullptr || made->setting_groups.empty() || i >= kSettingGroups.size() ||
+               std::find(made->setting_groups.begin(), made->setting_groups.end(), kSettingGroups[i].id) !=
+                   made->setting_groups.end();
+    };
+    if (!has_group(config_group_)) {
+        for (config_group_ = 0; !has_group(config_group_); ++config_group_) {
+        }
+    }
     const bool limits = config_group_ >= kSettingGroups.size();
     lv_obj_t* tabs = row(content_);
     for (std::size_t i = 0; i <= kSettingGroups.size(); ++i) {
         const bool here = config_group_ == i;
+        // a group the factory left out has no tab, or with "show all" a dead one
+        const bool has = has_group(i);
+        if (!has && !model_.settings.menu_all) {
+            continue;
+        }
         const std::string title = i < kSettingGroups.size() ? std::string(kSettingGroups[i].name[language_index(language)])
                                                             : std::string(tr(as_int(Text::lim_title)));
         lv_obj_t* tab = button(tabs, title, [this, i] { show_config(i); }, here ? colors.accent : colors.surface,
                                here ? colors.on_accent : colors.text);
         lv_obj_set_style_text_font(lv_obj_get_child(tab, 0), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+        if (!has) {
+            lv_obj_add_state(tab, LV_STATE_DISABLED);
+        }
     }
     if (!server_page()) {
         return;

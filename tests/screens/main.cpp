@@ -552,10 +552,19 @@ void collect_buttons(lv_obj_t* object, std::vector<lv_obj_t*>& into) {
     }
 }
 
+// A made-up profile of the factory for FM, DAB or both.
+std::shared_ptr<const FactoryProfile> made_for(int purpose) {
+    auto made = std::make_shared<FactoryProfile>();
+    made->purpose = purpose == kModeFm ? "FM" : (purpose == kModeDab ? "DAB" : "FM_DAB");
+    made->features.fm = made->features.rds = (purpose & kModeFm) != 0;
+    made->features.dab = made->features.dab_multiplex = made->features.dab_streaming = made->features.eti_edi = (purpose & kModeDab) != 0;
+    return made;
+}
+
 // Presses the real buttons: from the five on the left, every page the mode offers can be opened.
 void check_menu(Ui& ui, const Model& base, int purpose, int modes, bool all) {
     Model m = base;
-    m.profile.purpose = purpose;
+    m.profile = made_for(purpose);
     m.modes = modes;
     m.settings.menu_all = all;
     ui.show(Page::Status);
@@ -586,7 +595,7 @@ void check_menu(Ui& ui, const Model& base, int purpose, int modes, bool all) {
             continue;
         }
         for (const MenuEntry& entry : kMenuEntries) {
-            const bool offered = page_offer(entry.page, purpose, modes, all) == Offer::Shown;
+            const bool offered = page_offer(entry.page, m.profile.get(), modes, all) == Offer::Shown;
             const bool there = reached[static_cast<std::size_t>(entry.page)];
             if (entry.parent == group && offered != there) {
                 std::fprintf(stderr, "page %d with purpose %d, mode %d, all %d: %s\n", static_cast<int>(entry.page), purpose, modes,
@@ -667,8 +676,12 @@ void draw_front(Ui& ui, const Model& base, const std::string& out, const std::st
         save(out, name + "-signal-all");
     }
     Model made = base;
-    made.profile.purpose = kModeFm;
-    made.profile.power_model = "Simulated 300 W";
+    auto profile = std::make_shared<FactoryProfile>(*made_for(kModeFm));
+    profile->source = "factory";
+    profile->dac_module = "ECO";
+    profile->power_model.id = "LAB-300";
+    profile->setting_groups = {"fm", "rds", "audio", "reference", "system"};
+    made.profile = profile;
     made.settings.menu_all = true;
     ui.show(Page::Signal);
     ui.update(made);
@@ -676,6 +689,9 @@ void draw_front(Ui& ui, const Model& base, const std::string& out, const std::st
     ui.show(Page::About);
     ui.update(made);
     save(out, "menu-" + lang + "-factory-fm-about");
+    ui.show_config(0);
+    ui.update(made);
+    save(out, "menu-" + lang + "-factory-fm-config");
 }
 
 }  // namespace

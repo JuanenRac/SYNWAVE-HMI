@@ -29,6 +29,7 @@ struct StateReport {
     std::uint32_t age_ms = 0;       // age of the data when the message was sent
     int commissioned = -1;          // whether the equipment was ever set up: -1 not said, 0 no, 1 yes
     int modes = -1;                 // what is switched on (kModeFm | kModeDab): -1 not said
+    std::shared_ptr<const FactoryProfile> equipment;  // of the factory; null: not said, everything is available
 };
 
 inline std::string to_json(const StateReport& r) {
@@ -38,7 +39,7 @@ inline std::string to_json(const StateReport& r) {
            (r.modes < 0 ? std::string()
                         : std::string(",\"fm_on\":") + ((r.modes & kModeFm) != 0 ? "true" : "false") + ",\"dab_on\":" +
                               ((r.modes & kModeDab) != 0 ? "true" : "false")) +
-           "}";
+           (r.equipment == nullptr ? std::string() : ",\"equipment\":" + to_json(*r.equipment)) + "}";
 }
 
 // nullopt unless state, rf, alarm and age_ms are all there with the right type.
@@ -68,6 +69,9 @@ inline std::optional<StateReport> parse_state_report(std::string_view payload) {
     const json::Value* dab = doc->find("dab_on");
     if (fm != nullptr && fm->kind == json::Value::Kind::Boolean && dab != nullptr && dab->kind == json::Value::Kind::Boolean) {
         r.modes = (fm->boolean ? kModeFm : 0) | (dab->boolean ? kModeDab : 0);
+    }
+    if (const json::Value* made = doc->find("equipment")) {
+        r.equipment = equipment_from(*made);
     }
     return r;
 }

@@ -768,6 +768,12 @@ void Ui::show_link() {
     }
 }
 
+namespace {
+
+std::string shape_of(const FactoryProfile* profile) { return profile == nullptr ? std::string() : to_json(*profile); }
+
+}  // namespace
+
 std::string Ui::page_key() const {
     const Model& m = model_;
     std::string key = std::to_string(static_cast<int>(page_));
@@ -775,23 +781,23 @@ std::string Ui::page_key() const {
     add(std::to_string(static_cast<int>(m.why)) + m.why_detail);
     switch (page_) {
         case Page::Signal:
-            add(std::to_string(m.profile.purpose) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
+            add(shape_of(m.profile.get()) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
                 std::to_string(static_cast<int>(m.state)) +
                 std::to_string(m.linked));
             add(std::to_string(m.server_set) + std::to_string(m.detail.valid) + std::to_string(m.detail.simulated));
             break;
         case Page::Rf:
         case Page::Maintenance:
-            add(std::to_string(m.modes) + std::to_string(m.settings.menu_all) + std::to_string(m.profile.purpose));
+            add(std::to_string(m.modes) + std::to_string(m.settings.menu_all) + shape_of(m.profile.get()));
             break;
         case Page::About:
-            add(m.profile.power_model + std::to_string(m.profile.purpose));
+            add(shape_of(m.profile.get()));
             add(m.version + std::to_string(m.server_set) + std::to_string(m.detail.valid) + std::to_string(m.uptime_s / 60));
             add(m.detail.health + m.detail.server_version + m.settings.server_url +
                 std::to_string(static_cast<int>(m.settings.source)));
             break;
         case Page::Status:
-            add(std::to_string(m.profile.purpose) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
+            add(shape_of(m.profile.get()) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
                 std::to_string(status_all_));
             add(std::to_string(static_cast<int>(m.state)) + std::to_string(static_cast<int>(m.mute)));
             add(std::to_string(m.linked) + std::to_string(m.can_mute) + std::to_string(static_cast<int>(m.settings.source)));
@@ -890,6 +896,7 @@ std::string Ui::page_key() const {
             break;
         case Page::Config: {
             const SettingsView& e = m.detail.equipment;
+            add(shape_of(m.profile.get()) + std::to_string(m.settings.menu_all));
             add(std::to_string(m.server_set) + std::to_string(m.audit_only) + std::to_string(m.detail.valid) +
                 std::to_string(m.detail.simulated));
             add(std::to_string(config_group_) + "," + std::to_string(config_channel_) + "," + std::to_string(config_quantity_));
@@ -919,7 +926,7 @@ std::string Ui::page_key() const {
         case Page::Stations:
         case Page::Alarms: {
             const Details& d = m.detail;
-            add(std::to_string(m.modes) + std::to_string(m.settings.menu_all) + std::to_string(m.profile.purpose));
+            add(std::to_string(m.modes) + std::to_string(m.settings.menu_all) + shape_of(m.profile.get()));
             add(std::to_string(inputs_tab_) + std::to_string(static_cast<int>(m.list_state)) + std::to_string(m.list_usb));
             add(std::to_string(m.list.offset) + "/" + std::to_string(m.list.total));
             add(std::to_string(m.may_programme) + std::to_string(m.code_set) + m.user + std::to_string(static_cast<int>(m.write)));

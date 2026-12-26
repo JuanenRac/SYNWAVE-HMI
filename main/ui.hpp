@@ -111,7 +111,7 @@ struct Model {
     std::string order_why;
     int commissioned = -1;  // -1 not said, 0 never set up, 1 set up
     int modes = -1;         // what the transmitter is switched on for (core/menu.hpp), -1 not said
-    FactoryProfile profile;  // what the factory made it for; as it is until something says otherwise
+    std::shared_ptr<const FactoryProfile> profile;  // what the factory made it for; null: everything
     HistoryView history;    // of the chart asked for
     AnalyzerView analyzer;  // while its tab is open
     StreamsView streams;    // while the streaming tab or the alarms page is open
@@ -293,8 +293,13 @@ private:
     void trend_card(lv_obj_t* parent);
     void sample_trend();
     void all_pages_switch();
-    Offer offer(int needs) const { return offer_of(needs, model_.profile.purpose, model_.modes, model_.settings.menu_all); }
-    bool shows(int needs) const { return offer(needs) == Offer::Shown; }
+    Offer offer(Page page) const { return page_offer(page, model_.profile.get(), model_.modes, model_.settings.menu_all); }
+    bool shows(Page page) const { return offer(page) == Offer::Shown; }
+    // The multiplex of streaming stations is of DAB and the factory may leave it out on its own.
+    Offer streaming_offer() const {
+        return offer_of(model_.profile == nullptr || model_.profile->features.dab_streaming, kModeDab, model_.modes,
+                        model_.settings.menu_all);
+    }
     lv_obj_t* icon_button(lv_obj_t* parent, const char* symbol, const std::string& value, std::function<void()> action,
                           std::uint32_t fill, std::uint32_t ink);
     void alarm_link(lv_obj_t* parent, const AlarmRow& alarm);

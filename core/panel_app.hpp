@@ -31,8 +31,11 @@ struct PanelView {
     MuteStatus mute = MuteStatus::None;
     int commissioned = -1;
     int modes = -1;  // kModeFm | kModeDab, -1 not said
+    std::shared_ptr<const FactoryProfile> equipment;
     bool operator==(const PanelView& o) const {
-        return linked == o.linked && state == o.state && mute == o.mute && commissioned == o.commissioned && modes == o.modes;
+        return linked == o.linked && state == o.state && mute == o.mute && commissioned == o.commissioned && modes == o.modes &&
+               (equipment == nullptr ? std::string() : to_json(*equipment)) ==
+                   (o.equipment == nullptr ? std::string() : to_json(*o.equipment));
     }
     bool operator!=(const PanelView& o) const { return !(*this == o); }
 };
@@ -83,7 +86,7 @@ public:
         if (!out.empty() && !port_.write(out)) {
             ++dropped_writes_;
         }
-        return {link_.linked(now), link_.led_state(now), link_.mute_status(), link_.commissioned(now), link_.modes(now)};
+        return {link_.linked(now), link_.led_state(now), link_.mute_status(), link_.commissioned(now), link_.modes(now), link_.equipment(now)};
     }
 
     PanelLink& link() { return link_; }
