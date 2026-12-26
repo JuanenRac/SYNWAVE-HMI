@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- About: the logo reads SYNWAVE HMI and takes the whole frame; the version stays as a line of the data below.
+- Simulated data: one yellow S in the top bar, on every page and only while the data is simulated, in place of the words in a corner; holding it shows the words.
+- Clock: while there is no time to show, it is asked again every 3 seconds instead of every 30, so that the time shows soon after the source is changed.
 - Project manifest: maturity `functional` and evidence `bench`. The notes and the README files say what has been seen on real hardware and what is still simulated.
 - README: screen pictures taken again from the current simulator, with new ones of the signal chain, listening and meters, the audio processor, the clock and the memory card.
 - File system of the memory card: sizes are multiplied in the type they are stored in.

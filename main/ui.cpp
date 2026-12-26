@@ -874,15 +874,14 @@ void Ui::rebuild() {
     plain(content_);
     lv_obj_set_pos(content_, kMenu, kBar);
     lv_obj_set_size(content_, BOARD_W - kMenu, BOARD_H - kBar);
-    // over the pages, in a corner, and no touch stops on it
-    simulated_badge_ = label(screen, tr(as_int(Text::simulated)), 0, colors.warning);
-    lv_obj_set_style_bg_color(simulated_badge_, lv_color_hex(colors.background), 0);
-    lv_obj_set_style_bg_opa(simulated_badge_, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(simulated_badge_, 1, 0);
-    lv_obj_set_style_border_color(simulated_badge_, lv_color_hex(colors.warning), 0);
-    lv_obj_set_style_radius(simulated_badge_, 6, 0);
-    lv_obj_set_style_pad_hor(simulated_badge_, 8, 0);
-    lv_obj_align(simulated_badge_, LV_ALIGN_BOTTOM_RIGHT, -6, -4);
+    // the one notice of simulated data: a yellow S in the top bar, whose words show while a finger is held on it
+    simulated_badge_ = button(bar, tr(as_int(Text::simulated)), [] {}, colors.warning, 0x000000);
+    sign(simulated_badge_, "S", true);
+    lv_obj_set_style_min_width(simulated_badge_, 0, 0);
+    lv_obj_set_style_min_height(simulated_badge_, 0, 0);
+    lv_obj_set_style_pad_all(simulated_badge_, 0, 0);
+    lv_obj_set_size(simulated_badge_, 40, 40);
+    lv_obj_set_style_radius(simulated_badge_, LV_RADIUS_CIRCLE, 0);
     building_fixed_ = false;
     show_link();
     build_page();
@@ -990,6 +989,8 @@ void Ui::show_link() {
     lv_obj_align_to(stop_bar_, mute_bar_, LV_ALIGN_OUT_LEFT_MID, -14, 0);
     const int taken = 12 + kClock + 14 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
     lv_obj_align(link_button_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
+    lv_obj_update_layout(link_button_);
+    lv_obj_align_to(simulated_badge_, link_button_, LV_ALIGN_OUT_LEFT_MID, -14, 0);
     const Model& m = model_;
     if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get(), &m.processor, &m.audio)) {
         lv_obj_remove_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);

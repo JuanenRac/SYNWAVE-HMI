@@ -35,7 +35,7 @@ constexpr Asset kTable[kAssets] = {
     {Format::Rgb565A8, 80, 207, 716, 12, 133983, 9367, 49680},  // arc3
     {Format::Rgb565A8, 884, 83, 98, 333, 143350, 20958, 220116},  // word
     {Format::Rgb565A8, 130, 89, 195, 330, 164308, 3193, 34710},  // shimmer
-    {Format::Rgb565, 300, 128, 0, 0, 167501, 9722, 76800},  // about
+    {Format::Rgb565, 850, 148, 0, 0, 167501, 22844, 251600},  // about
 };
 
 }  // namespace synwave::hmi::logo
