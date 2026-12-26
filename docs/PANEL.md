@@ -44,6 +44,12 @@ All pages work with either data source. Over the USB link the compute module has
 
 Opened from **Signal**. FM and DAB are two processors (the FM one of SYNWAVE-BROADCAST and the DAB+ loudness leveller of SYNWAVE-MUX) and the page says which one is being changed; there is one unit for each channel. Every unit is off as shipped. The page reads `GET /api/processor` and the meters of the unit shown (`GET /api/processor/meters`, twice a second), and writes `POST /api/processor/units/{unit}` and `POST /api/processor/presets`, over the USB link or the network. A change needs the permission to change the programme, a person signed in (or, where the server has no PIN sign in, the technician code) and a confirmation. Presets are deleted in SYNWAVE-STUDIO. Simulation only: the server does not send the settings to the processor yet.
 
+## Listen and meters
+
+Opened from Signal. One source at a time (a station or a unit of the audio processor) with the points the server offers: stream in, encoder input and output, processor input and output. Each point has its peak and RMS levels; input, output or both are chosen with three icon buttons, here and on the processor page. A warning mark says a point is not measured from real sound.
+
+The speaker button of a point plays it on the loudspeaker of the display, one point at a time, with a volume that starts at 40 of 100 and is held below the most the codec gives. It stops on leaving the page. It needs the computer on the USB cable and listening switched on in the server (off as shipped, switched in Studio); over the network the page only shows levels. Sound: 16 kHz, one channel, 16 bit, about 44 kB/s on the cable. Not tried on a display.
+
 ## Changes from this screen
 
 RDS, the output level, its timetable, the DAB+ multiplex, the network settings of the DAB chain, the RF analyzer (tuner, limits and parts) and the settings of the equipment each have a switch in **Settings** (kept in the screen; all on as shipped, turning one back on asks the technician code where one is set). A switch only allows offering the change: it also needs

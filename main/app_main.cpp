@@ -97,6 +97,8 @@ std::atomic<bool> g_usb_mute{false};
 std::mutex g_usb_lock;  // guards the USB link (PanelApp) and g_usb_view
 PanelView g_usb_view;
 PhoneRelay g_phones;  // the paired phones: it has its own lock
+AudioChannel g_audio;  // listening: it has its own lock
+std::atomic<int> g_volume{40};
 std::atomic<bool> g_on_air{false};
 std::mutex g_code_lock;
 CodeGate g_code;  // the technician code, guarded by g_code_lock
@@ -250,6 +252,9 @@ Actions actions() {
         }
     };
     a.processor_unit = [](const std::string& unit) { net::processor_unit(unit); };
+    a.audio_source = [](const std::string& source) { net::audio_source(source); };
+    a.listen = [](const std::string& source, const std::string& point) { g_audio.listen(source, point, net::bearer()); };
+    a.volume = [](int volume) { g_volume = volume; };
     a.processor = [](const std::string& path, const std::string& body) {
         if (may_write()) {
             net::processor(path, body);
@@ -497,6 +502,9 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.ews_why = std::move(s.ews_why);
     m.preflight = std::move(s.preflight);
     m.processor = std::move(s.processor);
+    m.audio = std::move(s.audio);
+    m.audio_offered = s.audio_offered;
+    m.listen = g_audio.state();
     m.processor_write = static_cast<WritePhase>(s.processor_write);
     m.processor_code = std::move(s.processor_code);
     m.chain_network = std::move(s.chain_network);
@@ -604,6 +612,23 @@ bool start_screen() {
     return true;
 }
 
+// The sound that arrives is played in its own task, which waits for the codec and never for the screen.
+void loudspeaker(void*) {
+    int quiet = 0;
+    for (;;) {
+        const std::string sound = g_audio.take();
+        if (!sound.empty()) {
+            audio_out_write(sound.data(), sound.size(), g_volume.load());
+            quiet = 0;
+            continue;
+        }
+        if (++quiet == 50) {  // half a second without sound: the amplifier goes off
+            audio_out_close();
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
 // The port has a task of its own, so that drawing never leaves the bytes of the computer waiting.
 void usb_link(void* given) {
     PanelApp& app = *static_cast<PanelApp*>(given);
@@ -616,6 +641,10 @@ void usb_link(void* given) {
             g_usb_view = app.step(now_ms, 0);
             if (!g_usb_view.linked) {
                 g_phones.lost();
+                g_audio.lost();
+            }
+            if (const std::optional<ListenFrame> asked = g_audio.next()) {
+                app.send(app.link().encoded(asked->type, asked->id, asked->payload));
             }
             // what the phones send goes out while the port takes it, a few frames a turn
             for (int i = 0; i < 8; ++i) {
@@ -653,7 +682,18 @@ extern "C" void app_main(void) {
     static UsbPort port;
     static PanelApp app(port);
     app.link().set_api(&net::usb_channel());
-    app.link().on_other([](const Frame& frame, std::uint64_t now) { g_phones.frame(frame, now); });
+    app.link().on_other([](const Frame& frame, std::uint64_t now) {
+        if (frame.type == MessageType::AudioData || frame.type == MessageType::AudioEnd) {
+            g_audio.frame(frame);
+        } else {
+            g_phones.frame(frame, now);
+        }
+    });
+    if (screen && audio_out_start(board_i2c_bus()) == ESP_OK) {
+        xTaskCreate(loudspeaker, "sound", 4096, nullptr, 5, nullptr);
+    } else {
+        ESP_LOGW(TAG, "no loudspeaker: the screen only shows");
+    }
     if (port.open()) {
         xTaskCreate(usb_link, "usb", 12288, &app, 6, nullptr);
     } else {

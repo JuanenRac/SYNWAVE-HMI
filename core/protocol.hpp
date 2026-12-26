@@ -45,6 +45,9 @@ enum class MessageType : std::uint8_t {
     PhoneOpen = 38,
     PhoneData = 39,
     PhoneClose = 40,
+    AudioListen = 45,  // listening to one point of the audio path (core/audio_link.hpp)
+    AudioData = 46,
+    AudioEnd = 47,
 };
 
 struct Frame {

@@ -37,6 +37,7 @@ struct Offer {
     bool api = false;    // requests to the API
     bool token = false;  // with its own token where the screen sends none
     bool live = false;   // events and levels
+    bool audio = false;  // the sound of a point of the audio path
     // The pages work: the screen holds no token, so the computer must put its own.
     bool pages() const { return linked && api && token; }
 };
