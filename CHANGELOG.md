@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- File system of the memory card: sizes are multiplied in the type they are stored in.
 - Memory card: exFAT cards (64 GB and larger, as they come) are read, with a copy of the FatFs component of ESP-IDF 5.5.5 that has it on; the firmware does not compile without it. The screen says apart: no card, a format that is not supported, and a card that cannot be read. Eight languages. Not tried on a board.
 - Clock: the time of the computer reaches the screen. The answer of the server comes inside the envelope of the API and the screen read it at the top, so the corner kept the double arrow and the list of time zones was empty, over USB and over the network.
 - Signal page: the block before the amplifier is the modulator, with its bands and carriers; with FM and DAB together each has its amplifier and its output; the RDS block is the MUX Stereo with RDS, or RDS/RDS2 when the RDS2 carriers are on, and carries the RDS symbol (RDS symbol © EBU and BBC). Eight languages. Simulator only.
