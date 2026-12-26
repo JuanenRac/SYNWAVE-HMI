@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 - Every page works over the USB cable to the compute module, reading and writing, with the permissions, PIN sign in and confirmations of the server, and the level meters live. No server address nor access token is asked for while the data source is the USB link, and pages without data say why. Needs `hmi-bridge` of SYNWAVE-SERVER with `SYNWAVE_HMI_API=1`. Tests on a PC only.
 - The port has its own task, with larger buffers, so that long answers are not lost while the screen draws.
 - About: the equipment card shows every line (power model, server, server version, health); without a value, a dash and why.
+- Pairing of phones over the Wi-Fi of the display, off as shipped: a Phones page in the settings (with the technician code where one is set) switches the access on, shows a QR that pairs one phone during two minutes and lists the paired phones, each removable. The screen only carries the encrypted bytes between the phone and the computer over the USB link (messages 36 to 40) and keeps no key; needs `hmi-bridge` of SYNWAVE-SERVER with phones switched on, and a compatible firmware in the ESP32-C6. Eight languages. Host tests and simulator pictures only; not tried on a display, a radio or a phone.
 
 ## [0.0.9] - Animated splash, visual menu, factory mode and a fix of a boot loop
 
