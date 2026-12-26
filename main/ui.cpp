@@ -904,7 +904,8 @@ std::string Ui::page_key() const {
             const StreamsView& s = m.streams;
             add(std::to_string(streams_tab_) + std::to_string(s.loaded) + std::to_string(s.enabled) + s.block + s.ensemble + s.chain +
                 std::to_string(s.used_cu) + "/" + std::to_string(s.total_cu) + std::to_string(s.output) + s.setup + std::to_string(s.modified) + s.eid +
-                s.ecc + std::to_string(static_cast<int>(m.streams_write)) + m.streams_code + std::to_string(m.may_change) + std::to_string(editing(m.settings, Editing::Multiplex)) + m.user);
+                s.ecc + (s.leveller ? *s.leveller : "-") + std::to_string(s.leveller_synwave) + std::to_string(s.leveller_loudnorm) +
+                std::to_string(static_cast<int>(m.streams_write)) + m.streams_code + std::to_string(m.may_change) + std::to_string(editing(m.settings, Editing::Multiplex)) + m.user);
             add(std::to_string(m.pin_mode) + std::to_string(s.switches.network) + (s.network ? net_literal(*s.network, true) : std::string()));
             const ChainNetworkView& chain = m.chain_network;
             add(std::to_string(chain.loaded) + std::to_string(chain.enabled) + std::to_string(chain.can_apply) + std::to_string(chain.takes_network) +
@@ -918,7 +919,7 @@ std::string Ui::page_key() const {
             }
             for (const StreamStation& station : s.stations) {
                 add(std::to_string(station.id) + station.name + station.on_air + station.title + std::to_string(station.enabled) +
-                    station.codec + std::to_string(station.bitrate) + std::to_string(station.protection) + station.external_encoder + station.encoder_in_use + station.tls);
+                    station.codec + std::to_string(station.bitrate) + std::to_string(station.protection) + station.external_encoder + station.encoder_in_use + station.tls + station.leveller + "," + station.leveller_in_use);
                 for (const StationAlarm& alarm : station.alarms) {
                     add(alarm.code + std::to_string(alarm.critical));
                 }

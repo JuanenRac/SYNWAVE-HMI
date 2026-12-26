@@ -227,6 +227,7 @@ public:
     void station_window(int id);
     void ensemble_window();
     void switches_window();
+    void leveller_window();
     void saved_window();
     // The network settings of the multiplex of the stations, or of the DAB chain, as a draft that starts from those in
     // use, and the windows of one destination and one encoder input of it (past the end adds one).
@@ -442,6 +443,8 @@ private:
     lv_obj_t* station_verify_ = nullptr;  // certificate check of the station; null when the service has no switch
     lv_obj_t* station_modes_ = nullptr;  // the channel mode, when the service takes one
     lv_obj_t* station_encoder_ = nullptr;  // the encoder, when the service offers a choice
+    lv_obj_t* station_leveller_ = nullptr;  // the loudness leveller, when the service has a choice
+    std::vector<std::string> leveller_list_;  // the lines of that choice after the first one
     std::vector<std::string> mode_list_;
     lv_obj_t* station_external_[3] = {nullptr, nullptr, nullptr};  // transport, address, port
     NetSettings net_draft_;     // what the network windows change before it is sent

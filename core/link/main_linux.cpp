@@ -241,6 +241,11 @@ int main(int argc, char** argv) {
         supervisor = std::make_unique<ChannelSupervisor>(channel);
     }
     LinkService service(source, *supervisor, &source);
+    if (parsed.config.send_settings) {
+        service.give_settings(parsed.config.panel);
+    }
+    std::string said_leds;
+    bool said_refused = false;
     int fd = -1;
     std::uint64_t retry_ms = 1000;  // 1 to 30 s, growing while the display does not answer
     while (g_stop == 0) {
@@ -268,6 +273,20 @@ int main(int argc, char** argv) {
             }
             if (service.linked(now_ms())) {
                 retry_ms = 1000;
+            }
+            if (service.settings_refused() != said_refused) {
+                said_refused = service.settings_refused();
+                if (said_refused) {
+                    std::fputs("synwave-hmi-link: the display refused the settings\n", stderr);
+                }
+            }
+            // the journal keeps what the front LEDs show, only when it changes
+            if (const std::optional<LedReport>& leds = service.leds()) {
+                const std::string now_shown = leds->driver ? leds->color + " brightness " + std::to_string(leds->brightness) : "no LED driver";
+                if (now_shown != said_leds) {
+                    said_leds = now_shown;
+                    std::fprintf(stderr, "synwave-hmi-link: front LEDs: %s\n", now_shown.c_str());
+                }
             }
             // A silent display: open the port again, each time after a longer wait.
             if (alive && !service.silent(now_ms())) {

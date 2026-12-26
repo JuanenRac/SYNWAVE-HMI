@@ -32,10 +32,35 @@ Little-endian, COBS encoded, frames separated by a `00` byte. Anything that does
 | `VIEW` | 8 | display to module | `{"view":"alarms","item":null}`: the list the open page shows; `none` when it shows none |
 | `PAGE_REQ` | 9 | display to module | `{"list":"alarms","offset":0,"limit":8}`; at most 20 rows |
 | `PAGE` | 10 | module to display | `list`, `offset`, `total` and `rows`, or `list` and `"error":"unavailable"` |
+| `CONFIG` | 11 | module to display, answered by the display | settings of the display; answer `{"version":1,"crc":N,"applied":true}` |
+| `LED_STATE` | 12 | display to module | `state`, `color`, `brightness`, `current_ma`, `driver`; every second, only when asked |
 
 The lists are `stations`, `inputs` and `alarms`, read from the server with the read-only token of the service; there is no list of users or of the audit. A row holds `id`, `title`, `text`, `state`, `chosen` and `level` (0, 1 warning, 2 bad). A `PAGE_REQ` without an answer in 2 s is shown as not available, never as an empty list; the display reads an open list again every 5 s. Both ends drop a message type they do not know.
 
 Other messages (measures, spectrum, login, firmware update, logs) are not defined yet: nothing is written to the equipment over this link but the request to mute.
+
+## Settings of the display and state of the LEDs
+
+The settings belong to the equipment, not to the display. `synwave-hmi-link` takes them from its configuration file and sends `CONFIG` right after `HELLO_ACK` and the state, for example:
+
+```json
+{"version":1,"crc":123,"led":{"enabled":true,"brightness":64,"max_current_ma":400,"report":true},"session_idle_s":300}
+```
+
+`crc` is the CRC-32C of the text `enabled;brightness;max_current_ma;report;session_idle_s` (booleans as 1 and 0, `session_idle_s` 0 when it is not sent). It names the set of settings, on top of the CRC of the frame. With another version, a value out of range or another CRC the display changes nothing and answers `applied: false`. Without an answer the service sends it again every second, five times at most: an older display drops it.
+
+| Key of `hmi-link.conf` | Factory value | Meaning |
+|---|---|---|
+| `panel.config` | 1 | 0: no settings are sent and no `LED_STATE` asked for |
+| `panel.session_idle_s` | 0 | lock time of the screen, 60 to 1800 s; 0 is not sent. The shorter of this and the one of the server applies |
+| `led.enabled`, `led.brightness`, `led.max_current_ma` | 1, 64, 400 | front LEDs; the current limit is never above 400 mA |
+| `led.report` | 1 | ask the display for `LED_STATE` |
+
+The display keeps the last settings while it is powered, also without a link. `LED_STATE` is what the display believes it shows: `state` (`standby`, `transmitting`, `rf_muted`, `alarm`, `unknown`), `color` (`white`, `silver`, `red`, `off`), the brightness applied, the estimated current and `driver`. The firmware has no LED strip driver yet, so a real display says `driver: false`, `color: off` and no current. `synwave-hmi-link` writes changes to its journal; comparing the current with a measurement of the carrier board is not done here.
+
+## The device name
+
+`core/link/99-synwave-hmi.rules` gives the display the name `/dev/synwave-hmi` by vendor, product and physical USB port. As shipped it matches no device: `python3 tools/make_udev_rule.py --out 99-synwave-hmi.rules` writes it with the port where the display is plugged in (or `--port` with the `ID_PATH` of `udevadm info`), and you copy it to `/etc/udev/rules.d/`. Not tried on a compute module.
 
 ## Rules
 

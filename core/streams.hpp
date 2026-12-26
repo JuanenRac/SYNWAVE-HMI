@@ -44,6 +44,8 @@ struct StreamStation {
     std::string external_encoder;  // "zmq|tcp|udp:ADDRESS:PORT" of an encoder of the user; empty: none
     std::string encoder;           // asked for: "synwave", "odr" or empty (the one of the service)
     std::string encoder_in_use;    // what codes it now; empty when the service does not say
+    std::string leveller;          // asked for: "synwave", "loudnorm" or empty (the one of the multiplex)
+    std::string leveller_in_use;   // what levels its loudness now; empty when the service does not say
     bool tls_verify = true;      // the certificate of its https addresses has to be good
     std::string tls;             // none, verified, address_only (HLS) or off; empty when the service does not say
     bool certificate_refused = false;  // of the stream under test
@@ -93,6 +95,9 @@ struct StreamsView {
     // how an external encoder can reach the multiplexer (zmq, tcp, udp); empty: the service takes none
     std::vector<std::string> external_inputs;
     std::vector<std::string> encoders;  // installed ones a station can ask for; empty: the service offers no choice
+    // the loudness leveller of the multiplex ("" the one of the service); nothing when the service has no choice
+    std::optional<std::string> leveller;
+    bool leveller_synwave = true, leveller_loudnorm = true;  // false: the service says it cannot run
     std::optional<NetSettings> network;  // of this multiplex; nothing when the service does not report it
     // where ETI and EDI go, as "name value"; empty when the service does not say
     std::vector<std::string> outputs;
@@ -120,6 +125,15 @@ struct StreamsView {
 inline std::string encoder_name(std::string_view kind) {
     if (kind == "synwave") return "SYNWAVE-ENCODER";
     if (kind == "odr") return "ODR-AudioEnc";
+    return std::string(kind);
+}
+
+constexpr const char* kLevellers[] = {"synwave", "loudnorm"};
+
+// The name of a loudness leveller in the language of the screen; an unknown one only as it came.
+inline std::string leveller_name(std::string_view kind, int language) {
+    if (kind == "synwave") return text(Text::lv_synwave, language);
+    if (kind == "loudnorm") return "FFmpeg loudnorm";
     return std::string(kind);
 }
 
@@ -165,6 +179,7 @@ inline Text station_alarm_text(std::string_view code) {
     if (code == "ZMQ_OFF") return Text::al_zmq_off;
     if (code == "PORT_TAKEN") return Text::al_port_taken;
     if (code == "CERTIFICATE") return Text::al_certificate;
+    if (code == "LEVELLER_FALLBACK") return Text::al_leveller;
     return Text::count;
 }
 
@@ -316,6 +331,13 @@ inline StreamsView parse_streams(std::string_view body) {
             }
         }
     }
+    if (const json::Value* general = detail::member(report, "leveller", Kind::String)) {
+        out.leveller = shown_text(general->text, 16);
+    }
+    if (const json::Value* can = detail::member(report, "levellers", Kind::Object)) {
+        out.leveller_synwave = detail::flag_of(can, "synwave") != Flag::No;
+        out.leveller_loudnorm = detail::flag_of(can, "loudnorm") != Flag::No;
+    }
     for (const json::Value& item : list->items) {
         if (out.stations.size() >= kMaxStations || item.kind != Kind::Object) {
             continue;
@@ -340,6 +362,8 @@ inline StreamsView parse_streams(std::string_view body) {
         station.external_encoder = shown_text(item.string_at("external_encoder"), 40);
         station.encoder = shown_text(item.string_at("encoder"), 16);
         station.encoder_in_use = shown_text(item.string_at("encoder_in_use"), 16);
+        station.leveller = shown_text(item.string_at("leveller"), 16);
+        station.leveller_in_use = shown_text(item.string_at("leveller_in_use"), 16);
         station.tls_verify = detail::flag_of(&item, "tls_verify") != Flag::No;
         station.tls = shown_text(item.string_at("tls"), 16);
         station.bitrate = detail::count_of(&item, "bitrate_kbps");

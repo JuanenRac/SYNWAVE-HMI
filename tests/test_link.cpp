@@ -556,6 +556,122 @@ int configuration() {
     return 0;
 }
 
+int settings_and_led_state() {
+    FakeSource source;
+    source.report = report("TX_ACTIVE", "ACTIVE");
+    FakeSupervisor supervisor;
+    std::uint64_t now = 0;
+
+    // Without settings to give, nothing of the sort travels.
+    {
+        LinkService service(source, supervisor);
+        PanelLink panel;
+        run(panel, service, now, 2500);
+        CHECK(panel.linked(now) && !panel.settings() && !service.leds() && !service.settings_applied());
+    }
+
+    PanelSettings wanted;
+    wanted.brightness = 32;
+    wanted.max_current_ma = 250;
+    wanted.session_idle_s = 120;
+    LinkService service(source, supervisor);
+    service.give_settings(wanted);
+    PanelLink panel;
+    run(panel, service, now, 2500);
+    CHECK(panel.settings() && *panel.settings() == wanted);
+    CHECK(service.settings_applied() && !service.settings_refused());
+    // no strip driver: the display says that nothing is lit, and the state it is showing
+    CHECK(service.leds() && !service.leds()->driver && service.leds()->color == "off" && service.leds()->state == "transmitting");
+
+    // with a driver: the figures of the strip, sent every second
+    LedSimulator strip;
+    LedConfig config;
+    config.brightness = wanted.brightness;
+    config.max_current_ma = wanted.max_current_ma;
+    LedController leds(strip, config);
+    leds.update(panel.led_state(now), static_cast<std::uint32_t>(now));
+    panel.set_leds(led_report_of(panel.led_state(now), config, leds.last_current_ma()));
+    run(panel, service, now, 1500);
+    CHECK(service.leds()->driver && service.leds()->color == "white" && service.leds()->brightness == 32);
+    CHECK(service.leds()->current_ma == leds.last_current_ma() && service.leds()->current_ma > 0);
+
+    // the link lost: the settings stay, and they are given again with the next greeting
+    run(panel, service, now, 5000, false);
+    CHECK(panel.settings() && panel.settings()->brightness == 32);
+    service.reset(now);
+    CHECK(!service.settings_applied() && !service.leds());
+    run(panel, service, now, 2500);
+    CHECK(service.settings_applied());
+
+    // a service that starts again while the display keeps its session gives them without a greeting
+    LinkService again(source, supervisor);
+    again.give_settings(wanted);
+    run(panel, again, now, 3000);
+    CHECK(again.settings_applied());
+
+    // LED_STATE is not asked for: none is sent
+    PanelSettings quiet = wanted;
+    quiet.led_report = false;
+    LinkService silent_leds(source, supervisor);
+    silent_leds.give_settings(quiet);
+    PanelLink other;
+    run(other, silent_leds, now, 3000);
+    CHECK(silent_leds.settings_applied() && !silent_leds.leds());
+
+    // an older display drops CONFIG: it is offered a few times and then no more
+    LinkService old(source, supervisor);
+    old.give_settings(wanted);
+    int offered = 0;
+    for (const Frame& frame : read(old.receive(frame_bytes(MessageType::Hello, 0, ""), 0))) {
+        offered += frame.type == MessageType::Config ? 1 : 0;
+    }
+    for (std::uint64_t at = 1000; at <= 20000; at += 1000) {
+        old.receive(frame_bytes(MessageType::Ping, 0, ""), at);
+        for (const Frame& frame : read(old.tick(at))) {
+            offered += frame.type == MessageType::Config ? 1 : 0;
+        }
+    }
+    CHECK(offered == kSettingsTries);
+    return 0;
+}
+
+int settings_that_are_refused() {
+    PanelSettings wanted;
+    wanted.session_idle_s = 300;
+    const std::string good = config_json(wanted);
+    CHECK(parse_config(good) && *parse_config(good) == wanted);
+    CHECK(parse_config(config_json(PanelSettings())) && parse_config(config_json(PanelSettings()))->session_idle_s == 0);
+    // another version, a value out of range, a value that does not match the CRC, or nothing at all
+    const auto changed = [&good](const std::string& from, const std::string& to) {
+        std::string out = good;
+        out.replace(out.find(from), from.size(), to);
+        return out;
+    };
+    for (const std::string& bad : {changed("\"version\":1", "\"version\":2"), changed("\"max_current_ma\":400", "\"max_current_ma\":401"),
+                                   changed("\"brightness\":64", "\"brightness\":65"), changed("\"session_idle_s\":300", "\"session_idle_s\":5"),
+                                   changed("\"enabled\":true", "\"enabled\":1"), std::string("{}"), std::string("")}) {
+        CHECK(!parse_config(bad));
+    }
+    PanelLink panel;
+    panel.receive(frame_bytes(MessageType::HelloAck, 0, "{\"protocol\":1}"), 10);
+    panel.receive(frame_bytes(MessageType::Config, 0, changed("\"brightness\":64", "\"brightness\":65")), 10);
+    CHECK(!panel.settings());
+    bool refused = false;
+    for (const Frame& frame : read(panel.tick(20))) {
+        refused = refused || (frame.type == MessageType::Config && frame.payload.find("\"applied\":false") != std::string::npos);
+    }
+    CHECK(refused);
+
+    const LinkConfigResult r = parse_link_config("panel.session_idle_s=600\nled.enabled=0\nled.brightness=20\nled.max_current_ma=100\nled.report=0\n");
+    CHECK(r.rejected == 0 && r.config.send_settings && r.config.panel.session_idle_s == 600 && !r.config.panel.led_enabled);
+    CHECK(r.config.panel.brightness == 20 && r.config.panel.max_current_ma == 100 && !r.config.panel.led_report);
+    CHECK(!parse_link_config("panel.config=0\n").config.send_settings);
+    const LinkConfigResult bad = parse_link_config("panel.session_idle_s=30\nled.max_current_ma=401\nled.max_current_ma=0\nled.brightness=256\n");
+    CHECK(bad.rejected == 4 && bad.config.panel == PanelSettings());
+    CHECK(!parse_led_state("{\"state\":\"standby\"}"));
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -570,7 +686,9 @@ int main(int argc, char** argv) {
                           {"state_from_the_server", state_from_the_server}, {"configuration", configuration},
                           {"firmware_loop_follows_the_server", firmware_loop_follows_the_server},
                           {"supervisor_interface", supervisor_interface},
-                          {"lists_over_usb", lists_over_usb}};
+                          {"lists_over_usb", lists_over_usb},
+                          {"settings_and_led_state", settings_and_led_state},
+                          {"settings_that_are_refused", settings_that_are_refused}};
     const std::string wanted = argc > 1 ? argv[1] : "";
     int ran = 0;
     for (const Case& c : cases) {

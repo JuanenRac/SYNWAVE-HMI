@@ -211,6 +211,11 @@ void Ui::build_streams() {
     if (s.network) {
         network_summary(head, *s.network);
     }
+    if (s.leveller) {
+        const std::string general = s.leveller->empty() ? std::string(tr(as_int(Text::enc_general)))
+                                                        : leveller_name(*s.leveller, model_.settings.language);
+        label(head, std::string(tr(as_int(Text::lv_title))) + ": " + general, 0, colors.muted);
+    }
     label(head, tr(as_int(Text::stream_software)), 0, colors.muted);
     if (write) {
         // what the server has turned off is not offered; stopping is never refused
@@ -222,6 +227,9 @@ void Ui::build_streams() {
         action(orders, tr(as_int(Text::mx_functions)), [this] { switches_window(); }, false);
         if (on.edit) {
             action(orders, tr(as_int(Text::mx_add)), [this] { station_window(-1); }, true);
+        }
+        if (on.edit && s.leveller) {
+            action(orders, tr(as_int(Text::lv_title)), [this] { leveller_window(); }, false);
         }
         if (on.ensemble) {
             action(orders, tr(as_int(Text::mx_edit_name)), [this] { ensemble_window(); }, false);
@@ -288,6 +296,9 @@ void Ui::build_streams() {
         // an external encoder is neither heard nor metered here: where it is listened for, instead
         if (!station.encoder_in_use.empty() && station.external_encoder.empty() && station.encoder_in_use != "none") {
             label(box, std::string(tr(as_int(Text::enc_now))) + ": " + encoder_name(station.encoder_in_use), 0, colors.muted);
+        }
+        if (!station.leveller_in_use.empty()) {
+            label(box, std::string(tr(as_int(Text::lv_now))) + ": " + leveller_name(station.leveller_in_use, model_.settings.language), 0, colors.muted);
         }
         const ExternalEncoder external = parse_external(station.external_encoder);
         if (external.kind.empty()) {
@@ -530,6 +541,26 @@ void Ui::station_window(int id) {
         lv_obj_set_pos(lv_obj_get_child(body, lv_obj_get_index(station_encoder_) - 1), 4, 356 + lower);
         lower += 56;
     }
+    station_leveller_ = nullptr;
+    leveller_list_.clear();
+    if (s.leveller) {
+        // the levellers that can run, and the one asked for if it cannot; the first line leaves it to the general one
+        std::string names = words(Text::lv_general);
+        int picked = 0;
+        for (const char* kind : kLevellers) {
+            const bool can = std::string_view(kind) == "synwave" ? s.leveller_synwave : s.leveller_loudnorm;
+            if (!can && start.leveller != kind) {
+                continue;
+            }
+            leveller_list_.emplace_back(kind);
+            names += "\n" + leveller_name(kind, model_.settings.language);
+            picked = start.leveller == kind ? static_cast<int>(leveller_list_.size()) : picked;
+        }
+        station_leveller_ = editor_choice(body, 0, words(Text::lv_title), names, picked);
+        lv_obj_set_pos(station_leveller_, 174, 344 + lower);
+        lv_obj_set_pos(lv_obj_get_child(body, lv_obj_get_index(station_leveller_) - 1), 4, 356 + lower);
+        lower += 56;
+    }
     station_verify_ = nullptr;
     if (s.tls_switch) {
         const Palette& shades = theme(model_.settings.theme);
@@ -701,6 +732,13 @@ void Ui::submit_station() {
             put("encoder", json::quote(asked));
         }
     }
+    if (station_leveller_ != nullptr) {
+        const std::size_t picked = lv_dropdown_get_selected(station_leveller_);
+        const std::string asked = picked > 0 && picked <= leveller_list_.size() ? leveller_list_[picked - 1] : std::string();
+        if (adding ? !asked.empty() : asked != was.leveller) {
+            put("leveller", json::quote(asked));
+        }
+    }
     if (adding || bitrate != was.bitrate) {
         put("bitrate_kbps", std::to_string(bitrate));
     }
@@ -746,6 +784,37 @@ void Ui::switches_window() {
         lv_obj_set_size(key, 484, 56);
         lv_obj_set_pos(key, cell % 2 == 0 ? 4 : 496, 64 + cell / 2 * 66);
         ++cell;
+    }
+}
+
+// The loudness leveller of the whole multiplex; a station can still ask for its own.
+void Ui::leveller_window() {
+    const Palette& colors = theme(model_.settings.theme);
+    const StreamsView& s = model_.streams;
+    if (!s.leveller) {
+        return;
+    }
+    lv_obj_t* body = editor_window(tr(as_int(Text::lv_title)), {});
+    int row_at = 0;
+    for (const char* kind : {"", "synwave", "loudnorm"}) {
+        const std::string name = kind;
+        const bool can = name.empty() || (name == "synwave" ? s.leveller_synwave : s.leveller_loudnorm);
+        const bool chosen = *s.leveller == name;
+        std::string words = name.empty() ? std::string(tr(as_int(Text::enc_general))) : leveller_name(name, model_.settings.language);
+        if (!can) {
+            words += std::string(" (") + tr(as_int(Text::lv_missing)) + ")";
+        }
+        lv_obj_t* key = button(body, words, [this, name] {
+            stations_order("/api/stations/leveller", "{\"leveller\":" + json::quote(name) + "}", Text::mx_q_apply);
+        }, chosen ? colors.accent : colors.surface, chosen ? colors.on_accent : colors.text);
+        lv_obj_set_style_border_color(key, lv_color_hex(colors.accent), 0);
+        lv_obj_set_style_border_width(key, 2, 0);
+        lv_obj_set_size(key, 640, 56);
+        lv_obj_set_pos(key, 4, 4 + row_at * 66);
+        if (!can) {
+            lv_obj_add_state(key, LV_STATE_DISABLED);
+        }
+        ++row_at;
     }
 }
 

@@ -15,6 +15,12 @@ else()
 endif()
 
 enable_testing()
+
+# The tool that ties the udev rule of the display to its USB port.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME test_udev_rule COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/test_udev_rule.py")
+endif()
 add_executable(test_freshness test_freshness.cpp)
 target_include_directories(test_freshness PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_freshness COMMAND test_freshness)
@@ -57,7 +63,9 @@ foreach(link_case IN ITEMS
     configuration
     firmware_loop_follows_the_server
     supervisor_interface
-    lists_over_usb)
+    lists_over_usb
+    settings_and_led_state
+    settings_that_are_refused)
   add_test(NAME test_link_${link_case} COMMAND test_link ${link_case})
 endforeach()
 
