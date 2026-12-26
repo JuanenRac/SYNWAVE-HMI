@@ -583,7 +583,7 @@ void Ui::build_signal() {
     lv_obj_set_size(processing, 160, 70);
     lv_obj_set_style_border_width(processing, 3, 0);
     lv_obj_set_style_border_color(processing, lv_color_hex(colors.accent), 0);
-    lv_obj_t* listening = button(board, tr(as_int(Text::nav_audio)), [this] { show(Page::Audio); }, colors.surface, colors.text);
+    lv_obj_t* listening = button(board, tr(as_int(Text::nav_listen)), [this] { show(Page::Audio); }, colors.surface, colors.text);
     lv_obj_set_pos(listening, 704, 340);
     lv_obj_set_size(listening, 160, 70);
     lv_obj_set_style_border_width(listening, 3, 0);

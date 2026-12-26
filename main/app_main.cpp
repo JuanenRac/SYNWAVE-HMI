@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "audio_out.h"
 #include "board.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
