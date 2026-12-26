@@ -20,6 +20,7 @@
 #include "ews.hpp"
 #include "extras.hpp"
 #include "preflight.hpp"
+#include "audio_view.hpp"
 #include "processor_view.hpp"
 #include "led_effects.hpp"
 #include "link_reason.hpp"
@@ -79,6 +80,8 @@ struct Snapshot {
     ProcessorView processor;      // while the audio processor page is open
     int processor_write = 0;      // of the last change of it
     std::string processor_code;
+    AudioView audio;              // while the listen and meters page is open
+    bool audio_offered = false;   // the computer on the cable passes sound
     ProgramsView programs;        // while the system page is open
     StreamsView streams;    // while the streaming tab or the alarms page is open
     int streams_write = 0;  // of the last order that changes the multiplex: as write
@@ -140,6 +143,10 @@ void processor_unit(const std::string& unit);
 void processor(const std::string& path, const std::string& body);
 // A change of the clock of the computer: the JSON of what changes.
 void clock(const std::string& parameters);
+// The source of the audio path whose levels are read.
+void audio_source(const std::string& source);
+// The authorization of the person signed in, or empty.
+std::string bearer();
 // The list the open page shows, from which row; ListKind::None closes it.
 void open_list(ListKind kind, std::size_t offset);
 // Which source feeds a station; called only once a person confirmed it. The server checks who asks.

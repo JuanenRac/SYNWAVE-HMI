@@ -383,6 +383,8 @@ void Ui::ask(Question question) {
         case Question::EwsStart: words = Text::ews_q_launch; break;
         case Question::EwsStop: words = Text::ews_q_end; break;
         case Question::EwsAllow: words = Text::ews_q_allow; break;
+        case Question::CardImport: words = Text::card_q_import; break;
+        case Question::CardPasswords: words = Text::card_q_passwords; break;
         case Question::Phones: break;  // its own words, below
         case Question::Clock: break;   // asked for by its code only
         case Question::Write:
@@ -470,6 +472,17 @@ void Ui::ask(Question question) {
                         actions_.set_ews(true);
                     }
                     break;
+                case Question::CardImport:
+                    if (actions_.card_import) {
+                        actions_.card_import(card_passphrase_);
+                    }
+                    card_passphrase_.clear();
+                    break;
+                case Question::CardPasswords:
+                    if (actions_.set_card_passwords) {
+                        actions_.set_card_passwords(true);
+                    }
+                    break;
                 case Question::Edit:
                     if (actions_.edit) {
                         actions_.edit(pending_change_);
@@ -546,6 +559,7 @@ int Ui::watched() const {
         case Page::Level: return 11;
         case Page::Outputs: return 13;
         case Page::Processor: return 16;
+        case Page::Audio: return 17;
         case Page::Stations: return streams_tab_ ? 8 : 0;
         case Page::System: return 14;
         default: return 0;
@@ -821,7 +835,7 @@ void Ui::show_link() {
     const int taken = 12 + kClock + 14 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
     lv_obj_align(link_button_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
     const Model& m = model_;
-    if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get(), &m.processor)) {
+    if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get(), &m.processor, &m.audio)) {
         lv_obj_remove_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
@@ -847,6 +861,9 @@ std::string Ui::page_key() const {
     switch (page_) {
         case Page::Processor:
             add(processor_key());
+            break;
+        case Page::Audio:
+            add(audio_key());
             break;
         case Page::Signal:
             add(shape_of(m.profile.get()) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
@@ -907,6 +924,8 @@ std::string Ui::page_key() const {
                 add(std::to_string(editing(m.settings, static_cast<Editing>(i))));
             }
             add(std::to_string(m.code_set) + std::to_string(m.settings.ews_screen) + std::to_string(m.settings.menu_all));
+            add(std::to_string(m.settings.card_enabled) + std::to_string(m.settings.card_passwords) + std::to_string(m.card.serial) +
+                std::to_string(m.card.busy));
             break;
         case Page::Rds:
         case Page::Level: {
@@ -1133,6 +1152,7 @@ void Ui::update(const Model& model) {
     show_link();
     sample_trend();
     offer_setup();
+    card_changed();
     // never under a person who is typing
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
     refresh_live();
@@ -1165,9 +1185,14 @@ void Ui::build_page() {
     free_handlers(handlers_);
     live_.clear();
     lv_obj_clean(content_);
+    // the sound is heard only on its page: leaving it stops it
+    if (page_ != Page::Audio && !model_.listen.source.empty() && actions_.listen) {
+        actions_.listen("", "");
+    }
     url_field_ = nullptr;
     token_field_ = nullptr;
     http_switch_ = nullptr;
+    card_pass_ = nullptr;
     if (keyboard_ != nullptr) {
         lv_obj_add_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_height(content_, BOARD_H - kBar);
@@ -1187,6 +1212,7 @@ void Ui::build_page() {
         case Page::Config: build_config(); break;
         case Page::Outputs: build_outputs(); break;
         case Page::Processor: build_processor(); break;
+        case Page::Audio: build_audio(); break;
         case Page::Alarms: build_alarms(); break;
         case Page::Network: build_network(); break;
         case Page::System: build_system(); break;
@@ -1251,8 +1277,9 @@ void Ui::build_wifi() {
     const std::string saved = model_.settings.wifi_ssid.empty() ? std::string(tr(as_int(Text::wifi_none)))
                                                                 : model_.settings.wifi_ssid;
     label(content_, "Wi-Fi: " + saved + (model_.wifi_address.empty() ? "" : "  -  " + model_.wifi_address), 1, colors.text);
-    label(content_, std::string(tr(as_int(Text::cable))) + ": " + (model_.cable_text.empty() ? "-" : model_.cable_text), 0,
-          colors.muted);
+    if (!model_.cable_text.empty()) {  // a build with the cable network (CONFIG_SYNWAVE_ETHERNET, off as shipped)
+        label(content_, std::string(tr(as_int(Text::cable))) + ": " + model_.cable_text, 0, colors.muted);
+    }
     lv_obj_t* actions = row(content_);
     button(actions, tr(as_int(model_.scanning ? Text::wifi_searching : Text::wifi_search)), [this] { actions_.scan(); },
            colors.accent, colors.on_accent);
@@ -1471,6 +1498,7 @@ void Ui::build_settings() {
     lv_obj_set_style_bg_color(slider, lv_color_hex(colors.accent), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(slider, lv_color_hex(colors.accent), LV_PART_KNOB);
     bind(slider, LV_EVENT_RELEASED, [this](lv_obj_t* object) { actions_.set_brightness(static_cast<int>(lv_slider_get_value(object))); });
+    build_card();
 }
 
 void Ui::build_update() {

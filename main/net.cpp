@@ -91,6 +91,7 @@ ReceptionView g_reception;
 CalibrationView g_calibration;
 ProgramsView g_programs;
 int g_rds_profile = 3;                // shown until the server says otherwise
+bool g_profile_kept = false;          // the server did not take the profile chosen here: it holds until another one is chosen
 std::optional<int> g_profile_order;  // waiting
 EwsView g_ews;
 std::optional<bool> g_ews_order;  // start or end, waiting
@@ -103,6 +104,8 @@ std::optional<std::string> g_clock_order;  // the parameters of a change, waitin
 int g_clock_write = 0;
 ProcessorView g_processor;
 std::string g_processor_unit = "fm:1";
+AudioView g_audio;
+std::string g_audio_source;
 std::optional<std::pair<std::string, std::string>> g_processor_order;  // path and body, waiting
 int g_processor_write = 0;
 std::string g_processor_code;
@@ -530,7 +533,7 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
             }
             const int profile = parse_rds_profile(ask(as_person(s, session), kPreferencesPath, nullptr, 200));
             const std::lock_guard<std::mutex> lock(g_lock);
-            if (generation == g_generation && profile >= 0 && !g_profile_order) {
+            if (generation == g_generation && profile >= 0 && !g_profile_order && !g_profile_kept) {
                 g_rds_profile = profile;
             }
         }
@@ -565,6 +568,14 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         if (generation == g_generation) {
             view.frame = std::move(g_processor.frame);  // the meters are read on their own
             g_processor = std::move(view);
+        }
+    } else if (watched == 17) {
+        AudioView view = parse_audio(ask(s, "/api/audio", nullptr, 200));
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            view.metered = std::move(g_audio.metered);  // the levels are read on their own
+            view.levels = std::move(g_audio.levels);
+            g_audio = std::move(view);
         }
     } else if (watched == 14) {
         ProgramsView programs = parse_programs(ask(s, "/api/mux-status", nullptr, 200));
@@ -833,7 +844,10 @@ void run(void*) {
         }
         if (profile && !actor.empty()) {
             const std::string body = rds_profile_command(new_command_id(), actor, server_time, *profile);
-            ask(writer, kPreferencesPath, &body, 0);  // a preference: refused or not, the screen keeps the choice
+            // a preference: refused (a server without this profile) or not, the screen keeps the choice
+            const bool taken = parse_refusal(ask(writer, kPreferencesPath, &body, 0)).done;
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation && !g_profile_order) g_profile_kept = !taken;
             continue;
         }
         std::optional<std::string> timing;  // of the clock
@@ -980,6 +994,21 @@ void run(void*) {
                 const std::lock_guard<std::mutex> lock(g_lock);
                 if (generation == g_generation) {
                     g_processor.frame = std::move(frame);
+                }
+            }
+            if (watched == 17 && asked - processor_at >= kProcessorMeterMs) {
+                processor_at = asked;
+                std::string source;
+                {
+                    const std::lock_guard<std::mutex> lock(g_lock);
+                    source = g_audio_source;
+                }
+                if (!source.empty()) {
+                    const std::string body = ask(s, ("/api/audio/meters?source=" + source).c_str(), nullptr, 200);
+                    const std::lock_guard<std::mutex> lock(g_lock);
+                    if (generation == g_generation) {
+                        apply_audio_meters(body, g_audio);
+                    }
                 }
             }
             if (watched == 8 && meters && asked - levels_at >= kLevelsMs) {
@@ -1287,6 +1316,7 @@ void forget_locked() {
     g_calibration = CalibrationView();
     g_programs = ProgramsView();
     g_rds_profile = 3;
+    g_profile_kept = false;
     g_profile_order.reset();
     g_ews = EwsView();
     g_ews_order.reset();
@@ -1298,6 +1328,7 @@ void forget_locked() {
     g_clock_order.reset();
     g_clock_write = 0;
     g_processor = ProcessorView();
+    g_audio = AudioView();
     g_processor_order.reset();
     g_processor_write = 0;
     g_processor_code.clear();
@@ -1403,9 +1434,10 @@ void ews(bool start) {
 
 void rds_profile(int profile) {
     const std::lock_guard<std::mutex> lock(g_lock);
-    if (profile >= 0 && profile <= 3) {
+    if (profile >= 0 && profile < kRdsProfileCount) {
         g_rds_profile = profile;
         g_profile_order = profile;
+        g_profile_kept = true;  // until the server has answered
     }
 }
 
@@ -1506,6 +1538,20 @@ void renew_holdover() {
     g_renew_note = RenewNote::None;
 }
 
+void audio_source(const std::string& source) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_audio_source != source) {
+        g_audio_source = source;
+        g_audio.metered.clear();
+        g_audio.levels.clear();
+    }
+}
+
+std::string bearer() {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    return g_session.token.empty() ? std::string() : "Bearer " + g_session.token;
+}
+
 void watch(int what) {
     if (g_watch.exchange(what) != what) {
         const std::lock_guard<std::mutex> lock(g_lock);
@@ -1571,6 +1617,7 @@ Snapshot snapshot(std::uint64_t now) {
         out.why_detail = link_detail(out.why, g_settings, facts);
     }
     out.mute = g_mute;
+    out.audio_offered = g_settings.source == Source::Usb && g_api.now().linked && g_api.now().audio;
     out.may_mute = can_ask(g_settings) && g_identity.may_mute;
     out.audit_only = can_ask(g_settings) && g_identity.audit_only();
     out.may_configure = can_ask(g_settings) && g_identity.may_configure;
@@ -1637,6 +1684,7 @@ Snapshot snapshot(std::uint64_t now) {
         out.clock = g_clock;
         out.zones = g_zones;
         out.clock_write = g_clock_write;
+        out.audio = g_audio;
         out.processor = g_processor;
         out.processor_write = g_processor_write;
         out.processor_code = g_processor_code;

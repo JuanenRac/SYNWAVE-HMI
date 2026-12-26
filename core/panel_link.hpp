@@ -213,6 +213,7 @@ private:
             offer.api = on("api");
             offer.token = on("token");
             offer.live = on("live");
+            offer.audio = on("audio");
         }
         return offer;
     }
