@@ -509,6 +509,11 @@ private:
     lv_obj_t* toggle(lv_obj_t* parent, const std::string& text, bool on, std::function<void(bool)> action);
     lv_obj_t* field(lv_obj_t* parent, const std::string& value, bool secret, std::size_t limit);
     void bind(lv_obj_t* object, lv_event_code_t code, std::function<void(lv_obj_t*)> handler);
+    void sign(lv_obj_t* button, const char* symbol, bool alone);
+    static void on_sign(lv_event_t* event);
+    void show_tip(lv_obj_t* button);
+    void hide_tip();
+    lv_obj_t* tip_ = nullptr;  // the words of the sign a finger is held on
     void keyboard_for(lv_obj_t* textarea);
     // The button that shows and hides what a secret field holds.
     lv_obj_t* eye(lv_obj_t* parent, lv_obj_t* textarea);

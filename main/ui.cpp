@@ -72,6 +72,68 @@ std::pair<Text, std::uint32_t> state_of(EquipmentState state, const Palette& col
     return {Text::st_unknown, colors.muted};
 }
 
+// Set while a finger held on a sign has not left it.
+constexpr lv_obj_flag_t kHeld = LV_OBJ_FLAG_USER_1;
+
+// The words that have a sign, on whatever button they are. Alone: everyday actions whose sign says enough. With the
+// words: what stops, restarts, removes something kept, changes what goes on air, or whose sign alone would not be clear.
+struct Sign {
+    Text words;
+    const char* symbol;
+    bool alone;
+};
+constexpr Sign kSigns[] = {
+    {Text::cancel, LV_SYMBOL_CLOSE, true},
+    {Text::save, LV_SYMBOL_SAVE, true},
+    {Text::cfg_edit, LV_SYMBOL_EDIT, true},
+    {Text::mx_edit, LV_SYMBOL_EDIT, true},
+    {Text::ed_add, LV_SYMBOL_PLUS, true},
+    {Text::ed_delete, LV_SYMBOL_TRASH, true},
+    {Text::mx_remove, LV_SYMBOL_TRASH, true},
+    {Text::ed_turn_on, LV_SYMBOL_PLAY, true},
+    {Text::ed_turn_off, LV_SYMBOL_PAUSE, true},
+    {Text::list_prev, LV_SYMBOL_LEFT, true},
+    {Text::list_next, LV_SYMBOL_RIGHT, true},
+    {Text::setup_back, LV_SYMBOL_LEFT, true},
+    {Text::upd_check, LV_SYMBOL_REFRESH, true},
+    {Text::wifi_search, LV_SYMBOL_REFRESH, true},
+    {Text::yes, LV_SYMBOL_OK, false},
+    {Text::mx_check, LV_SYMBOL_OK, false},
+    {Text::mx_new, LV_SYMBOL_PLUS, false},
+    {Text::mx_save_as, LV_SYMBOL_SAVE, false},
+    {Text::dn_add_input, LV_SYMBOL_PLUS, false},
+    {Text::dn_add_dest, LV_SYMBOL_PLUS, false},
+    {Text::wifi_connect, LV_SYMBOL_WIFI, false},
+    {Text::wifi_forget, LV_SYMBOL_TRASH, false},
+    {Text::restart, LV_SYMBOL_REFRESH, false},
+    {Text::reset, LV_SYMBOL_WARNING, false},
+    {Text::upd_install, LV_SYMBOL_DOWNLOAD, false},
+    {Text::upd_receive, LV_SYMBOL_UPLOAD, false},
+    {Text::card_export, LV_SYMBOL_SAVE, false},
+    {Text::card_import, LV_SYMBOL_UPLOAD, false},
+    {Text::card_apply, LV_SYMBOL_OK, false},
+    {Text::ack_btn, LV_SYMBOL_OK, false},
+    {Text::clear_btn, LV_SYMBOL_TRASH, false},
+    {Text::cfg_rollback, LV_SYMBOL_LOOP, false},
+    {Text::tn_apply, LV_SYMBOL_OK, false},
+    {Text::tn_undo, LV_SYMBOL_LOOP, false},
+    {Text::ed_cancel_override, LV_SYMBOL_CLOSE, false},
+    {Text::ews_launch, LV_SYMBOL_WARNING, false},
+    {Text::ews_end, LV_SYMBOL_STOP, false},
+};
+
+// A shape of its own for each state, so that it is not told by the colour alone.
+const char* state_symbol(EquipmentState state) {
+    switch (state) {
+        case EquipmentState::Standby: return LV_SYMBOL_PAUSE;
+        case EquipmentState::Transmitting: return LV_SYMBOL_GPS;
+        case EquipmentState::RfMuted: return LV_SYMBOL_MUTE;
+        case EquipmentState::Alarm: return LV_SYMBOL_BELL;
+        case EquipmentState::Unknown: break;
+    }
+    return LV_SYMBOL_MINUS;
+}
+
 void free_handlers(std::vector<std::function<void(lv_obj_t*)>*>& handlers) {
     for (auto* handler : handlers) {
         delete handler;
@@ -124,8 +186,90 @@ lv_obj_t* Ui::button(lv_obj_t* parent, const std::string& value, std::function<v
     lv_obj_set_style_pad_hor(object, 18, 0);
     lv_obj_set_style_pad_ver(object, 12, 0);
     lv_obj_center(label(object, value, 1, ink));
-    bind(object, LV_EVENT_CLICKED, [action = std::move(action)](lv_obj_t*) { action(); });
+    // a press held to read the words of a sign is not an order
+    bind(object, LV_EVENT_CLICKED, [action = std::move(action)](lv_obj_t* target) {
+        if (lv_obj_has_flag(target, kHeld)) {
+            lv_obj_remove_flag(target, kHeld);
+            return;
+        }
+        action();
+    });
+    for (const Sign& one : kSigns) {
+        if (value == tr(as_int(one.words))) {
+            sign(object, one.symbol, one.alone);
+            break;
+        }
+    }
     return object;
+}
+
+// Puts a sign on a button made with words. Alone, the words are hidden and a finger held on the button shows them;
+// otherwise the sign stands before them. The words stay the first child, where the callers look for them.
+void Ui::sign(lv_obj_t* object, const char* symbol, bool alone) {
+    lv_obj_t* words = lv_obj_get_child(object, 0);
+    const std::uint32_t ink = lv_color_to_u32(lv_obj_get_style_text_color(words, LV_PART_MAIN)) & 0xFFFFFF;
+    lv_obj_t* icon = lv_label_create(object);
+    lv_label_set_text(icon, symbol);
+    lv_obj_set_style_text_font(icon, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(icon, lv_color_hex(ink), 0);
+    lv_obj_center(icon);
+    if (!alone) {
+        lv_obj_set_flex_flow(object, LV_FLEX_FLOW_ROW_REVERSE);
+        lv_obj_set_flex_align(object, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(object, 12, 0);
+        return;
+    }
+    lv_obj_add_flag(words, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_min_width(object, 72, 0);
+    lv_obj_set_style_min_height(object, 48, 0);
+    // not through bind(): the handlers of a page are freed before its buttons are deleted, and these also run then
+    lv_obj_add_event_cb(object, &Ui::on_sign, LV_EVENT_ALL, this);
+}
+
+void Ui::on_sign(lv_event_t* event) {
+    Ui* ui = static_cast<Ui*>(lv_event_get_user_data(event));
+    lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_target(event));
+    switch (lv_event_get_code(event)) {
+        case LV_EVENT_PRESSED: lv_obj_remove_flag(target, kHeld); break;
+        case LV_EVENT_LONG_PRESSED:
+            lv_obj_add_flag(target, kHeld);
+            ui->show_tip(target);
+            break;
+        case LV_EVENT_RELEASED:
+        case LV_EVENT_PRESS_LOST:
+        case LV_EVENT_DELETE: ui->hide_tip(); break;
+        default: break;
+    }
+}
+
+// The words of a sign, over it and inside the screen.
+void Ui::show_tip(lv_obj_t* object) {
+    hide_tip();
+    const Palette& colors = theme(model_.settings.theme);
+    tip_ = label(lv_layer_top(), lv_label_get_text(lv_obj_get_child(object, 0)), 1, colors.text);
+    lv_obj_set_style_bg_color(tip_, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_bg_opa(tip_, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(tip_, 2, 0);
+    lv_obj_set_style_border_color(tip_, lv_color_hex(colors.accent), 0);
+    lv_obj_set_style_radius(tip_, 8, 0);
+    lv_obj_set_style_pad_all(tip_, 10, 0);
+    lv_obj_update_layout(object);
+    lv_obj_update_layout(tip_);
+    lv_area_t at;
+    lv_obj_get_coords(object, &at);
+    const std::int32_t width = lv_obj_get_width(tip_);
+    const std::int32_t height = lv_obj_get_height(tip_);
+    std::int32_t x = (at.x1 + at.x2 - width) / 2;
+    x = x < 4 ? 4 : (x + width > BOARD_W - 4 ? BOARD_W - 4 - width : x);
+    const std::int32_t above = at.y1 - height - 6;
+    lv_obj_set_pos(tip_, x, above < 4 ? at.y2 + 6 : above);
+}
+
+void Ui::hide_tip() {
+    if (tip_ != nullptr) {
+        lv_obj_delete_async(tip_);
+        tip_ = nullptr;
+    }
 }
 
 lv_obj_t* Ui::row(lv_obj_t* parent) {
@@ -656,11 +800,9 @@ void Ui::rebuild() {
     lv_obj_set_flex_align(state_chip_, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_remove_flag(state_chip_, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_align(state_chip_, LV_ALIGN_LEFT_MID, after + 14, 0);
-    state_dot_ = lv_obj_create(state_chip_);
-    plain(state_dot_);
-    lv_obj_set_size(state_dot_, 12, 12);
-    lv_obj_set_style_radius(state_dot_, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(state_dot_, LV_OPA_COVER, 0);
+    state_dot_ = lv_label_create(state_chip_);
+    lv_label_set_text(state_dot_, LV_SYMBOL_MINUS);
+    lv_obj_set_style_text_font(state_dot_, &lv_font_montserrat_14, 0);
     state_label_ = label(state_chip_, "", 0, colors.text);
     // the link to the data is an icon in the colour of how it is; touching it opens the page that says it in words
     link_button_ = button(
@@ -822,7 +964,8 @@ void Ui::show_link() {
     lv_obj_set_style_border_color(mute_bar_, lv_color_hex(silenced || model_.mute == NetMute::Pending ? colors.warning : colors.accent), 0);
     const auto state = state_of(model_.state, colors);
     lv_label_set_text(state_label_, tr(as_int(state.first)));
-    lv_obj_set_style_bg_color(state_dot_, lv_color_hex(state.second), 0);
+    lv_label_set_text(state_dot_, state_symbol(model_.state));
+    lv_obj_set_style_text_color(state_dot_, lv_color_hex(state.second), 0);
     lv_obj_set_style_border_color(state_chip_, lv_color_hex(state.second), 0);
     // without permission to stop there is no button for it here; the transmitter page says so
     if (model_.can_stop) {
