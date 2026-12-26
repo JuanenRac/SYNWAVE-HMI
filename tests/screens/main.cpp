@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "catalog_data.hpp"
+#include "audio_sample.hpp"
 #include "processor_sample.hpp"
 #include "rf_sample.hpp"
 #include "editing.hpp"
@@ -306,6 +307,28 @@ void draw_processor(Ui& ui, const Model& base, const std::string& out, const std
     ui.show(Page::Processor);
     ui.update(dab);
     save(out, head + "processor-dab");
+    ui.show(Page::Status);
+}
+
+// The listen and meters page, with SIMULATED answers (audio_sample.hpp).
+void draw_audio(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.audio = parse_audio(audio_sample::view());
+    apply_audio_meters(audio_sample::meters(), m.audio);
+    m.audio_offered = true;
+    if (!m.audio.loaded || m.audio.levels.empty()) {
+        std::fprintf(stderr, "the sample of the audio points does not parse\n");
+        ++g_failures;
+    }
+    ui.show(Page::Audio);
+    ui.update(m);
+    save(out, head + "audio");
+    m.listen.source = "station:1";
+    m.listen.point = "stream";
+    m.listen.sounding = true;
+    ui.update(m);
+    lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+    save(out, head + "audio-listening");
     ui.show(Page::Status);
 }
 
@@ -693,6 +716,7 @@ void check_menu(Ui& ui, const Model& base, int purpose, int modes, bool all) {
 void check_notice(Ui& ui, const Model& base) {
     Model real = base;
     real.processor.simulated = false;
+    real.audio = AudioView();
     real.detail.simulated = false;
     for (Reading& reading : real.detail.readings) {
         reading.hardware = true;
@@ -900,6 +924,7 @@ int main(int argc, char** argv) {
         }
         draw_front(ui, m, out, head, language < 2);
         draw_processor(ui, m, out, head);
+        draw_audio(ui, m, out, head);
         draw_phones(ui, m, out, head);
         for (std::size_t part = 1; part < kPowerParts.size(); ++part) {
             ui.show_power(part);

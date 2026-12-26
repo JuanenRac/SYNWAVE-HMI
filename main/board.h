@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "driver/i2c_master.h"
 #include "esp_err.h"
 #include "lvgl.h"
 
@@ -24,6 +25,8 @@ void board_backlight(int percent);
 esp_err_t board_lvgl_start(lv_display_t** display);
 // The I2C bus of the touch controller.
 esp_err_t board_i2c_start(void);
+// The bus started above, or NULL.
+i2c_master_bus_handle_t board_i2c_bus(void);
 // The GT911 on that bus, joined to the screen. `address` gets the one it answered at.
 esp_err_t board_touch_start(lv_display_t* display, int* address);
 // A fixed address for an interface, as texts "192.168.0.50". `gateway` and `dns` may be "" (the DNS is then the gateway).

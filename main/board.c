@@ -190,6 +190,8 @@ esp_err_t board_lvgl_start(lv_display_t** display) {
 }
 
 // ---- I2C and touch ----
+i2c_master_bus_handle_t board_i2c_bus(void) { return s_i2c; }
+
 esp_err_t board_i2c_start(void) {
   const i2c_master_bus_config_t config = {
       .i2c_port = I2C_NUM_0, .sda_io_num = BOARD_PIN_I2C_SDA, .scl_io_num = BOARD_PIN_I2C_SCL, .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7, .flags.enable_internal_pullup = true};
