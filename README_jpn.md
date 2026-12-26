@@ -105,6 +105,36 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-signal.png" alt="信号：入力から2つの出力までの流れ" width="70%">
+  <br>
+  <sub>信号：入力から2つの出力までの流れ</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="音声経路の各ポイントの試聴とメーター" width="70%">
+  <br>
+  <sub>音声経路の各ポイントの試聴とメーター</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-processor.png" alt="オーディオプロセッサー（FM と DAB は別々）" width="70%">
+  <br>
+  <sub>オーディオプロセッサー（FM と DAB は別々）</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-clock.png" alt="時計：タイムゾーンと時刻の取得元" width="70%">
+  <br>
+  <sub>時計：タイムゾーンと時刻の取得元</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-memory-card.png" alt="メモリーカードへの設定の保存" width="70%">
+  <br>
+  <sub>メモリーカードへの設定の保存</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="送信機" width="70%">
   <br>
   <sub>送信機</sub>

@@ -105,6 +105,36 @@ Disegnate dal simulatore di schermo di questo repository (`tests/screens`, workf
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-signal.png" alt="Segnale: la catena dagli ingressi alle due uscite" width="70%">
+  <br>
+  <sub>Segnale: la catena dagli ingressi alle due uscite</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Ascolto e livelli nei punti del percorso audio" width="70%">
+  <br>
+  <sub>Ascolto e livelli nei punti del percorso audio</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-processor.png" alt="Processore audio, FM e DAB separati" width="70%">
+  <br>
+  <sub>Processore audio, FM e DAB separati</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-clock.png" alt="Orologio: fuso orario e origine dell&#x27;ora" width="70%">
+  <br>
+  <sub>Orologio: fuso orario e origine dell'ora</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-memory-card.png" alt="Impostazioni sulla scheda di memoria" width="70%">
+  <br>
+  <sub>Impostazioni sulla scheda di memoria</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="Trasmettitore" width="70%">
   <br>
   <sub>Trasmettitore</sub>

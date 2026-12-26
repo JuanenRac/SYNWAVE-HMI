@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README: screen pictures taken again from the current simulator, with new ones of the signal chain, listening and meters, the audio processor, the clock and the memory card.
 - File system of the memory card: sizes are multiplied in the type they are stored in.
 - Memory card: exFAT cards (64 GB and larger, as they come) are read, with a copy of the FatFs component of ESP-IDF 5.5.5 that has it on; the firmware does not compile without it. The screen says apart: no card, a format that is not supported, and a card that cannot be read. Eight languages. Not tried on a board.
 - Clock: the time of the computer reaches the screen. The answer of the server comes inside the envelope of the API and the screen read it at the top, so the corner kept the double arrow and the list of time zones was empty, over USB and over the network.

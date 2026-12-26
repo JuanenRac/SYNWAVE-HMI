@@ -105,6 +105,36 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/screen-signal.png" alt="Signal: the chain from the inputs to the two outputs" width="70%">
+  <br>
+  <sub>Signal: the chain from the inputs to the two outputs</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-audio.png" alt="Listen and meters at the points of the audio path" width="70%">
+  <br>
+  <sub>Listen and meters at the points of the audio path</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-processor.png" alt="Audio processor, FM and DAB apart" width="70%">
+  <br>
+  <sub>Audio processor, FM and DAB apart</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-clock.png" alt="Clock: time zone and source of the time" width="70%">
+  <br>
+  <sub>Clock: time zone and source of the time</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/screen-memory-card.png" alt="Settings on the memory card" width="70%">
+  <br>
+  <sub>Settings on the memory card</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/screen-transmitter.png" alt="Transmitter" width="70%">
   <br>
   <sub>Transmitter</sub>
