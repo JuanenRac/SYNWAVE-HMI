@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The notes of the emergency warning say that SYNWAVE-SERVER now has its routes, and no longer name an area the server does not set.
 - README files and architecture page (eight languages) brought up to date with what is merged. CodeQL action of the shared workflow brought up to date.
 
 ## [0.0.8] - Encoder and language of each station, preflight and emergency warning screen
