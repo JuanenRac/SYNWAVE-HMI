@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Project manifest: maturity `functional` and evidence `bench`. The notes and the README files say what has been seen on real hardware and what is still simulated.
 - Top bar: the text of the link is an icon (USB or network) in the colour of its state, and the request to mute is a large crossed speaker that fills in once the RF is silenced; it still asks first. Simulator pictures only.
 - Every page works over the USB cable to the compute module, reading and writing, with the permissions, PIN sign in and confirmations of the server, and the level meters live. No server address nor access token is asked for while the data source is the USB link, and pages without data say why. Needs `hmi-bridge` of SYNWAVE-SERVER with `SYNWAVE_HMI_API=1`. Tests on a PC only.
 - The port has its own task, with larger buffers, so that long answers are not lost while the screen draws.

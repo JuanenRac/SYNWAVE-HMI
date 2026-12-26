@@ -27,12 +27,12 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
   <img src="https://img.shields.io/badge/Version-0.0.9-D90429.svg" alt="Version: 0.0.9">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
+  <img src="https://img.shields.io/badge/Maturity-functional-0B0B0D.svg" alt="Maturity: functional">
 </p>
 
 ---
 
-**現状の正直な説明:** このリポジトリは初期段階です。実装されているのは以下に挙げる内容だけで、SYNWAVE の実機で動かしたものもありません。
+**現状の正直な説明:** このリポジトリは初期段階です。ベンチの実機で確認できたのは次のことだけです。USB で 7 インチの ESP32-P4 ディスプレイに書き込むと、起動してページを表示し、応答します。背後に送信機、FPGA、RF ハードウェアはないため、画面の値はどれも測定値ではありません。実際の LED テープ用のドライバーもありません。
 
 ---
 
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 | | |
 |---|---|
 | バージョン | `0.0.9` |
-| 成熟度 | 初期段階 |
+| 成熟度 | 動作する段階 |
 | 技術構成 | C++17, ESP-IDF 5.5 |
 | 対象 | ESP32-P4 タッチディスプレイ |
 | ライセンス | GPL-3.0-or-later |
@@ -284,7 +284,7 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 |---|---|
 | 構成、テスト、CI | 🟡 |
 | 機能 | 🟡 |
-| 実機での検証 | 🔴 |
+| 実機での検証 | 🟡 |
 
 🟡 着手済み、💡 予定、🔴 未実施。
 

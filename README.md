@@ -27,12 +27,12 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
   <img src="https://img.shields.io/badge/Version-0.0.9-D90429.svg" alt="Version: 0.0.9">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
+  <img src="https://img.shields.io/badge/Maturity-functional-0B0B0D.svg" alt="Maturity: functional">
 </p>
 
 ---
 
-**Honest status:** This repository is at an early stage. Only what is listed below is implemented, and nothing has run on real SYNWAVE hardware.
+**Honest status:** This repository is at an early stage. On a bench, only this has been seen on real hardware: written over USB to a 7 inch ESP32-P4 display, the screen starts, shows its pages and responds. There is no transmitter, FPGA or RF hardware behind it, so no value on the screen is a measurement, and there is no driver for the real LED strips.
 
 ---
 
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 | | |
 |---|---|
 | Version | `0.0.9` |
-| Maturity | Scaffolding |
+| Maturity | Functional |
 | Stack | C++17, ESP-IDF 5.5 |
 | Target | ESP32-P4 touch display |
 | License | GPL-3.0-or-later |
@@ -284,7 +284,7 @@ Drawn by the screen simulator of this repository (`tests/screens`, workflow `Scr
 |---|---|
 | Structure, tests and CI | 🟡 |
 | Features | 🟡 |
-| Validation on real hardware | 🔴 |
+| Validation on real hardware | 🟡 |
 
 🟡 started, 💡 planned, 🔴 not done.
 

@@ -27,12 +27,12 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-C%2B%2B17-5E656E.svg" alt="Language: C++17">
   <img src="https://img.shields.io/badge/Version-0.0.9-D90429.svg" alt="Version: 0.0.9">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
+  <img src="https://img.shields.io/badge/Maturity-functional-0B0B0D.svg" alt="Maturity: functional">
 </p>
 
 ---
 
-**真实状态:** 本仓库处于初期阶段。仅实现了下列内容，也未在任何 SYNWAVE 实体硬件上运行过。
+**真实状态:** 本仓库处于初期阶段。在测试台上，真实硬件上只确认过这一点：通过 USB 写入 7 英寸 ESP32-P4 屏幕后，它能启动、显示页面并作出响应。其后没有发射机、FPGA 或射频硬件，因此屏幕上的任何数值都不是实测值，也还没有真实 LED 灯带的驱动。
 
 ---
 
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 | | |
 |---|---|
 | 版本 | `0.0.9` |
-| 成熟度 | 初期阶段 |
+| 成熟度 | 可用 |
 | 技术栈 | C++17, ESP-IDF 5.5 |
 | 目标环境 | ESP32-P4 触摸屏 |
 | 许可证 | GPL-3.0-or-later |
@@ -284,7 +284,7 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 |---|---|
 | 结构、测试与 CI | 🟡 |
 | 功能 | 🟡 |
-| 实体硬件验证 | 🔴 |
+| 实体硬件验证 | 🟡 |
 
 🟡 已开始，💡 计划中，🔴 未进行。
 
