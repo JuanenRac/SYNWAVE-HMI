@@ -462,7 +462,7 @@ private:
     std::vector<std::function<void()>> live_;
     std::vector<std::function<void()>> dialog_live_;  // of the window that is open, gone with it
     lv_obj_t* content_ = nullptr;
-    lv_obj_t* link_label_ = nullptr;
+    lv_obj_t* link_button_ = nullptr;
     lv_obj_t* state_chip_ = nullptr;
     lv_obj_t* state_dot_ = nullptr;
     lv_obj_t* state_label_ = nullptr;

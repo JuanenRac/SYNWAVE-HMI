@@ -28,6 +28,7 @@
 #include "settings.hpp"
 #include "dab_network.hpp"
 #include "streams.hpp"
+#include "usb_api.hpp"
 
 namespace synwave::hmi::net {
 
@@ -88,6 +89,11 @@ struct Snapshot {
     ListPage list;
 };
 
+// The pages over the USB link: the port task feeds this channel. It is the data source while Source::Usb is set, and
+// then no address and no token of the screen are used.
+usb::Channel& usb_channel();
+// Whether the pages can be read and written with these settings, over whichever way is the data source.
+bool usable(const Settings& settings);
 void start(const Settings& settings);
 void configure(const Settings& settings);
 void mute();

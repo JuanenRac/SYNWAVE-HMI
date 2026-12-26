@@ -701,7 +701,7 @@ void Ui::build_level() {
     const Palette& colors = theme(model_.settings.theme);
     edit_button(row(content_), std::string("<  ") + tr(as_int(Text::nav_pa)), true, [this] { show(Page::Power); });
     lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(lv_obj_get_child(content_, -1), 0), 0),
-                               lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
+                               lv_obj_get_style_text_font(state_label_, LV_PART_MAIN), 0);
     if (!server_page()) {
         return;
     }
