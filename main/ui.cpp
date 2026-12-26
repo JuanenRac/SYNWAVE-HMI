@@ -30,6 +30,7 @@ namespace {
 
 constexpr int kBar = 56;
 constexpr int kMenu = 140;
+constexpr int kClock = 92;  // the time, in the top right corner
 constexpr int BOARD_W = 1024;
 constexpr int BOARD_H = 600;
 
@@ -231,6 +232,9 @@ void Ui::close_dialog() {
         dialog_live_.clear();
     }
     phone_shown_.clear();
+    clock_shown_.clear();
+    clock_now_ = nullptr;
+    clock_state_ = nullptr;
     phone_left_ = nullptr;
 }
 
@@ -325,6 +329,10 @@ void Ui::submit_code(bool define, Question next) {
             close_dialog();
             key_.clear();
         } else {
+            if (next == Question::Clock) {
+                clock_window();  // nothing to confirm: it only opens the window
+                return;
+            }
             // the second confirmation
             ask(next);
         }
@@ -378,6 +386,7 @@ void Ui::ask(Question question) {
         case Question::CardImport: words = Text::card_q_import; break;
         case Question::CardPasswords: words = Text::card_q_passwords; break;
         case Question::Phones: break;  // its own words, below
+        case Question::Clock: break;   // asked for by its code only
         case Question::Write:
             words = pending_key_.empty()                ? Text::cfg_rollback_q
                     : pending_apply_ == Apply::LiveGap ? Text::cfg_apply_gap_q
@@ -402,6 +411,7 @@ void Ui::ask(Question question) {
             switch (question) {
                 case Question::Mute: actions_.mute(); break;
                 case Question::Phones: phone_window(); break;
+                case Question::Clock: clock_window(); break;
                 case Question::Stop: actions_.stop(); break;
                 case Question::RenewHoldover: actions_.renew_holdover(); break;
                 case Question::Install: actions_.install_update(); break;
@@ -663,6 +673,20 @@ void Ui::rebuild() {
     lv_obj_set_style_pad_all(link_button_, 0, 0);
     lv_obj_set_size(link_button_, 64, 44);
     lv_obj_set_style_text_font(lv_obj_get_child(link_button_, 0), &lv_font_montserrat_32, 0);
+    // the time, in the corner; touching it opens the time zone and the internet time
+    clock_button_ = button(
+        bar, "",
+        [this] {
+            if (model_.code_set && model_.user.empty()) {
+                ask_code(Question::Clock);
+            } else {
+                clock_window();
+            }
+        },
+        colors.surface, colors.text);
+    lv_obj_set_style_pad_all(clock_button_, 0, 0);
+    lv_obj_set_size(clock_button_, kClock, 44);
+    lv_obj_align(clock_button_, LV_ALIGN_RIGHT_MID, -12, 0);
     // stop and mute are on every page, apart from the rest; neither starts anything, and both ask first
     const auto order = [this, bar](Text words, Question question, std::uint32_t fill, std::uint32_t ink) {
         lv_obj_t* item = button(bar, tr(as_int(words)), [this, question] { ask(question); }, fill, ink);
@@ -680,7 +704,7 @@ void Ui::rebuild() {
     lv_obj_set_style_text_font(lv_obj_get_child(mute_bar_, 0), &lv_font_montserrat_32, 0);
     lv_obj_set_style_border_width(mute_bar_, 2, 0);
     lv_obj_set_style_border_color(mute_bar_, lv_color_hex(colors.accent), 0);
-    lv_obj_align(mute_bar_, LV_ALIGN_RIGHT_MID, -12, 0);
+    lv_obj_align(mute_bar_, LV_ALIGN_RIGHT_MID, -(12 + kClock + 14), 0);
     stop_bar_ = order(Text::stop_short, Question::Stop, colors.accent, colors.on_accent);
     // the symbol of stop comes from the built-in font
     lv_obj_t* stop_words = lv_obj_get_child(stop_bar_, 0);
@@ -781,6 +805,12 @@ void Ui::show_link() {
     const bool usb = model_.settings.source == Source::Usb;
     const bool missing = model_.why == LinkWhy::Waiting || (usb && model_.linked && model_.why != LinkWhy::None);
     const std::uint32_t tone = missing ? colors.warning : (model_.linked ? colors.ok : colors.danger);
+    // without a time that can be trusted no time is written, only the sign of it
+    const std::string now = clock_words(model_.clock_minute);
+    lv_obj_t* time = lv_obj_get_child(clock_button_, 0);
+    lv_label_set_text(time, now.empty() ? LV_SYMBOL_REFRESH : now.c_str());
+    lv_obj_set_style_text_font(time, now.empty() ? &lv_font_montserrat_32 : &synwave_font_latin_m, 0);
+    lv_obj_set_style_text_color(time, lv_color_hex(now.empty() ? colors.warning : colors.text), 0);
     lv_obj_t* link_icon = lv_obj_get_child(link_button_, 0);
     lv_label_set_text(link_icon, usb ? LV_SYMBOL_USB : LV_SYMBOL_WIFI);
     lv_obj_set_style_text_color(link_icon, lv_color_hex(tone), 0);
@@ -802,7 +832,7 @@ void Ui::show_link() {
     }
     lv_obj_update_layout(mute_bar_);
     lv_obj_align_to(stop_bar_, mute_bar_, LV_ALIGN_OUT_LEFT_MID, -14, 0);
-    const int taken = 12 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
+    const int taken = 12 + kClock + 14 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
     lv_obj_align(link_button_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
     const Model& m = model_;
     if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get(), &m.processor, &m.audio)) {
@@ -1127,6 +1157,7 @@ void Ui::update(const Model& model) {
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
     refresh_live();
     phone_refresh();
+    clock_refresh();
     // nor under a question: its buttons belong to the page
     if (!typing && !holding_ && dialog_ == nullptr && page_key() != key_) {
         build_page();

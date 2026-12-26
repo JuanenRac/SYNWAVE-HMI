@@ -33,6 +33,10 @@ add_executable(test_menu test_menu.cpp)
 target_include_directories(test_menu PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_menu COMMAND test_menu)
 
+add_executable(test_clock test_clock.cpp)
+target_include_directories(test_clock PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_clock COMMAND test_clock)
+
 add_executable(test_processor test_processor.cpp)
 target_include_directories(test_processor PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_processor COMMAND test_processor)

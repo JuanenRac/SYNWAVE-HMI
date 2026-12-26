@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 
+#include "clock_view.hpp"
 #include "config_form.hpp"
 #include "detail.hpp"
 #include "editing.hpp"
@@ -73,6 +74,9 @@ struct Snapshot {
     int ews_write = 0;            // as WritePhase
     std::string ews_why;
     PreflightView preflight;      // while the transmitter page is open
+    ClockView clock;              // of the computer
+    std::shared_ptr<const std::vector<std::string>> zones;  // the time zones that can be chosen
+    int clock_write = 0;          // as WritePhase
     ProcessorView processor;      // while the audio processor page is open
     int processor_write = 0;      // of the last change of it
     std::string processor_code;
@@ -137,6 +141,8 @@ void analyzer(const std::string& path, const std::string& body);
 // The unit of the audio processor whose meters are read, and one change of the processor (its routes only).
 void processor_unit(const std::string& unit);
 void processor(const std::string& path, const std::string& body);
+// A change of the clock of the computer: the JSON of what changes.
+void clock(const std::string& parameters);
 // The source of the audio path whose levels are read.
 void audio_source(const std::string& source);
 // The authorization of the person signed in, or empty.

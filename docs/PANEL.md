@@ -142,3 +142,10 @@ The console is on the UART port; the native USB port carries the link with the c
 ## Paired phones
 
 With the screen on the USB link to a computer running `hmi-bridge` with phones switched on, the settings page offers **Phones**: the switch of the Wi-Fi access (off from the factory), a QR that pairs one phone during two minutes, and the paired phones with their removal. The phone joins over the Wi-Fi network the screen is connected to (TCP port 7443) and then reaches the server through the screen with its own user and the rights of that user. The Wi-Fi is that of the ESP32-C6 of the display (`esp_hosted`), which has to carry a compatible firmware; Bluetooth is not done. Tried with host tests and the simulator only: not on a display, a radio or a phone.
+
+## Clock
+
+The time stands in the top right corner of every page. The screen has no clock source of its own: it reads `GET /api/v1/time` of the server every 30 s and counts on in between. When the server has no time it can trust, or has not answered for 150 s, a warning sign stands there instead: no time is made up.
+
+Touching the corner opens the time zone (the region, then the place; the first choice is the zone of the computer), the internet time of the server and its time server (`POST /api/v1/time`). Where a technician code is set it is asked first; where the server asks for a person, only one signed in changes anything. The server keeps the settings. It does not set the clock of the computer.
+

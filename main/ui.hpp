@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "clock_view.hpp"
 #include "config_form.hpp"
 #include "dab_network.hpp"
 #include "detail.hpp"
@@ -49,7 +50,7 @@ const lv_font_t* screen_font(int language, int size);
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow, CardImport, CardPasswords, Phones, Processor };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow, CardImport, CardPasswords, Phones, Processor, Clock };
 
 // The microSD card section of the settings page.
 struct CardView {
@@ -162,6 +163,10 @@ struct Model {
     ListPage list;
     bool list_usb = false;  // it comes over the USB link, where nothing is changed
     PhoneView phone;        // the paired phones, over the USB link
+    ClockView clock;        // of the computer
+    int clock_minute = -1;  // of the day, in the zone; -1: there is no time to show
+    std::shared_ptr<const std::vector<std::string>> zones;
+    WritePhase clock_write = WritePhase::Idle;  // of the last change of the clock
 };
 
 struct Actions {
@@ -244,6 +249,8 @@ struct Actions {
     std::function<void(bool on)> phone_access;
     std::function<void(bool open)> phone_window;
     std::function<void(const std::string& id)> phone_revoke;
+    // A change of the time zone or of the internet time, as the JSON of what changes.
+    std::function<void(const std::string& parameters)> clock;
 };
 
 class Ui {
@@ -302,8 +309,20 @@ public:
     // The page of the paired phones (ui_phone.cpp).
     void phone_window();
     void close_phones() { close_dialog(); }
+    // The window of the clock (ui_clock.cpp).
+    void clock_window();
 
 private:
+    std::string clock_key() const;
+    void clock_refresh();
+    void clock_show_time();
+    void clock_order(const std::string& parameters);
+    static bool dropdown_open(lv_obj_t* parent);
+    std::string clock_shown_;   // empty while the window of the clock is closed
+    std::string clock_region_;  // chosen and waiting for the place
+    lv_obj_t* clock_now_ = nullptr;
+    lv_obj_t* clock_state_ = nullptr;
+    lv_obj_t* clock_button_ = nullptr;
     std::string phone_key() const;
     void phone_refresh();
     std::string phone_shown_;   // empty while the page of the phones is closed

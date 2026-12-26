@@ -146,6 +146,7 @@ void save(const std::string& directory, const std::string& name) {
 
 Model sample() {
     Model m;
+    m.clock_minute = 12 * 60 + 30;
     m.settings.wifi_ssid = "Studio";
     m.settings.server_url = "https://synwave.local";
     m.settings.cert_sha256 = std::string(64, 'a');  // made up
@@ -591,6 +592,29 @@ void draw_phones(Ui& ui, const Model& base, const std::string& out, const std::s
     ui.close_phones();
 }
 
+// The clock: the time in the corner, its window and the sign of a time that cannot be trusted.
+void draw_clock(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.clock.valid = true;
+    m.clock.synced = true;
+    m.clock.zone = m.clock.zone_chosen = "Europe/Madrid";
+    m.clock.machine_zone = "Europe/London";
+    m.clock.ntp_server = "pool.ntp.org";
+    m.clock_minute = 12 * 60 + 30;
+    m.zones = std::make_shared<const std::vector<std::string>>(std::vector<std::string>{"UTC", "Europe/Madrid", "Europe/Paris", "America/Lima"});
+    ui.show(Page::Settings);
+    ui.update(m);
+    ui.clock_window();
+    save(out, head + "clock");
+    ui.close_phones();
+    m.clock.synced = false;
+    m.clock_minute = -1;
+    ui.update(m);
+    ui.clock_window();
+    save(out, head + "clock-unsynced");
+    ui.close_phones();
+}
+
 // Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.
 void check_glyphs() {
     const lv_font_t* const latin[] = {&synwave_font_latin_s, &synwave_font_latin_m, &synwave_font_latin_l};
@@ -926,6 +950,7 @@ int main(int argc, char** argv) {
         draw_processor(ui, m, out, head);
         draw_audio(ui, m, out, head);
         draw_phones(ui, m, out, head);
+        draw_clock(ui, m, out, head);
         for (std::size_t part = 1; part < kPowerParts.size(); ++part) {
             ui.show_power(part);
             ui.update(m);
