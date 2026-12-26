@@ -15,6 +15,7 @@
 #define LV_FONT_MONTSERRAT_14 1
 #define LV_FONT_MONTSERRAT_24 1
 #define LV_FONT_MONTSERRAT_32 1
+#define LV_USE_QRCODE 1
 #define LV_USE_LOG 0
 #define LV_USE_OS LV_OS_NONE
 #endif

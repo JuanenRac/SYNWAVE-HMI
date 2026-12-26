@@ -38,6 +38,7 @@ Little-endian, COBS encoded, frames separated by a `00` byte. Anything that does
 | `API_RESPONSE` | 33 | module to display | `{"status":200,"part":0,"more":true,"body":"text"}`, or `{"status":0,"error":"..."}` |
 | `SUBSCRIBE` | 34 | display to module | `{"topic":"levels"\|"none","rate":10}` |
 | `LIVE` | 35 | module to display | `{"part":0,"more":false,"data":"text"}`, or `{"ended":"..."}` |
+| `PHONE_ASK` ... `PHONE_CLOSE` | 36 to 40 | both | paired phones: the pairing window, the list and the bytes of each phone. Offered when `HELLO_ACK` says `"phone":1`; defined in `docs/PHONE_LINK.md` of SYNWAVE-CORE and served by `hmi-bridge` of SYNWAVE-SERVER (`synwave-hmi-link` does not offer them) |
 
 The lists are `stations`, `inputs` and `alarms`, read from the server with the read-only token of the service; there is no list of users or of the audit. A row holds `id`, `title`, `text`, `state`, `chosen` and `level` (0, 1 warning, 2 bad). A `PAGE_REQ` without an answer in 2 s is shown as not available, never as an empty list; the display reads an open list again every 5 s. Both ends drop a message type they do not know.
 
