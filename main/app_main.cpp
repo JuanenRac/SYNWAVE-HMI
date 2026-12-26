@@ -558,7 +558,7 @@ bool start_screen() {
         return false;
     }
     if (lvgl_port_lock(0)) {
-        splash_show(g_settings.language, g_settings.theme, esp_app_get_description()->version);
+        splash_show(g_settings.language, esp_app_get_description()->version);
         lvgl_port_unlock();
     }
     vTaskDelay(pdMS_TO_TICKS(150));  // the first picture is drawn before the light goes on

@@ -6,7 +6,7 @@
 # The screen simulator: main/ui.cpp (the real screens, LVGL 9) built for a computer, one picture per language, theme
 # and page. Built by the workflow hmi-screens.yml; neither the tests nor the firmware know this folder.
 cmake_minimum_required(VERSION 3.22)
-project(synwave_hmi_screens C CXX)
+project(synwave_hmi_screens C CXX ASM)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -20,8 +20,9 @@ FetchContent_MakeAvailable(lvgl)
 
 set(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 file(GLOB FONTS "${ROOT}/main/fonts/*.c")
-add_executable(synwave_screens main.cpp "${ROOT}/main/ui.cpp" "${ROOT}/main/ui_data.cpp" "${ROOT}/main/ui_home.cpp" "${ROOT}/main/splash.cpp" "${ROOT}/main/ui_lists.cpp" "${ROOT}/main/ui_streams.cpp" "${ROOT}/main/ui_dab_network.cpp" "${ROOT}/main/ui_edit.cpp" "${ROOT}/main/ui_rf.cpp" "${ROOT}/main/meter_widget.cpp" ${FONTS})
+add_executable(synwave_screens main.cpp "${ROOT}/main/ui.cpp" "${ROOT}/main/ui_data.cpp" "${ROOT}/main/ui_home.cpp" "${ROOT}/main/splash.cpp" "${ROOT}/main/ui_lists.cpp" "${ROOT}/main/ui_streams.cpp" "${ROOT}/main/ui_dab_network.cpp" "${ROOT}/main/ui_edit.cpp" "${ROOT}/main/ui_rf.cpp" "${ROOT}/main/meter_widget.cpp" "${ROOT}/main/logo/logo_images.cpp" "${ROOT}/main/logo/logo_data.S" ${FONTS})
 target_include_directories(synwave_screens PRIVATE "${ROOT}/main" "${ROOT}/core" "${ROOT}/tests")
 target_compile_options(synwave_screens PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Werror>)
 target_compile_definitions(synwave_screens PRIVATE LV_CONF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h")
-target_link_libraries(synwave_screens PRIVATE lvgl m)
+# the firmware unpacks the logos with the inflate of the chip; here zlib does it
+target_link_libraries(synwave_screens PRIVATE lvgl z m)

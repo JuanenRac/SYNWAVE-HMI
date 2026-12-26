@@ -4,7 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- Start of the screen: a splash with the name, a moving wave and a progress bar that advances only as each step of the start is done.
+- The splash is the animated SYNWAVE logo, drawn in layers: flowing lines, radio arcs, glow, pulse of the ring and shine over the name, with the loading bar below. It looks the same with every theme and stays at least 3 s. About shows the logo as a badge. The layers are kept compressed in the program and unpacked into the external RAM. Simulator pictures only; not tried on a display.
+- Start of the screen: a splash with a progress bar that advances only as each step of the start is done.
 - Menu: five large buttons on the left (Status, Signal, RF, Alarms, Maintenance) in place of the list; Signal is a diagram of the signal path whose blocks open their pages. No page was removed.
 - Status page with gauges, FM audio meters and a chart of the forward power, with all the readings one press away; new About page; icons on the stop and mute buttons.
 - Pages that belong only to FM or only to DAB follow what is switched on (server, or `fm_on` and `dab_on` of `STATE` over the USB link) after the factory profile of the equipment (`GET /api/v1/equipment`, or `equipment` in `STATE`; none: everything); "Show all" brings them back, and an alarm that names one keeps its button to it. `synwave-hmi-link` sends these fields. Host tests and simulator pictures only; not tried on a display.
