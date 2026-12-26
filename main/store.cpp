@@ -78,6 +78,8 @@ Settings load() {
     s.live_meters = read_number(handle, "lvlm", 1, 1) != 0;
     s.ews_screen = read_number(handle, "ews", 0, 1) != 0;
     s.menu_all = read_number(handle, "allpages", 0, 1) != 0;
+    s.card_enabled = read_number(handle, "card", 0, 1) != 0;
+    s.card_passwords = read_number(handle, "cardpw", 0, 1) != 0;
     nvs_close(handle);
     return s;
 }
@@ -112,6 +114,8 @@ bool save(const Settings& s) {
     ok = nvs_set_i32(handle, "lvlm", s.live_meters) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "ews", s.ews_screen) == ESP_OK && ok;
     ok = nvs_set_i32(handle, "allpages", s.menu_all) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "card", s.card_enabled) == ESP_OK && ok;
+    ok = nvs_set_i32(handle, "cardpw", s.card_passwords) == ESP_OK && ok;
     ok = nvs_commit(handle) == ESP_OK && ok;
     nvs_close(handle);
     return ok;

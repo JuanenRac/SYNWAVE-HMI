@@ -13,6 +13,7 @@
 #include <string>
 #include <utility>
 
+#include "logo/rds_logo.hpp"
 #include "themes.hpp"
 #include "ui.hpp"
 
@@ -26,7 +27,9 @@ namespace {
 int as_int(Text id) { return static_cast<int>(id); }
 
 constexpr int kTop = 56;
-constexpr Text kRdsTabs[] = {Text::ed_tab_data, Text::ed_tab_name, Text::ed_tab_messages, Text::ed_tab_schedule, Text::ed_tab_sources};
+constexpr Text kRdsTabs[] = {Text::ed_tab_data, Text::ed_tab_name, Text::ed_tab_messages, Text::ed_tab_schedule, Text::ed_tab_sources, Text::ed_tab_rds2};
+// the carriers of RDS2 beside the one at 57 kHz, as the server plans them
+constexpr const char* kRds2Carriers[3] = {"66.5 kHz", "71.25 kHz", "76 kHz"};
 constexpr Text kModeNames[] = {Text::ed_mode_static, Text::ed_mode_frames, Text::ed_mode_scroll, Text::ed_mode_words, Text::ed_mode_blocks};
 constexpr const char* kModes[] = {"static", "frames", "scroll", "words", "blocks"};
 constexpr Text kAlignNames[] = {Text::ed_left, Text::ed_center, Text::ed_right};
@@ -165,11 +168,12 @@ void Ui::value_window(const std::string& title, const std::string& value, std::s
 
 void Ui::build_rds() {
     const Palette& colors = theme(model_.settings.theme);
-    constexpr Text kProfileNames[4] = {Text::prof_basic, Text::prof_intermediate, Text::prof_advanced, Text::prof_complete};
+    constexpr Text kProfileNames[kRds2Profile] = {Text::prof_basic, Text::prof_intermediate, Text::prof_advanced, Text::prof_complete};
     lv_obj_t* profiles = row(content_);
-    label(profiles, tr(as_int(Text::prof_title)), 0, colors.muted);
-    for (int i = 0; i < 4; ++i) {
-        edit_button(profiles, tr(as_int(kProfileNames[i])), true,
+    lv_obj_t* symbol = lv_image_create(profiles);
+    lv_image_set_src(symbol, logo::rds());
+    for (int i = 0; i < kRdsProfileCount; ++i) {
+        edit_button(profiles, i == kRds2Profile ? "RDS2" : tr(as_int(kProfileNames[i])), true,
                     [this, i] {
                         model_.rds_profile = i;
                         if (actions_.set_rds_profile) {
@@ -213,7 +217,8 @@ void Ui::build_rds() {
         case 1: rds_name(doc); break;
         case 2: rds_messages(doc); break;
         case 3: rds_schedule(doc); break;
-        default: rds_sources(doc); break;
+        case 4: rds_sources(doc); break;
+        default: rds_two(doc); break;
     }
 }
 
@@ -270,6 +275,36 @@ void Ui::rds_data(const std::shared_ptr<const edit::RdsDoc>& doc) {
     rds_flag(box, doc, Text::ed_tp, "tp");
     rds_flag(box, doc, Text::ed_ms, "music");
     rds_flag(box, doc, Text::ed_ct, "clock_time");
+}
+
+// The plan of the RDS2 carriers: set and shown, sent to no encoder. The server holds the limits.
+void Ui::rds_two(const std::shared_ptr<const edit::RdsDoc>& doc) {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* box = card(tr(as_int(Text::ed_tab_rds2)), colors.border);
+    wrapped(box, tr(as_int(Text::ed_rds2_note)), colors.muted);
+    const edit::Value* plan = doc->settings.find("rds2");
+    if (plan == nullptr) {
+        wrapped(box, tr(as_int(Text::list_unavailable)), colors.warning);
+        return;
+    }
+    switch_row(box, tr(as_int(Text::ed_rds2_on)), edit::flag(*plan, "on"), may_edit(Editing::Rds), [this, doc](bool on) {
+        rds_change(doc, [on](edit::Value& s) { edit::set(edit::child(s, "rds2", edit::Kind::Object), "on", edit::boolean(on)); });
+    });
+    label(box, tr(as_int(Text::ed_rds2_level)), 0, colors.muted);
+    const std::vector<edit::Value>& levels = edit::list(*plan, "levels_khz");
+    for (std::size_t i = 0; i < levels.size() && i < 3; ++i) {
+        const std::string value = edit::plain(levels[i].number, 1);
+        lv_obj_t* holder = edit_row(box, kRds2Carriers[i], value, true);
+        edit_button(holder, tr(as_int(Text::cfg_edit)), may_edit(Editing::Rds), [this, doc, i, value] {
+            value_window(kRds2Carriers[i], value, 4, true, [this, doc, i](const std::string& typed) {
+                const auto number = edit::typed_number(typed);
+                rds_change(doc, [i, &typed, &number](edit::Value& s) {
+                    edit::Value& list = edit::child(edit::child(s, "rds2", edit::Kind::Object), "levels_khz", edit::Kind::Array);
+                    if (i < list.items.size()) list.items[i] = number ? edit::number(*number) : edit::text(typed);
+                });
+            });
+        });
+    }
 }
 
 void Ui::rds_name(const std::shared_ptr<const edit::RdsDoc>& doc) {

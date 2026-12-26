@@ -61,7 +61,9 @@ int main() {
     CHECK(parse_rds_profile("{\"status\":\"ok\",\"data\":{\"preferences\":{}}}") == -1);
     CHECK(rds_tab_shown(0, 0) && !rds_tab_shown(0, 1) && rds_tab_shown(1, 2) && !rds_tab_shown(1, 3) && rds_tab_shown(2, 4));
     CHECK(rds_profile_command("c1", "screen", "", 3).find("\"rds_profile\":\"complete\"") != std::string::npos);
-    CHECK(rds_profile_command("c1", "screen", "", 4).empty());
+    CHECK(rds_profile_command("c1", "screen", "", 4).find("\"rds_profile\":\"rds2\"") != std::string::npos);
+    CHECK(rds_profile_command("c1", "screen", "", 5).empty());
+    CHECK(rds_tab_shown(4, 5) && rds_tab_shown(4, 4) && !rds_tab_shown(3, 5) && !rds_tab_shown(0, 5));
 
     // the languages of a station: every code of the table once, and an unknown one is never changed by saving
     CHECK(kStationLanguageCount == 44 + 59);

@@ -40,6 +40,14 @@ enum class MessageType : std::uint8_t {
     ApiResponse = 33,
     Subscribe = 34,
     Live = 35,
+    PhoneAsk = 36,  // paired phones (docs/PHONE_LINK.md of SYNWAVE-CORE, core/phone_link.hpp)
+    PhoneState = 37,
+    PhoneOpen = 38,
+    PhoneData = 39,
+    PhoneClose = 40,
+    AudioListen = 45,  // listening to one point of the audio path (core/audio_link.hpp)
+    AudioData = 46,
+    AudioEnd = 47,
 };
 
 struct Frame {

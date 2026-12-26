@@ -4,6 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // See ui.hpp. Layout for 1024 x 600: a bar on top, the pages on the left and the page on the right.
+#include "phone_text.hpp"
 #include "ui.hpp"
 
 #include <utility>
@@ -29,6 +30,7 @@ namespace {
 
 constexpr int kBar = 56;
 constexpr int kMenu = 140;
+constexpr int kClock = 92;  // the time, in the top right corner
 constexpr int BOARD_W = 1024;
 constexpr int BOARD_H = 600;
 
@@ -68,6 +70,68 @@ std::pair<Text, std::uint32_t> state_of(EquipmentState state, const Palette& col
         case EquipmentState::Unknown: break;
     }
     return {Text::st_unknown, colors.muted};
+}
+
+// Set while a finger held on a sign has not left it.
+constexpr lv_obj_flag_t kHeld = LV_OBJ_FLAG_USER_1;
+
+// The words that have a sign, on whatever button they are. Alone: everyday actions whose sign says enough. With the
+// words: what stops, restarts, removes something kept, changes what goes on air, or whose sign alone would not be clear.
+struct Sign {
+    Text words;
+    const char* symbol;
+    bool alone;
+};
+constexpr Sign kSigns[] = {
+    {Text::cancel, LV_SYMBOL_CLOSE, true},
+    {Text::save, LV_SYMBOL_SAVE, true},
+    {Text::cfg_edit, LV_SYMBOL_EDIT, true},
+    {Text::mx_edit, LV_SYMBOL_EDIT, true},
+    {Text::ed_add, LV_SYMBOL_PLUS, true},
+    {Text::ed_delete, LV_SYMBOL_TRASH, true},
+    {Text::mx_remove, LV_SYMBOL_TRASH, true},
+    {Text::ed_turn_on, LV_SYMBOL_PLAY, true},
+    {Text::ed_turn_off, LV_SYMBOL_PAUSE, true},
+    {Text::list_prev, LV_SYMBOL_LEFT, true},
+    {Text::list_next, LV_SYMBOL_RIGHT, true},
+    {Text::setup_back, LV_SYMBOL_LEFT, true},
+    {Text::upd_check, LV_SYMBOL_REFRESH, true},
+    {Text::wifi_search, LV_SYMBOL_REFRESH, true},
+    {Text::yes, LV_SYMBOL_OK, false},
+    {Text::mx_check, LV_SYMBOL_OK, false},
+    {Text::mx_new, LV_SYMBOL_PLUS, false},
+    {Text::mx_save_as, LV_SYMBOL_SAVE, false},
+    {Text::dn_add_input, LV_SYMBOL_PLUS, false},
+    {Text::dn_add_dest, LV_SYMBOL_PLUS, false},
+    {Text::wifi_connect, LV_SYMBOL_WIFI, false},
+    {Text::wifi_forget, LV_SYMBOL_TRASH, false},
+    {Text::restart, LV_SYMBOL_REFRESH, false},
+    {Text::reset, LV_SYMBOL_WARNING, false},
+    {Text::upd_install, LV_SYMBOL_DOWNLOAD, false},
+    {Text::upd_receive, LV_SYMBOL_UPLOAD, false},
+    {Text::card_export, LV_SYMBOL_SAVE, false},
+    {Text::card_import, LV_SYMBOL_UPLOAD, false},
+    {Text::card_apply, LV_SYMBOL_OK, false},
+    {Text::ack_btn, LV_SYMBOL_OK, false},
+    {Text::clear_btn, LV_SYMBOL_TRASH, false},
+    {Text::cfg_rollback, LV_SYMBOL_LOOP, false},
+    {Text::tn_apply, LV_SYMBOL_OK, false},
+    {Text::tn_undo, LV_SYMBOL_LOOP, false},
+    {Text::ed_cancel_override, LV_SYMBOL_CLOSE, false},
+    {Text::ews_launch, LV_SYMBOL_WARNING, false},
+    {Text::ews_end, LV_SYMBOL_STOP, false},
+};
+
+// A shape of its own for each state, so that it is not told by the colour alone.
+const char* state_symbol(EquipmentState state) {
+    switch (state) {
+        case EquipmentState::Standby: return LV_SYMBOL_PAUSE;
+        case EquipmentState::Transmitting: return LV_SYMBOL_GPS;
+        case EquipmentState::RfMuted: return LV_SYMBOL_MUTE;
+        case EquipmentState::Alarm: return LV_SYMBOL_BELL;
+        case EquipmentState::Unknown: break;
+    }
+    return LV_SYMBOL_MINUS;
 }
 
 void free_handlers(std::vector<std::function<void(lv_obj_t*)>*>& handlers) {
@@ -122,8 +186,90 @@ lv_obj_t* Ui::button(lv_obj_t* parent, const std::string& value, std::function<v
     lv_obj_set_style_pad_hor(object, 18, 0);
     lv_obj_set_style_pad_ver(object, 12, 0);
     lv_obj_center(label(object, value, 1, ink));
-    bind(object, LV_EVENT_CLICKED, [action = std::move(action)](lv_obj_t*) { action(); });
+    // a press held to read the words of a sign is not an order
+    bind(object, LV_EVENT_CLICKED, [action = std::move(action)](lv_obj_t* target) {
+        if (lv_obj_has_flag(target, kHeld)) {
+            lv_obj_remove_flag(target, kHeld);
+            return;
+        }
+        action();
+    });
+    for (const Sign& one : kSigns) {
+        if (value == tr(as_int(one.words))) {
+            sign(object, one.symbol, one.alone);
+            break;
+        }
+    }
     return object;
+}
+
+// Puts a sign on a button made with words. Alone, the words are hidden and a finger held on the button shows them;
+// otherwise the sign stands before them. The words stay the first child, where the callers look for them.
+void Ui::sign(lv_obj_t* object, const char* symbol, bool alone) {
+    lv_obj_t* words = lv_obj_get_child(object, 0);
+    const std::uint32_t ink = lv_color_to_u32(lv_obj_get_style_text_color(words, LV_PART_MAIN)) & 0xFFFFFF;
+    lv_obj_t* icon = lv_label_create(object);
+    lv_label_set_text(icon, symbol);
+    lv_obj_set_style_text_font(icon, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(icon, lv_color_hex(ink), 0);
+    lv_obj_center(icon);
+    if (!alone) {
+        lv_obj_set_flex_flow(object, LV_FLEX_FLOW_ROW_REVERSE);
+        lv_obj_set_flex_align(object, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(object, 12, 0);
+        return;
+    }
+    lv_obj_add_flag(words, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_min_width(object, 72, 0);
+    lv_obj_set_style_min_height(object, 48, 0);
+    // not through bind(): the handlers of a page are freed before its buttons are deleted, and these also run then
+    lv_obj_add_event_cb(object, &Ui::on_sign, LV_EVENT_ALL, this);
+}
+
+void Ui::on_sign(lv_event_t* event) {
+    Ui* ui = static_cast<Ui*>(lv_event_get_user_data(event));
+    lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_target(event));
+    switch (lv_event_get_code(event)) {
+        case LV_EVENT_PRESSED: lv_obj_remove_flag(target, kHeld); break;
+        case LV_EVENT_LONG_PRESSED:
+            lv_obj_add_flag(target, kHeld);
+            ui->show_tip(target);
+            break;
+        case LV_EVENT_RELEASED:
+        case LV_EVENT_PRESS_LOST:
+        case LV_EVENT_DELETE: ui->hide_tip(); break;
+        default: break;
+    }
+}
+
+// The words of a sign, over it and inside the screen.
+void Ui::show_tip(lv_obj_t* object) {
+    hide_tip();
+    const Palette& colors = theme(model_.settings.theme);
+    tip_ = label(lv_layer_top(), lv_label_get_text(lv_obj_get_child(object, 0)), 1, colors.text);
+    lv_obj_set_style_bg_color(tip_, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_bg_opa(tip_, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(tip_, 2, 0);
+    lv_obj_set_style_border_color(tip_, lv_color_hex(colors.accent), 0);
+    lv_obj_set_style_radius(tip_, 8, 0);
+    lv_obj_set_style_pad_all(tip_, 10, 0);
+    lv_obj_update_layout(object);
+    lv_obj_update_layout(tip_);
+    lv_area_t at;
+    lv_obj_get_coords(object, &at);
+    const std::int32_t width = lv_obj_get_width(tip_);
+    const std::int32_t height = lv_obj_get_height(tip_);
+    std::int32_t x = (at.x1 + at.x2 - width) / 2;
+    x = x < 4 ? 4 : (x + width > BOARD_W - 4 ? BOARD_W - 4 - width : x);
+    const std::int32_t above = at.y1 - height - 6;
+    lv_obj_set_pos(tip_, x, above < 4 ? at.y2 + 6 : above);
+}
+
+void Ui::hide_tip() {
+    if (tip_ != nullptr) {
+        lv_obj_delete_async(tip_);
+        tip_ = nullptr;
+    }
 }
 
 lv_obj_t* Ui::row(lv_obj_t* parent) {
@@ -229,6 +375,11 @@ void Ui::close_dialog() {
         dialog_keys_ = nullptr;
         dialog_live_.clear();
     }
+    phone_shown_.clear();
+    clock_shown_.clear();
+    clock_now_ = nullptr;
+    clock_state_ = nullptr;
+    phone_left_ = nullptr;
 }
 
 void Ui::ask_code(Question next) { keypad(false, next); }
@@ -322,6 +473,10 @@ void Ui::submit_code(bool define, Question next) {
             close_dialog();
             key_.clear();
         } else {
+            if (next == Question::Clock) {
+                clock_window();  // nothing to confirm: it only opens the window
+                return;
+            }
             // the second confirmation
             ask(next);
         }
@@ -366,18 +521,23 @@ void Ui::ask(Question question) {
         case Question::Arm: words = Text::arm_q; break;
         case Question::ClearFault: words = Text::clear_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
+        case Question::Processor: words = Text::proc_q; break;
         case Question::Edit: words = Text::ed_q_apply; break;
         case Question::EnableEdit: words = Text::set_q_enable; break;
         case Question::EwsStart: words = Text::ews_q_launch; break;
         case Question::EwsStop: words = Text::ews_q_end; break;
         case Question::EwsAllow: words = Text::ews_q_allow; break;
+        case Question::CardImport: words = Text::card_q_import; break;
+        case Question::CardPasswords: words = Text::card_q_passwords; break;
+        case Question::Phones: break;  // its own words, below
+        case Question::Clock: break;   // asked for by its code only
         case Question::Write:
             words = pending_key_.empty()                ? Text::cfg_rollback_q
                     : pending_apply_ == Apply::LiveGap ? Text::cfg_apply_gap_q
                                                        : Text::cfg_apply_q;
             break;
     }
-    std::string asked_words = tr(as_int(words));
+    std::string asked_words = question == Question::Phones ? phone_text(PhoneText::question, model_.settings.language) : tr(as_int(words));
     if (question == Question::ClearFault || question == Question::Arm) {
         asked_words += "\n" + pending_literal_;  // the alarm that would be cleared, or where it would go
     }
@@ -394,6 +554,8 @@ void Ui::ask(Question question) {
             close_dialog();
             switch (question) {
                 case Question::Mute: actions_.mute(); break;
+                case Question::Phones: phone_window(); break;
+                case Question::Clock: clock_window(); break;
                 case Question::Stop: actions_.stop(); break;
                 case Question::RenewHoldover: actions_.renew_holdover(); break;
                 case Question::Install: actions_.install_update(); break;
@@ -422,6 +584,11 @@ void Ui::ask(Question question) {
                         actions_.analyzer(pending_key_, pending_literal_);
                     }
                     break;
+                case Question::Processor:
+                    if (actions_.processor) {
+                        actions_.processor(pending_key_, pending_literal_);
+                    }
+                    break;
                 case Question::Source:
                     if (actions_.select_source) {
                         actions_.select_source(pending_key_, pending_literal_);
@@ -447,6 +614,17 @@ void Ui::ask(Question question) {
                 case Question::EwsAllow:
                     if (actions_.set_ews) {
                         actions_.set_ews(true);
+                    }
+                    break;
+                case Question::CardImport:
+                    if (actions_.card_import) {
+                        actions_.card_import(card_passphrase_);
+                    }
+                    card_passphrase_.clear();
+                    break;
+                case Question::CardPasswords:
+                    if (actions_.set_card_passwords) {
+                        actions_.set_card_passwords(true);
                     }
                     break;
                 case Question::Edit:
@@ -520,10 +698,13 @@ int Ui::watched() const {
         case Page::History: return 4;
         case Page::Alarms: return 7;
         case Page::Transmitter: return 15;
+        case Page::Signal: return 30;
         case Page::Power: return 9;
         case Page::Rds: return 10;
         case Page::Level: return 11;
         case Page::Outputs: return 13;
+        case Page::Processor: return 16;
+        case Page::Audio: return 17;
         case Page::Stations: return streams_tab_ ? 8 : 0;
         case Page::System: return 14;
         default: return 0;
@@ -620,11 +801,9 @@ void Ui::rebuild() {
     lv_obj_set_flex_align(state_chip_, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_remove_flag(state_chip_, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_align(state_chip_, LV_ALIGN_LEFT_MID, after + 14, 0);
-    state_dot_ = lv_obj_create(state_chip_);
-    plain(state_dot_);
-    lv_obj_set_size(state_dot_, 12, 12);
-    lv_obj_set_style_radius(state_dot_, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(state_dot_, LV_OPA_COVER, 0);
+    state_dot_ = lv_label_create(state_chip_);
+    lv_label_set_text(state_dot_, LV_SYMBOL_MINUS);
+    lv_obj_set_style_text_font(state_dot_, &lv_font_montserrat_14, 0);
     state_label_ = label(state_chip_, "", 0, colors.text);
     // the link to the data is an icon in the colour of how it is; touching it opens the page that says it in words
     link_button_ = button(
@@ -637,6 +816,27 @@ void Ui::rebuild() {
     lv_obj_set_style_pad_all(link_button_, 0, 0);
     lv_obj_set_size(link_button_, 64, 44);
     lv_obj_set_style_text_font(lv_obj_get_child(link_button_, 0), &lv_font_montserrat_32, 0);
+    // the time, in the corner; touching it opens the time zone and the internet time
+    clock_button_ = button(
+        bar, "",
+        [this] {
+            if (model_.code_set && model_.user.empty()) {
+                ask_code(Question::Clock);
+            } else {
+                clock_window();
+            }
+        },
+        colors.surface, colors.text);
+    lv_obj_set_style_pad_all(clock_button_, 0, 0);
+    lv_obj_set_size(clock_button_, kClock, 44);
+    lv_obj_align(clock_button_, LV_ALIGN_RIGHT_MID, -12, 0);
+    // a small sign in its corner: the time shown is that of a computer that has not synchronised it
+    clock_mark_ = lv_label_create(clock_button_);
+    lv_label_set_text(clock_mark_, LV_SYMBOL_WARNING);
+    lv_obj_set_style_text_font(clock_mark_, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(clock_mark_, lv_color_hex(colors.warning), 0);
+    lv_obj_align(clock_mark_, LV_ALIGN_TOP_RIGHT, -2, 1);
+    lv_obj_add_flag(clock_mark_, LV_OBJ_FLAG_HIDDEN);
     // stop and mute are on every page, apart from the rest; neither starts anything, and both ask first
     const auto order = [this, bar](Text words, Question question, std::uint32_t fill, std::uint32_t ink) {
         lv_obj_t* item = button(bar, tr(as_int(words)), [this, question] { ask(question); }, fill, ink);
@@ -654,7 +854,7 @@ void Ui::rebuild() {
     lv_obj_set_style_text_font(lv_obj_get_child(mute_bar_, 0), &lv_font_montserrat_32, 0);
     lv_obj_set_style_border_width(mute_bar_, 2, 0);
     lv_obj_set_style_border_color(mute_bar_, lv_color_hex(colors.accent), 0);
-    lv_obj_align(mute_bar_, LV_ALIGN_RIGHT_MID, -12, 0);
+    lv_obj_align(mute_bar_, LV_ALIGN_RIGHT_MID, -(12 + kClock + 14), 0);
     stop_bar_ = order(Text::stop_short, Question::Stop, colors.accent, colors.on_accent);
     // the symbol of stop comes from the built-in font
     lv_obj_t* stop_words = lv_obj_get_child(stop_bar_, 0);
@@ -755,6 +955,17 @@ void Ui::show_link() {
     const bool usb = model_.settings.source == Source::Usb;
     const bool missing = model_.why == LinkWhy::Waiting || (usb && model_.linked && model_.why != LinkWhy::None);
     const std::uint32_t tone = missing ? colors.warning : (model_.linked ? colors.ok : colors.danger);
+    // without a time that can be trusted no time is written, only the sign of it
+    const std::string now = clock_words(model_.clock_minute);
+    lv_obj_t* time = lv_obj_get_child(clock_button_, 0);
+    lv_label_set_text(time, now.empty() ? LV_SYMBOL_REFRESH : now.c_str());
+    lv_obj_set_style_text_font(time, now.empty() ? &lv_font_montserrat_32 : &synwave_font_latin_m, 0);
+    lv_obj_set_style_text_color(time, lv_color_hex(now.empty() ? colors.warning : colors.text), 0);
+    if (!now.empty() && !model_.clock.synced) {
+        lv_obj_remove_flag(clock_mark_, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(clock_mark_, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_t* link_icon = lv_obj_get_child(link_button_, 0);
     lv_label_set_text(link_icon, usb ? LV_SYMBOL_USB : LV_SYMBOL_WIFI);
     lv_obj_set_style_text_color(link_icon, lv_color_hex(tone), 0);
@@ -766,7 +977,8 @@ void Ui::show_link() {
     lv_obj_set_style_border_color(mute_bar_, lv_color_hex(silenced || model_.mute == NetMute::Pending ? colors.warning : colors.accent), 0);
     const auto state = state_of(model_.state, colors);
     lv_label_set_text(state_label_, tr(as_int(state.first)));
-    lv_obj_set_style_bg_color(state_dot_, lv_color_hex(state.second), 0);
+    lv_label_set_text(state_dot_, state_symbol(model_.state));
+    lv_obj_set_style_text_color(state_dot_, lv_color_hex(state.second), 0);
     lv_obj_set_style_border_color(state_chip_, lv_color_hex(state.second), 0);
     // without permission to stop there is no button for it here; the transmitter page says so
     if (model_.can_stop) {
@@ -776,10 +988,10 @@ void Ui::show_link() {
     }
     lv_obj_update_layout(mute_bar_);
     lv_obj_align_to(stop_bar_, mute_bar_, LV_ALIGN_OUT_LEFT_MID, -14, 0);
-    const int taken = 12 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
+    const int taken = 12 + kClock + 14 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
     lv_obj_align(link_button_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
     const Model& m = model_;
-    if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get())) {
+    if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get(), &m.processor, &m.audio)) {
         lv_obj_remove_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
@@ -803,11 +1015,21 @@ std::string Ui::page_key() const {
     const auto add = [&key](const std::string& part) { key += '|' + part; };
     add(std::to_string(static_cast<int>(m.why)) + m.why_detail);
     switch (page_) {
+        case Page::Processor:
+            add(processor_key());
+            break;
+        case Page::Audio:
+            add(audio_key());
+            break;
         case Page::Signal:
             add(shape_of(m.profile.get()) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
                 std::to_string(static_cast<int>(m.state)) +
                 std::to_string(m.linked));
             add(std::to_string(m.server_set) + std::to_string(m.detail.valid) + std::to_string(m.detail.simulated));
+            add(std::to_string(m.detail.rds2_on));
+            for (const OutputItem& item : m.detail.outputs) {
+                add(std::to_string(item.fm) + std::to_string(item.enabled));
+            }
             break;
         case Page::Rf:
         case Page::Maintenance:
@@ -862,6 +1084,8 @@ std::string Ui::page_key() const {
                 add(std::to_string(editing(m.settings, static_cast<Editing>(i))));
             }
             add(std::to_string(m.code_set) + std::to_string(m.settings.ews_screen) + std::to_string(m.settings.menu_all));
+            add(std::to_string(m.settings.card_enabled) + std::to_string(m.settings.card_passwords) + std::to_string(m.card.serial) +
+                std::to_string(m.card.busy));
             break;
         case Page::Rds:
         case Page::Level: {
@@ -1088,9 +1312,12 @@ void Ui::update(const Model& model) {
     show_link();
     sample_trend();
     offer_setup();
+    card_changed();
     // never under a person who is typing
     const bool typing = keyboard_ != nullptr && !lv_obj_has_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
     refresh_live();
+    phone_refresh();
+    clock_refresh();
     // nor under a question: its buttons belong to the page
     if (!typing && !holding_ && dialog_ == nullptr && page_key() != key_) {
         build_page();
@@ -1118,9 +1345,14 @@ void Ui::build_page() {
     free_handlers(handlers_);
     live_.clear();
     lv_obj_clean(content_);
+    // the sound is heard only on its page: leaving it stops it
+    if (page_ != Page::Audio && !model_.listen.source.empty() && actions_.listen) {
+        actions_.listen("", "");
+    }
     url_field_ = nullptr;
     token_field_ = nullptr;
     http_switch_ = nullptr;
+    card_pass_ = nullptr;
     if (keyboard_ != nullptr) {
         lv_obj_add_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_height(content_, BOARD_H - kBar);
@@ -1139,6 +1371,8 @@ void Ui::build_page() {
         case Page::Dab: build_dab(); break;
         case Page::Config: build_config(); break;
         case Page::Outputs: build_outputs(); break;
+        case Page::Processor: build_processor(); break;
+        case Page::Audio: build_audio(); break;
         case Page::Alarms: build_alarms(); break;
         case Page::Network: build_network(); break;
         case Page::System: build_system(); break;
@@ -1203,8 +1437,9 @@ void Ui::build_wifi() {
     const std::string saved = model_.settings.wifi_ssid.empty() ? std::string(tr(as_int(Text::wifi_none)))
                                                                 : model_.settings.wifi_ssid;
     label(content_, "Wi-Fi: " + saved + (model_.wifi_address.empty() ? "" : "  -  " + model_.wifi_address), 1, colors.text);
-    label(content_, std::string(tr(as_int(Text::cable))) + ": " + (model_.cable_text.empty() ? "-" : model_.cable_text), 0,
-          colors.muted);
+    if (!model_.cable_text.empty()) {  // a build with the cable network (CONFIG_SYNWAVE_ETHERNET, off as shipped)
+        label(content_, std::string(tr(as_int(Text::cable))) + ": " + model_.cable_text, 0, colors.muted);
+    }
     lv_obj_t* actions = row(content_);
     button(actions, tr(as_int(model_.scanning ? Text::wifi_searching : Text::wifi_search)), [this] { actions_.scan(); },
            colors.accent, colors.on_accent);
@@ -1401,6 +1636,18 @@ void Ui::build_settings() {
         }
     });
     build_editing_switches();
+    // offered by the computer on the cable; the technician code comes first where one is set
+    if (model_.phone.offered) {
+        button(content_, phone_text(PhoneText::title, model_.settings.language),
+               [this] {
+                   if (model_.code_set) {
+                       ask_code(Question::Phones);
+                   } else {
+                       phone_window();
+                   }
+               },
+               colors.surface, colors.text);
+    }
     label(content_, tr(as_int(Text::brightness)), 1, colors.text);
     lv_obj_t* slider = lv_slider_create(content_);
     lv_obj_set_width(slider, LV_PCT(90));
@@ -1411,6 +1658,7 @@ void Ui::build_settings() {
     lv_obj_set_style_bg_color(slider, lv_color_hex(colors.accent), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(slider, lv_color_hex(colors.accent), LV_PART_KNOB);
     bind(slider, LV_EVENT_RELEASED, [this](lv_obj_t* object) { actions_.set_brightness(static_cast<int>(lv_slider_get_value(object))); });
+    build_card();
 }
 
 void Ui::build_update() {

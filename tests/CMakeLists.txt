@@ -33,6 +33,18 @@ add_executable(test_menu test_menu.cpp)
 target_include_directories(test_menu PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_menu COMMAND test_menu)
 
+add_executable(test_clock test_clock.cpp)
+target_include_directories(test_clock PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_clock COMMAND test_clock)
+
+add_executable(test_processor test_processor.cpp)
+target_include_directories(test_processor PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_processor COMMAND test_processor)
+
+add_executable(test_audio test_audio.cpp)
+target_include_directories(test_audio PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_audio COMMAND test_audio)
+
 add_executable(test_build_settings test_build_settings.cpp)
 target_compile_definitions(test_build_settings PRIVATE "SYNWAVE_REPO_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}/..\"")
 add_test(NAME test_build_settings COMMAND test_build_settings)
@@ -109,6 +121,11 @@ add_executable(test_panel_core test_panel_core.cpp)
 target_include_directories(test_panel_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_panel_core COMMAND test_panel_core)
 
+# The settings on the microSD card: the file, its cryptography and how it is written.
+add_executable(test_settings_file test_settings_file.cpp)
+target_include_directories(test_settings_file PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_settings_file COMMAND test_settings_file)
+
 # The network settings of a DAB multiplex and the external encoder of a station.
 add_executable(test_dab_network test_dab_network.cpp)
 target_include_directories(test_dab_network PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
@@ -143,3 +160,8 @@ add_test(NAME test_live_levels COMMAND test_live_levels)
 add_executable(test_extras test_extras.cpp)
 target_include_directories(test_extras PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 add_test(NAME test_extras COMMAND test_extras)
+
+# The paired phones seen from the screen: the frames of the cable and the bytes of a phone.
+add_executable(test_phone test_phone.cpp)
+target_include_directories(test_phone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+add_test(NAME test_phone COMMAND test_phone)

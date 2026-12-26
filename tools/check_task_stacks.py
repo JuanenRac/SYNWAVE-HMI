@@ -19,10 +19,12 @@ import subprocess
 import sys
 
 NET_STACK = 16384  # main/net.cpp, the "server" task
+JOBS_STACK = 12288  # main/app_main.cpp, the "jobs" task
 
 # task: (stack in bytes, or the configuration key that holds it; the functions whose frames add up)
 TASKS = {
     "main": ("CONFIG_ESP_MAIN_TASK_STACK_SIZE", ("app_main", "model_of")),
+    "jobs": (JOBS_STACK, ("::work", "card_export_job", "card_import_job")),
     "server": (NET_STACK, ("net::(anonymous namespace)::run", "read_extra", "net::(anonymous namespace)::ask")),
 }
 

@@ -7,14 +7,18 @@
 //   synwave_screens OUTPUT_DIR
 // Every page in the eight languages with the main theme, and the status and settings pages in every theme. A letter without
 // glyph or a text that does not fit in its box fails.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "catalog_data.hpp"
+#include "audio_sample.hpp"
+#include "processor_sample.hpp"
 #include "rf_sample.hpp"
 #include "editing.hpp"
 #include "logo/logo_images.hpp"
@@ -23,6 +27,7 @@
 #include "splash.hpp"
 #include "streams.hpp"
 #include "themes.hpp"
+#include "phone_text.hpp"
 #include "ui.hpp"
 
 LV_FONT_DECLARE(synwave_font_latin_s);
@@ -141,6 +146,7 @@ void save(const std::string& directory, const std::string& name) {
 
 Model sample() {
     Model m;
+    m.clock_minute = 12 * 60 + 30;
     m.settings.wifi_ssid = "Studio";
     m.settings.server_url = "https://synwave.local";
     m.settings.cert_sha256 = std::string(64, 'a');  // made up
@@ -259,6 +265,74 @@ Waterfall sample_waterfall() {
     return parse_waterfall(body + "]}}}");
 }
 
+// The audio processor page, FM and DAB+, with SIMULATED answers (processor_sample.hpp).
+void draw_processor(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.may_programme = true;
+    m.pin_mode = false;
+    m.user.clear();
+    m.code_set = true;
+    m.processor = parse_processor(processor_sample::view());
+    m.processor.frame = parse_processor_frame(processor_sample::meters_fm());
+    if (!m.processor.loaded || !m.processor.frame.loaded) {
+        std::fprintf(stderr, "the sample of the audio processor does not parse\n");
+        ++g_failures;
+    }
+    const auto end = [&](const std::string& name, int at) {
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), at, LV_ANIM_OFF);
+        save(out, name);
+    };
+    // the page keeps the processor last chosen: with only FM in the answer it starts there
+    Model fm = m;
+    fm.processor.units.erase(std::remove_if(fm.processor.units.begin(), fm.processor.units.end(),
+                                            [](const ProcessorUnit& unit) { return !unit.fm; }),
+                             fm.processor.units.end());
+    ui.show(Page::Processor);
+    ui.update(fm);
+    ui.update(m);
+    save(out, head + "processor");
+    end(head + "processor-middle", 440);
+    end(head + "processor-end", 10000);
+    ui.ask(Question::Processor);
+    save(out, head + "processor-question");
+    Model dab = m;
+    std::vector<ProcessorUnit> only;
+    for (const ProcessorUnit& unit : m.processor.units) {
+        if (!unit.fm) {
+            only.push_back(unit);
+        }
+    }
+    dab.processor.units = only;
+    dab.processor.frame = parse_processor_frame(processor_sample::meters_dab());
+    ui.show(Page::Signal);
+    ui.show(Page::Processor);
+    ui.update(dab);
+    save(out, head + "processor-dab");
+    ui.show(Page::Status);
+}
+
+// The listen and meters page, with SIMULATED answers (audio_sample.hpp).
+void draw_audio(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.audio = parse_audio(audio_sample::view());
+    apply_audio_meters(audio_sample::meters(), m.audio);
+    m.audio_offered = true;
+    if (!m.audio.loaded || m.audio.levels.empty()) {
+        std::fprintf(stderr, "the sample of the audio points does not parse\n");
+        ++g_failures;
+    }
+    ui.show(Page::Audio);
+    ui.update(m);
+    save(out, head + "audio");
+    m.listen.source = "station:1";
+    m.listen.point = "stream";
+    m.listen.sounding = true;
+    ui.update(m);
+    lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), 10000, LV_ANIM_OFF);
+    save(out, head + "audio-listening");
+    ui.show(Page::Status);
+}
+
 // Every part of the analyzer tab of FM and DAB, with SIMULATED answers (rf_sample.hpp).
 void draw_analyzer(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
     static const char* const kDabParts[] = {"overview", "mask", "constellation", "impulse", "transmitters", "limits"};
@@ -305,7 +379,7 @@ void draw_analyzer(Ui& ui, const Model& base, const std::string& out, const std:
 void sample_editing(Model& m) {
     m.rds = std::make_shared<const edit::RdsDoc>(edit::parse_rds(
         R"json({"status":"ok","data":{"revision":4,"effective":{"ps":"SYNWAVE","radiotext":"Laboratory test signal"},"active":{"preset":"Night","reason":"week"},
-"encoder_connected":false,"unsupported":["ps_modes","rt_messages"],"settings":{"enabled":true,"pi":"2C01","ps":"SYNWAVE","radiotext":"Laboratory test signal","pty":10,
+"encoder_connected":false,"unsupported":["ps_modes","rt_messages"],"settings":{"enabled":true,"rds2":{"on":true,"levels_khz":[2.5,2,0]},"pi":"2C01","ps":"SYNWAVE","radiotext":"Laboratory test signal","pty":10,
 "tp":false,"music":true,"clock_time":false,"af":[100.5],"follow_programme":true,"other_stations":[],"ps_mode":"frames","ps_align":"left","ps_text":"SYNWAVE laboratory","ps_step":1,"ps_seconds":2,
 "ps_frames":[{"text":"SYNWAVE","seconds":3,"repeats":1,"enabled":true},{"text":"{time}","seconds":2,"repeats":1,"enabled":false}],
 "switches":{"ps_modes":true,"rt_messages":true,"schedule":false,"timetable":true,"sources":true},"rt_clear":true,
@@ -376,6 +450,13 @@ void draw_editing(Ui& ui, const Model& base, const std::string& out, const std::
         scrolled(10000);
         save(out, head + "rds-" + tabs[tab] + "-end");
     }
+    Model two = m;
+    two.rds_profile = 4;
+    ui.update(two);
+    ui.show_rds(5);
+    ui.update(two);
+    save(out, head + "rds-rds2");
+    ui.update(m);
     ui.show_rds(3);
     ui.update(m);
     ui.ask(Question::Edit);
@@ -492,6 +573,55 @@ void draw_extras(Ui& ui, const Model& base, const std::string& out, const std::s
     ui.show(Page::Status);
 }
 
+// The page of the paired phones: the switch off, a pairing window with its QR and a phone to remove.
+void draw_phones(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.wifi_address = "192.168.1.60";  // made up
+    m.phone.offered = true;
+    ui.show(Page::Settings);
+    ui.update(m);
+    ui.phone_window();
+    save(out, head + "phones-off");
+    m.phone.enabled = true;
+    m.phone.open = true;
+    m.phone.left_s = 118;
+    m.phone.url = "synwave://phone?v=1&h=192.168.1.60&p=7443&w=0a1b2c3d&s=ycnKy8zNzs_Q0dLT1NXW1w";  // made up
+    m.phone.phones = {{"0123456789abcdef", "Pixel 9", true}, {"fedcba9876543210", "Tablet", false}};
+    ui.update(m);
+    save(out, head + "phones-pairing");
+    ui.close_phones();
+}
+
+// The clock: the time in the corner, its window and the sign of a time that cannot be trusted.
+void draw_clock(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.clock.valid = true;
+    m.clock.synced = true;
+    m.clock.zone = m.clock.zone_chosen = "Europe/Madrid";
+    m.clock.machine_zone = "Europe/London";
+    m.clock.ntp_server = "pool.ntp.org";
+    m.clock_minute = 12 * 60 + 30;
+    m.zones = std::make_shared<const std::vector<std::string>>(std::vector<std::string>{"UTC", "Europe/Madrid", "Europe/Paris", "America/Lima"});
+    ui.show(Page::Settings);
+    ui.update(m);
+    ui.clock_window();
+    save(out, head + "clock");
+    ui.close_phones();
+    m.clock.synced = false;
+    m.clock_minute = -1;
+    ui.update(m);
+    ui.clock_window();
+    save(out, head + "clock-unsynced");
+    ui.close_phones();
+    m.clock.internet = false;  // the time of a computer that has not synchronised it
+    m.clock_minute = 12 * 60 + 30;
+    ui.update(m);
+    save(out, head + "clock-computer");
+    ui.clock_window();
+    save(out, head + "clock-computer-window");
+    ui.close_phones();
+}
+
 // Every letter of every text must have its glyph in the fonts of its language, or the screen shows an empty box.
 void check_glyphs() {
     const lv_font_t* const latin[] = {&synwave_font_latin_s, &synwave_font_latin_m, &synwave_font_latin_l};
@@ -517,6 +647,11 @@ void check_glyphs() {
         const std::string code = kLanguages[static_cast<std::size_t>(language)];
         const auto& fonts = code == "ja" ? japanese : (code == "zh" ? chinese : latin);
         for (const TextRow& row : kTexts) {
+            for (const lv_font_t* font : fonts) {
+                need(font, row.words[static_cast<std::size_t>(language)], row.key);
+            }
+        }
+        for (const PhoneRow& row : kPhoneTexts) {
             for (const lv_font_t* font : fonts) {
                 need(font, row.words[static_cast<std::size_t>(language)], row.key);
             }
@@ -611,6 +746,8 @@ void check_menu(Ui& ui, const Model& base, int purpose, int modes, bool all) {
 // On every page: one notice with simulated data, none with data of hardware.
 void check_notice(Ui& ui, const Model& base) {
     Model real = base;
+    real.processor.simulated = false;
+    real.audio = AudioView();
     real.detail.simulated = false;
     for (Reading& reading : real.detail.readings) {
         reading.hardware = true;
@@ -708,6 +845,59 @@ void draw_front(Ui& ui, const Model& base, const std::string& out, const std::st
     save(out, "menu-" + lang + "-factory-fm-config");
 }
 
+// The microSD card section of the settings and what a file would change.
+void draw_card(Ui& ui, const Model& base, const std::string& out, const std::string& head, int& serial) {
+    Model m = base;
+    const auto scrolled = [](int y) { lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), y, LV_ANIM_OFF); };
+    m.settings.card_enabled = false;
+    const auto show = [&](const std::string& name) {
+        m.card.serial = ++serial;
+        ui.update(m);
+        lv_obj_update_layout(lv_screen_active());
+        scrolled(10000);
+        save(out, head + name);
+    };
+    ui.show(Page::Settings);
+    show("card-off");
+    m.settings.card_enabled = true;
+    show("card-on");
+    m.settings.card_passwords = true;
+    for (const auto& [note, name] : {std::pair{Text::card_no_card, "card-no-card"}, std::pair{Text::card_exported_pass, "card-saved"},
+                                     std::pair{Text::card_format, "card-format"}, std::pair{Text::card_unreadable, "card-unreadable"},
+                                     std::pair{Text::card_damaged, "card-damaged"}, std::pair{Text::card_family, "card-family"},
+                                     std::pair{Text::card_needs_pass, "card-needs-pass"}, std::pair{Text::card_secrets_off, "card-secrets-off"}}) {
+        m.card.note = note;
+        m.card.failed = note != Text::card_exported_pass;
+        show(name);
+    }
+    // a file that changes a bit of everything
+    Settings now = m.settings;
+    now.wifi_ssid = "Studio";
+    now.wifi_password = "made-up-password";
+    now.server_url = "https://synwave.local";
+    now.token = "made-up-token";
+    now.ews_screen = false;
+    Settings file = now;
+    file.language = now.language == 0 ? 1 : 0;
+    file.theme = now.theme == 0 ? 1 : 0;
+    file.brightness = 55;
+    file.wifi_ssid = "Transmitter site";
+    file.server_url = "https://site.local:8443";
+    file.source = Source::Network;
+    file.live_meters = false;
+    file.ews_screen = true;
+    const std::uint8_t salt[card::kSaltBytes] = {};
+    const std::uint8_t nonce[cardcrypto::kNonceBytes] = {};
+    auto loaded = std::make_shared<card::Loaded>(card::load(now, card::export_text(file, {}, salt, nonce), {}));
+    m.card.note = Text::count;
+    m.card.preview = loaded;
+    m.card.serial = ++serial;
+    ui.update(m);
+    save(out, head + "card-preview");
+    m.card.preview.reset();
+    show("card-after");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -765,6 +955,10 @@ int main(int argc, char** argv) {
             save(out, head + pages[page]);
         }
         draw_front(ui, m, out, head, language < 2);
+        draw_processor(ui, m, out, head);
+        draw_audio(ui, m, out, head);
+        draw_phones(ui, m, out, head);
+        draw_clock(ui, m, out, head);
         for (std::size_t part = 1; part < kPowerParts.size(); ++part) {
             ui.show_power(part);
             ui.update(m);
@@ -1076,6 +1270,8 @@ int main(int argc, char** argv) {
         // equipment never set up: the assistant opens by itself from the first page, once
         draw_editing(ui, m, out, head);
         draw_extras(ui, m, out, head);
+        static int card_serial = 0;
+        draw_card(ui, m, out, head, card_serial);
         Model fresh = m;
         fresh.commissioned = 0;
         ui.show(Page::Status);
@@ -1096,6 +1292,34 @@ int main(int argc, char** argv) {
             ui.show(page);
             ui.update(m);
             save(out, "theme" + std::to_string(i) + "_" + pages[static_cast<int>(page)]);
+        }
+    }
+    // a finger held on a sign shows its words and gives no order; a touch gives it
+    {
+        ui.show(Page::Update);
+        Model m = sample();
+        ui.update(m);
+        std::vector<lv_obj_t*> buttons;
+        collect_buttons(lv_obj_get_child(lv_screen_active(), 2), buttons);
+        int signs = 0;
+        for (lv_obj_t* one : buttons) {
+            if (lv_obj_get_child_count(one) == 2 && lv_obj_has_flag(lv_obj_get_child(one, 0), LV_OBJ_FLAG_HIDDEN)) {
+                const std::uint32_t before = lv_obj_get_child_count(lv_layer_top());
+                lv_obj_send_event(one, LV_EVENT_LONG_PRESSED, nullptr);
+                if (lv_obj_get_child_count(lv_layer_top()) != before + 1) {
+                    std::fprintf(stderr, "a finger held on a sign does not show its words\n");
+                    ++g_failures;
+                }
+                save(out, "sign-words");
+                lv_obj_send_event(one, LV_EVENT_RELEASED, nullptr);
+                lv_timer_handler();
+                ++signs;
+                break;
+            }
+        }
+        if (signs == 0) {
+            std::fprintf(stderr, "no sign on the update page\n");
+            ++g_failures;
         }
     }
     std::printf("SCREENS=%s pictures=%d\n", g_failures == 0 ? "PASS" : "FAIL", g_pictures);

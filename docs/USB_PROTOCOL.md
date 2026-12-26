@@ -38,12 +38,23 @@ Little-endian, COBS encoded, frames separated by a `00` byte. Anything that does
 | `API_RESPONSE` | 33 | module to display | `{"status":200,"part":0,"more":true,"body":"text"}`, or `{"status":0,"error":"..."}` |
 | `SUBSCRIBE` | 34 | display to module | `{"topic":"levels"\|"none","rate":10}` |
 | `LIVE` | 35 | module to display | `{"part":0,"more":false,"data":"text"}`, or `{"ended":"..."}` |
+| `PHONE_ASK` ... `PHONE_CLOSE` | 36 to 40 | both | paired phones: the pairing window, the list and the bytes of each phone. Offered when `HELLO_ACK` says `"phone":1`; defined in `docs/PHONE_LINK.md` of SYNWAVE-CORE and served by `hmi-bridge` of SYNWAVE-SERVER (`synwave-hmi-link` does not offer them) |
 
 The lists are `stations`, `inputs` and `alarms`, read from the server with the read-only token of the service; there is no list of users or of the audit. A row holds `id`, `title`, `text`, `state`, `chosen` and `level` (0, 1 warning, 2 bad). A `PAGE_REQ` without an answer in 2 s is shown as not available, never as an empty list; the display reads an open list again every 5 s. Both ends drop a message type they do not know.
 
+## Listening
+
+| Message | Number | Direction | Payload |
+| --- | --- | --- | --- |
+| `AUDIO_LISTEN` | 45 | screen to computer | `{"source","point","authorization"?}`; an empty source stops |
+| `AUDIO_DATA` | 46 | computer to screen | `{"d"}`: base64 of 16 kHz, one channel, 16 bit samples |
+| `AUDIO_END` | 47 | computer to screen | `{"reason"}` |
+
+Offered when `HELLO_ACK` says `"audio":1`. The command id is that of the request. Served by `hmi-bridge` of SYNWAVE-SERVER (`docs/HMI_USB.md`). The screen holds at most half a second of sound and drops what is older.
+
 ## The pages over the cable
 
-While its data source is the USB link, the display reads and writes all its pages with messages 32 to 35, with no server address and no access token of its own. `hmi-bridge` of SYNWAVE-SERVER passes them to the server of the same computer and says it offers them in `HELLO_ACK`: `{"protocol":1,"api":1,"token":1,"live":1}`. `api` and `token` are both needed (`token`: the computer puts its own token where nobody is signed in); `live` gives the level meters. The server decides what is allowed, as over the network: the same permissions, PIN sign in, confirmations and audit. The display still asks for the technician code and the confirmations before an order. It is on with `SYNWAVE_HMI_API=1` (and `SYNWAVE_HMI_LIVE=1` for the meters) on the computer. `synwave-hmi-link` of this repository does not offer it: with it, or with the API off, the display shows the state, the lists and the mute only, and the pages say why.
+While its data source is the USB link, the display reads and writes all its pages with messages 32 to 35, with no server address and no access token of its own. `hmi-bridge` of SYNWAVE-SERVER passes them to the server of the same computer and says it offers them in `HELLO_ACK`: `{"protocol":1,"api":1,"token":1,"live":1}`. `api` and `token` are both needed (`token`: the computer puts its own token where nobody is signed in); `live` gives the level meters. The server decides what is allowed, as over the network: the same permissions, PIN sign in, confirmations and audit. The display still asks for the technician code and the confirmations before an order. It is on as shipped on the computer (`SYNWAVE_HMI_API=0` switches it off); the level meters need `SYNWAVE_HMI_LIVE=1`. `synwave-hmi-link` of this repository does not offer it: with it, or with the API off, the display shows the state, the lists and the mute only, and the pages say why.
 
 * The command identifier names the request or the subscription and is used once, so an order is never sent twice.
 * A body is cut into frames with the same identifier; only the first has `method`, `path` and `authorization`, all but the last say `more`. The display sends at most 32 kB and takes at most the size it expects of each answer (256 kB, 1 MB for the waterfall).

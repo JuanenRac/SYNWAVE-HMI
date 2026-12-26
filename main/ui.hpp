@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "clock_view.hpp"
 #include "config_form.hpp"
 #include "dab_network.hpp"
 #include "detail.hpp"
@@ -25,14 +26,19 @@
 #include "led_effects.hpp"
 #include "lists.hpp"
 #include "link_reason.hpp"
+#include "audio_link.hpp"
+#include "audio_view.hpp"
 #include "live_levels.hpp"
 #include "lvgl.h"
 #include "menu.hpp"
 #include "monitor.hpp"
+#include "phone_link.hpp"
 #include "preflight.hpp"
+#include "processor_view.hpp"
 #include "screen_text.hpp"
 #include "server_client.hpp"
 #include "settings.hpp"
+#include "settings_file.hpp"
 #include "streams.hpp"
 #include "tech_code.hpp"
 
@@ -44,7 +50,16 @@ const lv_font_t* screen_font(int language, int size);
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
 // only offered to a person signed in.
-enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow };
+enum class Question { Mute, Stop, Install, Restart, Reset, PlainHttp, Write, RenewHoldover, Source, Arm, ClearFault, Streams, ChainNetwork, Tune, Analyzer, Edit, EnableEdit, EwsStart, EwsStop, EwsAllow, CardImport, CardPasswords, Phones, Processor, Clock };
+
+// The microSD card section of the settings page.
+struct CardView {
+    int serial = 0;  // goes up with each thing to say
+    bool busy = false;
+    Text note = Text::count;  // of the last operation; count: nothing to say
+    bool failed = false;
+    std::shared_ptr<const card::Loaded> preview;  // a file that waits to be applied
+};
 
 struct Network {
     std::string ssid;
@@ -109,6 +124,7 @@ struct Model {
     std::uint32_t idle_s = kIdleSeconds;  // without anybody at the screen ends the session
     WritePhase order = WritePhase::Idle;  // of the last order to arm, confirm, acknowledge or clear
     std::string order_why;
+    CardView card;
     int commissioned = -1;  // -1 not said, 0 never set up, 1 set up
     int modes = -1;         // what the transmitter is switched on for (core/menu.hpp), -1 not said
     std::shared_ptr<const FactoryProfile> profile;  // what the factory made it for; null: everything
@@ -129,6 +145,12 @@ struct Model {
     WritePhase ews_write = WritePhase::Idle;  // of the last order of the warning
     std::string ews_why;
     PreflightView preflight;      // while the transmitter page is open
+    ProcessorView processor;      // while the audio processor page is open
+    WritePhase processor_write = WritePhase::Idle;  // of the last change of the audio processor
+    std::string processor_code;   // why it was refused
+    AudioView audio;              // while the listen and meters page is open
+    bool audio_offered = false;   // the computer on the cable passes sound
+    ListenState listen;           // what the loudspeaker is asked to play
     Notices notices;        // while the alarms page is open
     PowerView power;        // output level, while the amplifier page is open
     bool may_change = false;  // the permission to configure itself: RDS, timetables, multiplex, tuner
@@ -140,6 +162,11 @@ struct Model {
     ListState list_state = ListState::Idle;  // of the list the open page shows
     ListPage list;
     bool list_usb = false;  // it comes over the USB link, where nothing is changed
+    PhoneView phone;        // the paired phones, over the USB link
+    ClockView clock;        // of the computer
+    int clock_minute = -1;  // of the day, in the zone; -1: there is no time to show
+    std::shared_ptr<const std::vector<std::string>> zones;
+    WritePhase clock_write = WritePhase::Idle;  // of the last change of the clock
 };
 
 struct Actions {
@@ -186,6 +213,14 @@ struct Actions {
     std::function<void(bool on)> set_live_meters;
     std::function<void(bool on)> set_menu_all;  // every page, whatever is switched on
     std::function<void(bool on)> set_ews;  // whether the warning may be launched from the screen
+    // The microSD card: the switches of the screen and the copy of the settings. A passphrase is empty for a copy
+    // without passwords. Loading only reads; card_apply changes what the preview showed.
+    std::function<void(bool on)> set_card;
+    std::function<void(bool on)> set_card_passwords;
+    std::function<void(const std::string& passphrase)> card_export;
+    std::function<void(const std::string& passphrase)> card_import;
+    std::function<void()> card_apply;
+    std::function<void()> card_cancel;
     // Once confirmed, and as write. The server decides.
     std::function<void(bool start)> ews;
     std::function<void(int)> set_rds_profile;
@@ -203,6 +238,19 @@ struct Actions {
     std::function<void()> set_setup_offered;  // the setup assistant opened by itself
     std::function<void(const HistoryAsk&)> watch_history;  // which chart the history page shows
     std::function<void(int)> set_setup_step;
+    // Which unit of the audio processor the meters are of, and one change of it; once confirmed.
+    std::function<void(const std::string& unit)> processor_unit;
+    std::function<void(const std::string& path, const std::string& body)> processor;
+    // Listen and meters: the source whose levels are read, the point to hear (empty: stop) and how loud.
+    std::function<void(const std::string& source)> audio_source;
+    std::function<void(const std::string& source, const std::string& point)> listen;
+    std::function<void(int volume)> volume;
+    // The paired phones: the switch of this screen, the pairing window and removing one ("all": every one).
+    std::function<void(bool on)> phone_access;
+    std::function<void(bool open)> phone_window;
+    std::function<void(const std::string& id)> phone_revoke;
+    // A change of the time zone or of the internet time, as the JSON of what changes.
+    std::function<void(const std::string& parameters)> clock;
 };
 
 class Ui {
@@ -258,8 +306,29 @@ public:
     void ask_code(Question next);
     // The keypad that sets or changes the code.
     void define_code();
+    // The page of the paired phones (ui_phone.cpp).
+    void phone_window();
+    void close_phones() { close_dialog(); }
+    // The window of the clock (ui_clock.cpp).
+    void clock_window();
 
 private:
+    std::string clock_key() const;
+    void clock_refresh();
+    void clock_show_time();
+    void clock_order(const std::string& parameters);
+    static bool dropdown_open(lv_obj_t* parent);
+    std::string clock_shown_;   // empty while the window of the clock is closed
+    std::string clock_region_;  // chosen and waiting for the place
+    lv_obj_t* clock_now_ = nullptr;
+    lv_obj_t* clock_state_ = nullptr;
+    lv_obj_t* clock_button_ = nullptr;
+    lv_obj_t* clock_mark_ = nullptr;
+    std::string phone_key() const;
+    void phone_refresh();
+    std::string phone_shown_;   // empty while the page of the phones is closed
+    std::string phone_remove_;  // the phone whose removal waits for the second touch
+    lv_obj_t* phone_left_ = nullptr;
     static void on_event(lv_event_t* event);
     void rebuild();
     void show_link();
@@ -272,6 +341,20 @@ private:
     void build_dab();
     void build_config();
     void build_outputs();
+    // The audio processor (ui_processor.cpp).
+    void build_processor();
+    void processor_meters(const ProcessorUnit& unit);
+    void processor_stage(const ProcessorUnit& unit, const ProcessorStage& stage, bool may);
+    void processor_choose(bool fm, int channel);
+    void processor_order(const std::string& path, const std::string& body);
+    // Listen and meters (ui_audio.cpp).
+    void build_audio();
+    void audio_choose(const std::string& source);
+    std::string audio_key() const;
+    void view_selector(lv_obj_t* parent);
+    lv_obj_t* symbol_button(lv_obj_t* parent, const char* symbol, bool on, std::function<void()> run, bool chosen = false);
+    std::string processor_key() const;
+    void moving(std::function<void()> draw);  // drawn now and with every reading
     std::vector<Field> config_fields() const;
     void submit_setting(const Field& field, const std::string& typed);
     void wave_tabs(const std::vector<Text>& names, std::size_t shown, std::function<void(std::size_t)> open);
@@ -309,11 +392,16 @@ private:
     void build_rds();
     void build_level();
     void build_editing_switches();
+    // The microSD card (ui_card.cpp).
+    void build_card();
+    void card_window();
+    void card_changed();
     void rds_data(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_name(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_messages(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_schedule(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_sources(const std::shared_ptr<const edit::RdsDoc>& doc);
+    void rds_two(const std::shared_ptr<const edit::RdsDoc>& doc);
     void rds_change(const std::shared_ptr<const edit::RdsDoc>& doc, const std::function<void(edit::Value&)>& alter);
     void rds_text(lv_obj_t* parent, const std::shared_ptr<const edit::RdsDoc>& doc, Text name, const char* key, std::size_t limit);
     void rds_number(lv_obj_t* parent, const std::shared_ptr<const edit::RdsDoc>& doc, Text name, const char* key);
@@ -422,6 +510,11 @@ private:
     lv_obj_t* toggle(lv_obj_t* parent, const std::string& text, bool on, std::function<void(bool)> action);
     lv_obj_t* field(lv_obj_t* parent, const std::string& value, bool secret, std::size_t limit);
     void bind(lv_obj_t* object, lv_event_code_t code, std::function<void(lv_obj_t*)> handler);
+    void sign(lv_obj_t* button, const char* symbol, bool alone);
+    static void on_sign(lv_event_t* event);
+    void show_tip(lv_obj_t* button);
+    void hide_tip();
+    lv_obj_t* tip_ = nullptr;  // the words of the sign a finger is held on
     void keyboard_for(lv_obj_t* textarea);
     // The button that shows and hides what a secret field holds.
     lv_obj_t* eye(lv_obj_t* parent, lv_obj_t* textarea);
@@ -457,6 +550,11 @@ private:
     std::size_t fm_tab_ = 0;
     std::size_t dab_tab_ = 0;
     std::size_t rf_part_ = 0;  // of the analyzer tab
+    bool processor_fm_ = true;  // which audio processor its page shows
+    int processor_channel_ = 1;
+    std::string audio_source_;
+    int meters_view_ = 0;  // 0: input and output; 1: input; 2: output
+    int volume_ = 40;      // of the loudspeaker, not kept
     std::vector<std::uint16_t> constellation_pixels_;  // of the canvas of the constellation
     std::size_t channel_ = 0;  // of the FM and DAB pages
     std::size_t config_group_ = 0;
@@ -506,6 +604,10 @@ private:
     std::vector<std::function<void(lv_obj_t*)>*> fixed_handlers_;
     bool building_fixed_ = false;
     std::string join_ssid_;
+    lv_obj_t* card_pass_ = nullptr;
+    std::string card_passphrase_;  // typed for the operation that waits for its question
+    int card_seen_ = 0;
+    lv_obj_t* card_dialog_ = nullptr;
 };
 
 }  // namespace synwave::hmi

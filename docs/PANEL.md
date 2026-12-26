@@ -23,7 +23,7 @@ What belongs only to FM or only to DAB is left out in two steps. First the **fac
 - **PA / Power**: every reading of the amplifier, the power supplies and consumption, the temperatures and fans, and the frequency and reference, by instance.
 - **FM**: by channel, the signal (frequency, on air, deviations, MPX power and the multiplex spectrum), the audio input (source, levels, silence) and the RDS on air.
 - **DAB**: by channel, the multiplex (block, ensemble, capacity and errors), its services with their sub-channels, levels and programme text, and the ETI, EDI and TIST outputs. Under the outputs, the network settings the DAB chain service has in use (ZeroMQ encoder inputs, live changes, EDI destinations) and, with the permission to configure and a service that takes them, a way to change them (`multiplex.apply` with `network`; the multiplex in use stays), with what became of the order.
-- **RDS**: the RDS settings of the server in five tabs (data, name (PS) modes, RadioText rotation, timetable and saved sets, data sources on or off), changed from the screen and sent after a question (below).
+- **RDS**: the RDS settings of the server in five tabs (data, name (PS) modes, RadioText rotation, timetable and saved sets, data sources on or off), changed from the screen and sent after a question (below). The profile chosen at the top (basic, intermediate, advanced, complete or rds2; the preference `rds_profile` of the server) says how much is shown; **rds2** is complete and a sixth tab with the plan of the RDS2 carriers (on or off and a level for each of 66.5, 71.25 and 76 kHz), which the server keeps and sends to no encoder. A server that does not take the profile leaves the choice for the session.
 - **Output level** (button of the PA / Power page): the level in force and set and the licensed limit; the level by hand (only with the RF off), a temporary level and the level timetable. A value above the licensed limit is refused by the server and the screen says the limit; it changes nothing else (below).
 - **About**: the version, license and source, and the equipment: board, factory purpose, power model, data source, server, its version and health, running time. A line without a value shows a dash and why.
 - **Stations**: the stations (the source each one uses, and automatic, primary, backup or emergency to choose, after a question) and the audio inputs with their state, eight rows a page. The choice needs the server to allow it; where the compute module does not pass the pages over USB the list is only shown. Its third tab, **DAB+ streaming**, shows the multiplex of streaming stations of the server (`GET /api/stations`): capacity, where ETI and EDI go when the server says it and, for each station, the source in use, the title, the state of its input, level meters and alarms. With permission it is also made and changed there: services (name, addresses, labels, identifier, programme type, language, DAB or DAB+, bit rate, protection and, where the station service offers it, channel mode), order, name of the multiplex, saved multiplexes, the output, and the functions the server keeps on or off. A station may take its audio from an **external encoder** of yours (ZeroMQ, TCP or UDP at an IPv4 address and port; off as shipped), where the station service takes one: it then has no level meters, and ZeroMQ switched off or a port already in use show as alarms. Where the station service offers it, the **loudness leveller** of the multiplex (`POST /api/stations/leveller`) and of each station is chosen, each station says what levels it now and a chosen leveller that is not installed shows as an alarm. **DAB network** sets the ZeroMQ encoder inputs, the live changes of the multiplex and further EDI destinations (all off as shipped; `POST /api/stations/network`). Everything goes after a question; it is software only, with no radio output.
@@ -32,13 +32,23 @@ What belongs only to FM or only to DAB is left out in two steps. First the **fac
 - **Analyzer** (tab of the FM and DAB pages): in parts. *Overview*: the figures, the spectrum, the waterfall of the latest spectra (newest on top) and, where the analyzer says where it listens, a tuner card (frequency, with the DAB blocks on the DAB page, width and gain). *Spectrum mask*: the measured curve drawn against its limit, the verdict and the worst margin. On DAB, also *Constellation* (with the MER), *Impulse response* (echoes within and beyond the guard interval) and *Transmitters (TII)*. *Limits*: the limits of the server that raise alarms (each with its switch and figure), the parts of the measurement the analyzer can leave out and, when its signal is synthetic, simulated faults. Levels are relative and not calibrated; simulated or old data is marked; without an analyzer, or without an answer from it, it says so. Every change is sent only when confirmed, needs the permission to configure and changes only what is received and judged, never the transmitter. **Settings** has a switch for these screens (on as shipped; off, nothing of the analyzer is read) and one for changing it from the screen.
 - **Programme and RDS notices** (on the Alarms page): a forced programme, the next change, entries the clock skips, a running traffic announcement, RDS on air that differs from what is set and whether an encoder takes those settings. The programme timetable is edited in Studio; the RDS also on the RDS page.
 - **Equipment**: the settings of the equipment by group and channel (FM, RDS, audio input, DAB, outputs, reference, system) and the alarm limits of every quantity: the same ones SYNWAVE-STUDIO writes, from the catalog of SYNWAVE-CORE. A change needs a person signed in (or, where the server has no PIN sign in, the technician code) and a confirmation; what only goes with the RF off is not offered otherwise, nor what the token may not write. The last change can be undone. The server checks and audits everything.
-- **Network**: Wi-Fi search, join and forget and the cable address (IP101, DHCP); in its second part the data source (USB link, the default, or the server over the network) and, for the network server only, the server address, the access token and the pairing with the server. Every password and code field has a button that shows what is typed.
+- **Network**: Wi-Fi search, join and forget (the cable socket of the display is off as shipped, `CONFIG_SYNWAVE_ETHERNET`, and its address is shown only by a firmware built with it); in its second part the data source (USB link, the default, or the server over the network) and, for the network server only, the server address, the access token and the pairing with the server. Every password and code field has a button that shows what is typed.
 - **System**: the person signed in (below); version, board, running time and memory of the screen; health, version and configuration generation of the server; restart and reset of the settings; the setup assistant.
 - **Setup assistant**: language, network, server and pairing, technician code, a look at what blocks transmission, done. It writes nothing to the equipment, arms nothing and is taken up where it was left. It opens from the System page, and by itself once when the server says the equipment was never set up (no user and no setting written); without that word it never opens by itself.
 - **Update**: see below.
 - **Settings**: eight languages, five themes (the main one is white, silver, red and black) and the brightness.
 
-All pages work with either data source. Over the USB link the compute module has to offer them (`hmi-bridge` with `SYNWAVE_HMI_API=1`); with an older program only the state, the mute and the lists of stations, audio inputs and alarms are there, and the other pages say so. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. While anything shown is simulated, one notice in the bottom right corner says so on every page; no card or reading repeats it.
+All pages work with either data source. Over the USB link the compute module has to offer them (`hmi-bridge`, as shipped; `SYNWAVE_HMI_API=0` switches it off); with an older program only the state, the mute and the lists of stations, audio inputs and alarms are there, and the other pages say so. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. While anything shown is simulated, one notice in the bottom right corner says so on every page; no card or reading repeats it.
+
+## Audio processor
+
+Opened from **Signal**. FM and DAB are two processors (the FM one of SYNWAVE-BROADCAST and the DAB+ loudness leveller of SYNWAVE-MUX) and the page says which one is being changed; there is one unit for each channel. Every unit is off as shipped. The page reads `GET /api/processor` and the meters of the unit shown (`GET /api/processor/meters`, twice a second), and writes `POST /api/processor/units/{unit}` and `POST /api/processor/presets`, over the USB link or the network. A change needs the permission to change the programme, a person signed in (or, where the server has no PIN sign in, the technician code) and a confirmation. Presets are deleted in SYNWAVE-STUDIO. Simulation only: the server does not send the settings to the processor yet.
+
+## Listen and meters
+
+Opened from Signal. One source at a time (a station or a unit of the audio processor) with the points the server offers: stream in, encoder input and output, processor input and output. Each point has its peak and RMS levels; input, output or both are chosen with three icon buttons, here and on the processor page. A warning mark says a point is not measured from real sound.
+
+The speaker button of a point plays it on the loudspeaker of the display, one point at a time, with a volume that starts at 40 of 100 and is held below the most the codec gives. It stops on leaving the page. It needs the computer on the USB cable and listening switched on in the server (off as shipped, switched in Studio); over the network the page only shows levels. Sound: 16 kHz, one channel, 16 bit, about 44 kB/s on the cable. Not tried on a display.
 
 ## Changes from this screen
 
@@ -93,6 +103,17 @@ Pair again when the certificate of the server is renewed. A certificate other th
 
 The settings, the Wi-Fi password and the token are kept in NVS, which is not encrypted.
 
+## Settings on a microSD card
+
+The last section of **Settings** saves the settings of the screen to the card (`/synwave-settings.json`) and imports them on the same or another screen. Both switches are off as shipped:
+
+- **Use the card**: nothing touches the card while it is off. The card is mounted only for one export or import and released after it. FAT32 only (exFAT cards are not read).
+- **Passwords in the file**: allowing them asks the technician code where one is set, and each export and import asks for a passphrase of 10 characters or more, which is not kept. The Wi-Fi password and the token of the server are then encrypted (PBKDF2-HMAC-SHA256 and ChaCha20-Poly1305). Off, the file holds neither.
+
+The file holds the language, theme, brightness, name of the Wi-Fi network, address of the server, data source, update switches, which changes the screen offers and what it shows. It never holds the technician code, a PIN, a session or the accepted certificate. It is strict: a version, a kind of equipment and a SHA-256 over the settings (it finds damage, it is not a signature). A file that is broken, too large, of another version or of another equipment changes nothing.
+
+Importing asks the technician code where one is set, then shows every change with its old and new value; only **Apply** writes them, and not if a setting changed meanwhile. A file can switch a protection on but never off: plain HTTP, the update ways, the changes offered and the emergency warning page stay off where the screen has them off. A file with another server address makes the screen forget its certificate, and its token unless the file brings one: pair again. A file with another network name forgets the Wi-Fi password unless the file brings one. The file is written to a temporary name, read back and then put in place, so that a card pulled out leaves the earlier one.
+
 ## Updates
 
 Both ways are **off** until switched on, and nothing is installed without a person pressing Install. An image starts only when it is signed with the SYNWAVE update key (Ed25519 over `synwave-pkg/1|hmi|<version>|<sha256>`), is newer than the running one and is an image of this project. An update that does not stay up for one minute is rolled back at the next restart.
@@ -117,3 +138,35 @@ The console is on the UART port; the native USB port carries the link with the c
 ## Fonts
 
 `tools/make_fonts.py` writes `main/fonts/` from [Inter](https://github.com/rsms/inter) and Noto Sans JP and SC (SIL Open Font License 1.1). Run it after changing a text of `core/screen_text.hpp`.
+
+## Paired phones
+
+With the screen on the USB link to a computer running `hmi-bridge` with phones switched on, the settings page offers **Phones**: the switch of the Wi-Fi access (off from the factory), a QR that pairs one phone during two minutes, and the paired phones with their removal. The phone joins over the Wi-Fi network the screen is connected to (TCP port 7443) and then reaches the server through the screen with its own user and the rights of that user. The Wi-Fi is that of the ESP32-C6 of the display (`esp_hosted`), which has to carry a compatible firmware; Bluetooth is not done. Tried with host tests and the simulator only: not on a display, a radio or a phone.
+
+## Clock
+
+The time stands in the top right corner of every page. The screen has no clock source of its own: it reads `GET /api/v1/time` of the server every 30 s and counts on in between. The source is chosen: internet (NTP), or the time of the computer as it is, which works with no internet. A time of the computer that it has not synchronised is shown with a small warning sign. When the server gives no time, or has not answered for 150 s, a sign stands there instead: no time is made up.
+
+Touching the corner opens the time zone (the region, then the place; the first choice is the zone of the computer), the source of the time and the time server (`POST /api/v1/time`). Where a technician code is set it is asked first; where the server asks for a person, only one signed in changes anything. The server keeps the settings. It does not set the clock of the computer.
+
+
+## What the screen changes, beside SYNWAVE-STUDIO
+
+The screen on its cable and Studio are clients of the same server. With signing in by PIN off (as shipped) the screen asks for no user nor PIN.
+
+| What is programmed | Screen | Studio |
+|---|---|---|
+| FM frequency, level, deviation, stereo, pilot, pre-emphasis, limiter, sound sources and input levels | Yes (Settings of the equipment) | Yes |
+| RDS data, names, messages, timetable, sources and the RDS2 plan | Yes | Yes |
+| DAB blocks, levels, SFN, ETI and EDI outputs | Yes (Settings of the equipment) | Yes |
+| DAB ensemble, stations, their order, network, switches, levelling and saved set-ups | Yes | Yes |
+| DAB multiplex: apply | Yes | Yes |
+| Emergency warning, audio processor, output level timetable | Yes | Yes |
+| Tuner and analyzer limits, time and time zone | Yes | Yes |
+| DAB multiplex: put back the previous one | No | Yes |
+| Live orders to the DAB multiplexer (label, programme type, announcements, input, destination, reload) | No | Yes |
+| The single weekly grid; forcing and releasing a programme by hand | No | Yes |
+| RDS traffic announcement order, trying an RDS source | No | Yes |
+| Deleting a processor preset | No | Yes |
+| Station logos and emergency sound files (they need a file) | No | Yes |
+| Accounts, roles, backups, nodes, recorder, phones, server settings | No | Yes |

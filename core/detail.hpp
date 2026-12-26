@@ -93,6 +93,7 @@ struct Details {
     std::vector<FmChannel> fm;    // read only while the FM page is open
     std::vector<DabChannel> dab;  // read only while the DAB page is open
     SettingsView equipment;        // read only while the equipment settings or the outputs are open
+    bool rds2_on = false;  // read only while the signal page is open
     std::vector<OutputItem> outputs;  // read only while the page of all outputs is open
 };
 

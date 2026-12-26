@@ -13,12 +13,15 @@
 #include <optional>
 #include <string>
 
+#include "clock_view.hpp"
 #include "config_form.hpp"
 #include "detail.hpp"
 #include "editing.hpp"
 #include "ews.hpp"
 #include "extras.hpp"
 #include "preflight.hpp"
+#include "audio_view.hpp"
+#include "processor_view.hpp"
 #include "led_effects.hpp"
 #include "link_reason.hpp"
 #include "lists.hpp"
@@ -71,6 +74,14 @@ struct Snapshot {
     int ews_write = 0;            // as WritePhase
     std::string ews_why;
     PreflightView preflight;      // while the transmitter page is open
+    ClockView clock;              // of the computer
+    std::shared_ptr<const std::vector<std::string>> zones;  // the time zones that can be chosen
+    int clock_write = 0;          // as WritePhase
+    ProcessorView processor;      // while the audio processor page is open
+    int processor_write = 0;      // of the last change of it
+    std::string processor_code;
+    AudioView audio;              // while the listen and meters page is open
+    bool audio_offered = false;   // the computer on the cable passes sound
     ProgramsView programs;        // while the system page is open
     StreamsView streams;    // while the streaming tab or the alarms page is open
     int streams_write = 0;  // of the last order that changes the multiplex: as write
@@ -127,6 +138,15 @@ void tune(const std::string& body);
 // Changes the limits or the parts of the report of the analyzer (rf::kAlarmsPath or rf::kOptionsPath), its calibration
 // (kCalibrationPath) or a switch of the EDI reception (kReceptionSwitchPath); called only once a person confirmed it. The server checks who asks.
 void analyzer(const std::string& path, const std::string& body);
+// The unit of the audio processor whose meters are read, and one change of the processor (its routes only).
+void processor_unit(const std::string& unit);
+void processor(const std::string& path, const std::string& body);
+// A change of the clock of the computer: the JSON of what changes.
+void clock(const std::string& parameters);
+// The source of the audio path whose levels are read.
+void audio_source(const std::string& source);
+// The authorization of the person signed in, or empty.
+std::string bearer();
 // The list the open page shows, from which row; ListKind::None closes it.
 void open_list(ListKind kind, std::size_t offset);
 // Which source feeds a station; called only once a person confirmed it. The server checks who asks.

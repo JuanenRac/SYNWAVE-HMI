@@ -70,7 +70,7 @@ def check_versions() -> None:
 def main() -> int:
     check_versions()
     text = ""
-    for name in ("screen_text.hpp", "catalog_data.hpp"):
+    for name in ("screen_text.hpp", "catalog_data.hpp", "phone_text.hpp"):
         with open(os.path.join(ROOT, "core", name), encoding="utf-8") as handle:
             text += handle.read() + "\n"
     literal = re.compile(r'"((?:[^"\\]|\\.)*)"')
