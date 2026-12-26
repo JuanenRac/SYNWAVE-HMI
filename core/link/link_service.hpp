@@ -59,11 +59,22 @@ public:
 };
 
 constexpr std::size_t kCommandsKept = 64;
+// A display that does not answer CONFIG (an older one drops it) is not asked for ever.
+constexpr int kSettingsTries = 5;
 
 class LinkService {
 public:
     LinkService(StateSource& source, Supervisor& supervisor, ListSource* lists = nullptr)
         : source_(source), supervisor_(supervisor), lists_(lists) {}
+
+    // The settings to give the display (CONFIG) after its greeting; without them nothing is sent.
+    void give_settings(const PanelSettings& settings) { settings_ = settings; }
+    // The display answered that it applied the settings given now.
+    bool settings_applied() const { return applied_; }
+    // The display refused them (it changed nothing).
+    bool settings_refused() const { return refused_; }
+    // The last LED_STATE, with the time it arrived; nothing from a display that is not asked for it.
+    const std::optional<LedReport>& leds() const { return leds_; }
 
     // Returns the bytes to write to the port in answer.
     std::string receive(std::string_view bytes, std::uint64_t now_ms) {
@@ -79,6 +90,23 @@ public:
                     close_view();
                     out += encode(MessageType::HelloAck, 0, "{\"protocol\":1}");
                     out += state_frame(now_ms);
+                    forget_display();
+                    out += settings_frame(now_ms);
+                    break;
+                case MessageType::Config: {
+                    const auto doc = json::parse(frame.payload);
+                    if (doc && settings_) {
+                        const auto crc = detail::whole(&*doc, "crc", 0, 0xFFFFFFFFu);
+                        const auto done = detail::truth(&*doc, "applied");
+                        applied_ = done && *done && crc && *crc == settings_crc(*settings_);
+                        refused_ = done && !*done;
+                    }
+                    break;
+                }
+                case MessageType::LedState:
+                    if (const std::optional<LedReport> got = parse_led_state(frame.payload)) {
+                        leds_ = got;
+                    }
                     break;
                 case MessageType::Ping:
                     out += encode(MessageType::Pong, 0, {});
@@ -125,6 +153,10 @@ public:
             ping_at_ms_ = now_ms;
             out += encode(MessageType::Ping, 0, {});
         }
+        // not answered yet: the service may have started again while the display kept its session
+        if (heard_ && !applied_ && !refused_ && settings_tries_ < kSettingsTries && now_ms - settings_at_ms_ >= kHeartbeatMs) {
+            out += settings_frame(now_ms);
+        }
         return out;
     }
 
@@ -137,6 +169,7 @@ public:
         sent_ping_ = false;
         mute_requested_ = false;
         close_view();
+        forget_display();
         last_heard_ms_ = now_ms;
     }
 
@@ -170,6 +203,22 @@ private:
         state_at_ms_ = now_ms;
         sent_ = true;
         return encode(MessageType::State, 0, to_json(report));
+    }
+
+    void forget_display() {
+        applied_ = false;
+        refused_ = false;
+        settings_tries_ = 0;
+        leds_.reset();
+    }
+
+    std::string settings_frame(std::uint64_t now_ms) {
+        if (!settings_) {
+            return {};
+        }
+        settings_at_ms_ = now_ms;
+        ++settings_tries_;
+        return encode(MessageType::Config, 0, config_json(*settings_));
     }
 
     void want(ListKind kind) {
@@ -254,6 +303,12 @@ private:
     bool sent_ = false;
     bool sent_ping_ = false;
     bool mute_requested_ = false;
+    std::optional<PanelSettings> settings_;
+    std::optional<LedReport> leds_;
+    std::uint64_t settings_at_ms_ = 0;
+    int settings_tries_ = 0;
+    bool applied_ = false;
+    bool refused_ = false;
 };
 
 }  // namespace synwave::hmi

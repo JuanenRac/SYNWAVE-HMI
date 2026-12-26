@@ -373,6 +373,23 @@ static void streaming_stations_show_what_the_server_said() {
     CHECK(limited.stations.size() == kMaxStations && limited.stations[0].alarms.size() == kMaxStationAlarms);
 }
 
+static void the_loudness_leveller_of_the_multiplex() {
+    const StreamsView with = parse_streams(answer(
+        "{\"enabled\":true,\"report\":{\"leveller\":\"\",\"levellers\":{\"synwave\":true,\"loudnorm\":false},"
+        "\"alarms\":[{\"code\":\"LEVELLER_FALLBACK\",\"severity\":\"warning\"}],"
+        "\"stations\":[{\"id\":1,\"leveller\":\"loudnorm\",\"leveller_in_use\":\"synwave\"},{\"id\":2}]}}"));
+    CHECK(with.leveller && with.leveller->empty() && with.leveller_synwave && !with.leveller_loudnorm);
+    CHECK(with.stations[0].leveller == "loudnorm" && with.stations[0].leveller_in_use == "synwave");
+    CHECK(with.stations[1].leveller.empty() && with.stations[1].leveller_in_use.empty());
+    CHECK(with.alarms.size() == 1 && station_alarm_text(with.alarms[0].code) == Text::al_leveller);
+    // a service that says nothing about it offers no choice
+    const StreamsView without = parse_streams(answer("{\"enabled\":true,\"report\":{\"stations\":[]}}"));
+    CHECK(!without.leveller && without.leveller_synwave && without.leveller_loudnorm);
+    CHECK(leveller_name("loudnorm", 0) == "FFmpeg loudnorm" && leveller_name("synwave", 1) == "SYNWAVE (ligero)");
+    CHECK(leveller_name("other", 0) == "other");
+    CHECK(stations_path("/api/stations/leveller"));
+}
+
 static void the_multiplex_editor_data() {
     StreamsView view = parse_streams(answer(
         "{\"enabled\":true,\"report\":{\"output\":false,\"setup\":{\"name\":\"Sunday\",\"modified\":false},"
@@ -532,6 +549,7 @@ int main() {
     texts_and_numbers();
     streaming_stations_show_what_the_server_said();
     the_multiplex_editor_data();
+    the_loudness_leveller_of_the_multiplex();
     stream_words_and_meters();
     the_waterfall_is_newest_first_and_of_one_tuning();
     a_waterfall_too_large_is_said_and_a_state_is_named();

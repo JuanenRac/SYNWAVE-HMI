@@ -33,6 +33,8 @@ enum class MessageType : std::uint8_t {
     View = 8,
     PageRequest = 9,
     Page = 10,
+    Config = 11,    // module to display: its settings; the display answers with the same type
+    LedState = 12,  // display to module: what the front LEDs are doing
 };
 
 struct Frame {

@@ -617,7 +617,13 @@ extern "C" void app_main(void) {
             const net::Snapshot session = net::snapshot(now);
             if (!session.user.empty()) {
                 const std::uint32_t idle = lv_display_get_inactive_time(nullptr);
-                if (idle > session.idle_s * 1000) {
+                // the lock time of CONFIG over USB and that of the server: the shorter one applies
+                std::uint32_t idle_s = session.idle_s;
+                const auto& given = app.link().settings();
+                if (given && given->session_idle_s != 0 && given->session_idle_s < idle_s) {
+                    idle_s = given->session_idle_s;
+                }
+                if (idle > idle_s * 1000) {
                     net::sign_out();
                     ui->show(Page::Status);
                 } else if (idle < kTouchEveryMs && now - touched >= kTouchEveryMs) {

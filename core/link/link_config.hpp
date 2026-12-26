@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "led_config.hpp"
+#include "panel_settings.hpp"
 
 namespace synwave::hmi {
 
@@ -23,6 +24,8 @@ struct LinkConfig {
     std::uint32_t poll_ms = 1000;        // 200..2000, so that the state never looks old between two polls
     std::string supervisor_socket;       // local socket of the supervisor; empty: none, a mute is answered as failed
     std::uint32_t supervisor_timeout_ms = 500;  // 50..2000, under the 3 s the display waits
+    bool send_settings = true;  // CONFIG to the display; false: nothing of `panel` is sent and no LED_STATE asked
+    PanelSettings panel;        // the factory values are those the display already has
 };
 
 struct LinkConfigResult {
@@ -61,6 +64,18 @@ inline LinkConfigResult parse_link_config(std::string_view text) {
             result.config.supervisor_socket = val;
         } else if (key == "supervisor.timeout_ms" && detail::parse_uint(val, 2000, n) && n >= 50) {
             result.config.supervisor_timeout_ms = n;
+        } else if (key == "panel.config" && detail::parse_uint(val, 1, n)) {
+            result.config.send_settings = n == 1;
+        } else if (key == "panel.session_idle_s" && detail::parse_uint(val, kIdleLongestS, n) && (n == 0 || n >= kIdleShortestS)) {
+            result.config.panel.session_idle_s = n;
+        } else if (key == "led.enabled" && detail::parse_uint(val, 1, n)) {
+            result.config.panel.led_enabled = n == 1;
+        } else if (key == "led.brightness" && detail::parse_uint(val, 255, n)) {
+            result.config.panel.brightness = static_cast<std::uint8_t>(n);
+        } else if (key == "led.max_current_ma" && detail::parse_uint(val, kLedCurrentCeilingMa, n) && n > 0) {
+            result.config.panel.max_current_ma = static_cast<std::uint16_t>(n);
+        } else if (key == "led.report" && detail::parse_uint(val, 1, n)) {
+            result.config.panel.led_report = n == 1;
         } else {
             ++result.rejected;
         }

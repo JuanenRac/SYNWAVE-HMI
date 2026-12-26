@@ -13,6 +13,7 @@
 #include <string_view>
 
 #include "lists.hpp"
+#include "panel_settings.hpp"
 #include "protocol.hpp"
 #include "state_report.hpp"
 
@@ -56,6 +57,9 @@ public:
                 case MessageType::CommandResult:
                     result(frame);
                     break;
+                case MessageType::Config:
+                    config(frame.payload);
+                    break;
                 default:
                     break;
             }
@@ -80,6 +84,12 @@ public:
             sent_heartbeat_ = true;
             heartbeat_at_ms_ = now_ms;
             queue(greeted_ ? MessageType::Ping : MessageType::Hello);
+            // what the front LEDs are doing, only when the equipment asked for it
+            if (greeted_ && settings_ && settings_->led_report) {
+                LedReport leds = leds_;
+                leds.state = led_state_key(led_state(now_ms));
+                send(MessageType::LedState, led_state_json(leds));
+            }
         }
         std::string out;
         out.swap(out_);
@@ -132,6 +142,12 @@ public:
         return linked(now_ms) ? panel_state(report_, now_ms - report_at_ms_) : EquipmentState::Unknown;
     }
 
+    // The settings the equipment gave with CONFIG; nothing until it does. They are kept when the link is lost, so that
+    // LEDs that were turned off stay off, and replaced by the next CONFIG.
+    const std::optional<PanelSettings>& settings() const { return settings_; }
+    // What the strip driver is showing (led_report_of). Without a driver it is left as it starts: nothing lit.
+    void set_leds(const LedReport& leds) { leds_ = leds; }
+
     MuteStatus mute_status() const { return mute_; }
     const std::string& mute_reason() const { return mute_reason_; }
     std::uint8_t peer_version() const { return peer_version_; }
@@ -156,6 +172,16 @@ private:
             send(MessageType::View, view_json(wanted_));
         }
         send(MessageType::PageRequest, page_request_json(wanted_, offset_, kScreenRows));
+    }
+    void config(const std::string& payload) {
+        const std::optional<PanelSettings> got = parse_config(payload);
+        std::uint32_t crc = 0;
+        if (got) {
+            settings_ = got;
+            crc = settings_crc(*got);
+        }
+        send(MessageType::Config, "{\"version\":" + std::to_string(kConfigVersion) + ",\"crc\":" + std::to_string(crc) +
+                                      ",\"applied\":" + (got ? "true}" : "false}"));
     }
     void page(const std::string& payload) {
         std::optional<ListPage> got = page_from_json(payload);
@@ -229,6 +255,8 @@ private:
     std::uint8_t peer_version_ = 0;
     MuteStatus mute_ = MuteStatus::None;
     ListPage rows_;
+    std::optional<PanelSettings> settings_;
+    LedReport leds_;
     ListState list_state_ = ListState::Idle;
     ListKind wanted_ = ListKind::None;
     std::size_t offset_ = 0;
