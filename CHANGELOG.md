@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.9] - Animated splash, visual menu, factory mode and a fix of a boot loop
+
 - The splash is the animated SYNWAVE logo, drawn in layers: flowing lines, radio arcs, glow, pulse of the ring and shine over the name, with the loading bar below. It looks the same with every theme and stays at least 3 s. About shows the logo as a badge. The layers are kept compressed in the program and unpacked into the external RAM. Simulator pictures only; not tried on a display.
 - Start of the screen: a splash with a progress bar that advances only as each step of the start is done.
 - Menu: five large buttons on the left (Status, Signal, RF, Alarms, Maintenance) in place of the list; Signal is a diagram of the signal path whose blocks open their pages. No page was removed.
