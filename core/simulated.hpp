@@ -12,6 +12,7 @@
 #include "ews.hpp"
 #include "monitor.hpp"
 #include "preflight.hpp"
+#include "processor_view.hpp"
 
 namespace synwave::hmi {
 
