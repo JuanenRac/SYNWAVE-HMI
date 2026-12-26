@@ -578,6 +578,11 @@ void Ui::build_signal() {
     block(358, 120, LV_SYMBOL_GPS, Text::nav_tx, tone, reading("frequency.carrier"), [this] { show(Page::Transmitter); });
     block(537, 120, LV_SYMBOL_CHARGE, Text::sg_pa, tone, reading("pa.forward_power"), [this] { show_power(0); });
     block(716, 120, LV_SYMBOL_SHUFFLE, Text::nav_outputs, tone, reading("pa.vswr"), [this] { show(Page::Outputs); });
+    lv_obj_t* processing = button(board, tr(as_int(Text::nav_processor)), [this] { show(Page::Processor); }, colors.surface, colors.text);
+    lv_obj_set_pos(processing, 537, 340);
+    lv_obj_set_size(processing, 327, 70);
+    lv_obj_set_style_border_width(processing, 3, 0);
+    lv_obj_set_style_border_color(processing, lv_color_hex(colors.accent), 0);
     note(tr(as_int(Text::sg_hint)), colors.muted);
     if (fm_offer == Offer::Unavailable || rds_offer == Offer::Unavailable || dab_offer == Offer::Unavailable) {
         note(tr(as_int(Text::fac_none)), colors.warning);

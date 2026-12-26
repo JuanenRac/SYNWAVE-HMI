@@ -15,7 +15,8 @@
     "alarms": "Alarms",
     "settings": "Config",
     "maintenance": "Update",
-    "analyzer": "Fm"
+    "analyzer": "Fm",
+    "processor": "Processor"
   },
   "areas_left_out": {
     "programme": "The timetable is edited with a keyboard and a calendar in Studio; the screen shows on the alarms page only what is worth noticing about it",
@@ -27,6 +28,8 @@
     "help": "Studio has its help; the screen says what is missing on each page"
   },
   "routes_left_out": {
+    "/api/processor/presets/{}/delete": "Presets of the audio processor are deleted in Studio; the screen saves and recalls them",
+    "/api/processor/units/{}": "The screen builds this route from /api/processor/units/ and the unit",
     "/api/admin/settings": "Needs an administrator signed in at Studio; the server refuses a PIN session and the token of the screen",
     "/api/pairing/code": "Pairing a phone needs the permission to configure, which a panel anybody can touch does not hold; it is done in Studio",
     "/api/pairing/settings": "Pairing and discovery are switched in Studio",
@@ -87,6 +90,7 @@
     "/api/v1/config-transactions/{}/{}": "The screen writes the settings of the catalog, not free configuration"
   },
   "screen_routes_alone": {
+    "/api/processor/units/": "One unit of the audio processor: the unit is added on the screen",
     "/api/v1/ews": "Emergency warning launched from the screen, off as shipped; Studio and the server have not got it yet",
     "/api/analyzer/calibration": "The calibration profile of the RF analyzer is chosen on the screen; Studio has not got it yet",
     "/api/stations/": "Change and remove of one station: the number is added on the screen",

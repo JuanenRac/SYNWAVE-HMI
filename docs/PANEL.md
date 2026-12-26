@@ -40,6 +40,10 @@ What belongs only to FM or only to DAB is left out in two steps. First the **fac
 
 All pages work with either data source. Over the USB link the compute module has to offer them (`hmi-bridge` with `SYNWAVE_HMI_API=1`); with an older program only the state, the mute and the lists of stations, audio inputs and alarms are there, and the other pages say so. Without a server, or without an answer of the last three seconds, they say so and show nothing old. A token of the role auditor may only read the audit, which the screen does not show: the state is not asked for and these pages say that another token is needed. While anything shown is simulated, one notice in the bottom right corner says so on every page; no card or reading repeats it.
 
+## Audio processor
+
+Opened from **Signal**. FM and DAB are two processors (the FM one of SYNWAVE-BROADCAST and the DAB+ loudness leveller of SYNWAVE-MUX) and the page says which one is being changed; there is one unit for each channel. Every unit is off as shipped. The page reads `GET /api/processor` and the meters of the unit shown (`GET /api/processor/meters`, twice a second), and writes `POST /api/processor/units/{unit}` and `POST /api/processor/presets`, over the USB link or the network. A change needs the permission to change the programme, a person signed in (or, where the server has no PIN sign in, the technician code) and a confirmation. Presets are deleted in SYNWAVE-STUDIO. Simulation only: the server does not send the settings to the processor yet.
+
 ## Changes from this screen
 
 RDS, the output level, its timetable, the DAB+ multiplex, the network settings of the DAB chain, the RF analyzer (tuner, limits and parts) and the settings of the equipment each have a switch in **Settings** (kept in the screen; all on as shipped, turning one back on asks the technician code where one is set). A switch only allows offering the change: it also needs

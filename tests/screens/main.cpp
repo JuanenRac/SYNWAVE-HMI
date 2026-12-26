@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "catalog_data.hpp"
+#include "processor_sample.hpp"
 #include "rf_sample.hpp"
 #include "editing.hpp"
 #include "logo/logo_images.hpp"
@@ -257,6 +258,46 @@ Waterfall sample_waterfall() {
         body += R"(],"center_hz":100500000,"simulated":true})";
     }
     return parse_waterfall(body + "]}}}");
+}
+
+// The audio processor page, FM and DAB+, with SIMULATED answers (processor_sample.hpp).
+void draw_processor(Ui& ui, const Model& base, const std::string& out, const std::string& head) {
+    Model m = base;
+    m.may_programme = true;
+    m.pin_mode = false;
+    m.user.clear();
+    m.code_set = true;
+    m.processor = parse_processor(processor_sample::view());
+    m.processor.frame = parse_processor_frame(processor_sample::meters_fm());
+    if (!m.processor.loaded || !m.processor.frame.loaded) {
+        std::fprintf(stderr, "the sample of the audio processor does not parse\n");
+        ++g_failures;
+    }
+    const auto end = [&](const std::string& name, int at) {
+        lv_obj_scroll_to_y(lv_obj_get_child(lv_screen_active(), 2), at, LV_ANIM_OFF);
+        save(out, name);
+    };
+    ui.show(Page::Processor);
+    ui.update(m);
+    save(out, head + "processor");
+    end(head + "processor-middle", 440);
+    end(head + "processor-end", 10000);
+    ui.ask(Question::Processor);
+    save(out, head + "processor-question");
+    Model dab = m;
+    std::vector<ProcessorUnit> only;
+    for (const ProcessorUnit& unit : m.processor.units) {
+        if (!unit.fm) {
+            only.push_back(unit);
+        }
+    }
+    dab.processor.units = only;
+    dab.processor.frame = parse_processor_frame(processor_sample::meters_dab());
+    ui.show(Page::Signal);
+    ui.show(Page::Processor);
+    ui.update(dab);
+    save(out, head + "processor-dab");
+    ui.show(Page::Status);
 }
 
 // Every part of the analyzer tab of FM and DAB, with SIMULATED answers (rf_sample.hpp).
@@ -611,6 +652,7 @@ void check_menu(Ui& ui, const Model& base, int purpose, int modes, bool all) {
 // On every page: one notice with simulated data, none with data of hardware.
 void check_notice(Ui& ui, const Model& base) {
     Model real = base;
+    real.processor.simulated = false;
     real.detail.simulated = false;
     for (Reading& reading : real.detail.readings) {
         reading.hardware = true;
@@ -765,6 +807,7 @@ int main(int argc, char** argv) {
             save(out, head + pages[page]);
         }
         draw_front(ui, m, out, head, language < 2);
+        draw_processor(ui, m, out, head);
         for (std::size_t part = 1; part < kPowerParts.size(); ++part) {
             ui.show_power(part);
             ui.update(m);
