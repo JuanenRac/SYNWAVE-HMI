@@ -369,6 +369,7 @@ void Ui::ask(Question question) {
         case Question::Arm: words = Text::arm_q; break;
         case Question::ClearFault: words = Text::clear_q; break;
         case Question::PlainHttp: words = Text::http_q; break;
+        case Question::Processor: words = Text::proc_q; break;
         case Question::Edit: words = Text::ed_q_apply; break;
         case Question::EnableEdit: words = Text::set_q_enable; break;
         case Question::EwsStart: words = Text::ews_q_launch; break;
@@ -427,6 +428,11 @@ void Ui::ask(Question question) {
                 case Question::Analyzer:
                     if (actions_.analyzer) {
                         actions_.analyzer(pending_key_, pending_literal_);
+                    }
+                    break;
+                case Question::Processor:
+                    if (actions_.processor) {
+                        actions_.processor(pending_key_, pending_literal_);
                     }
                     break;
                 case Question::Source:
@@ -542,6 +548,7 @@ int Ui::watched() const {
         case Page::Rds: return 10;
         case Page::Level: return 11;
         case Page::Outputs: return 13;
+        case Page::Processor: return 16;
         case Page::Stations: return streams_tab_ ? 8 : 0;
         case Page::System: return 14;
         default: return 0;
@@ -797,7 +804,7 @@ void Ui::show_link() {
     const int taken = 12 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
     lv_obj_align(link_button_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
     const Model& m = model_;
-    if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get())) {
+    if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get(), &m.processor)) {
         lv_obj_remove_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
@@ -821,6 +828,9 @@ std::string Ui::page_key() const {
     const auto add = [&key](const std::string& part) { key += '|' + part; };
     add(std::to_string(static_cast<int>(m.why)) + m.why_detail);
     switch (page_) {
+        case Page::Processor:
+            add(processor_key());
+            break;
         case Page::Signal:
             add(shape_of(m.profile.get()) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
                 std::to_string(static_cast<int>(m.state)) +
@@ -1162,6 +1172,7 @@ void Ui::build_page() {
         case Page::Dab: build_dab(); break;
         case Page::Config: build_config(); break;
         case Page::Outputs: build_outputs(); break;
+        case Page::Processor: build_processor(); break;
         case Page::Alarms: build_alarms(); break;
         case Page::Network: build_network(); break;
         case Page::System: build_system(); break;

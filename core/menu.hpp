@@ -21,7 +21,7 @@ namespace synwave::hmi {
 
 enum class Page {
     Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup, History, Rds, Level, Outputs,
-    Signal, Rf, Maintenance, About
+    Signal, Rf, Maintenance, Processor, About
 };
 constexpr std::size_t kPages = static_cast<std::size_t>(Page::About) + 1;
 
@@ -45,6 +45,7 @@ constexpr MenuEntry kMenuEntries[] = {
     {Page::Stations, Page::Signal, 0},
     {Page::Dab, Page::Signal, kModeDab},
     {Page::Outputs, Page::Signal, 0},
+    {Page::Processor, Page::Signal, 0},
     {Page::Transmitter, Page::Rf, 0},
     {Page::Power, Page::Rf, 0},
     {Page::History, Page::Rf, 0},

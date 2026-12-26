@@ -12,6 +12,7 @@
 #include "ews.hpp"
 #include "monitor.hpp"
 #include "preflight.hpp"
+#include "processor_view.hpp"
 
 namespace synwave::hmi {
 
@@ -41,10 +42,12 @@ inline bool details_simulated(const Details& d) {
 }
 
 inline bool data_simulated(const Details& detail, const PowerView& power, const HistoryView& history, const AnalyzerView& analyzer,
-                           const EwsView& ews, const PreflightView& preflight, const edit::LevelDoc* level) {
+                           const EwsView& ews, const PreflightView& preflight, const edit::LevelDoc* level,
+                           const ProcessorView* processor = nullptr) {
     return details_simulated(detail) || (power.valid && power.simulated) || (history.loaded && history.any && history.simulated) ||
            (analyzer.has_reading && (analyzer.simulated || analyzer.waterfall.simulated)) || (ews.loaded && ews.simulated) ||
-           (preflight.loaded && preflight.simulated) || (level != nullptr && level->loaded && level->simulated);
+           (preflight.loaded && preflight.simulated) || (level != nullptr && level->loaded && level->simulated) ||
+           (processor != nullptr && processor->loaded && processor->simulated);
 }
 
 }  // namespace synwave::hmi

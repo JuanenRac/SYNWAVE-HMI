@@ -20,7 +20,7 @@ FetchContent_MakeAvailable(lvgl)
 
 set(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 file(GLOB FONTS "${ROOT}/main/fonts/*.c")
-add_executable(synwave_screens main.cpp "${ROOT}/main/ui.cpp" "${ROOT}/main/ui_data.cpp" "${ROOT}/main/ui_home.cpp" "${ROOT}/main/splash.cpp" "${ROOT}/main/ui_lists.cpp" "${ROOT}/main/ui_streams.cpp" "${ROOT}/main/ui_dab_network.cpp" "${ROOT}/main/ui_edit.cpp" "${ROOT}/main/ui_rf.cpp" "${ROOT}/main/ui_phone.cpp" "${ROOT}/main/ui_card.cpp" "${ROOT}/main/meter_widget.cpp" "${ROOT}/main/logo/logo_images.cpp" "${ROOT}/main/logo/logo_data.S" ${FONTS})
+add_executable(synwave_screens main.cpp "${ROOT}/main/ui.cpp" "${ROOT}/main/ui_data.cpp" "${ROOT}/main/ui_home.cpp" "${ROOT}/main/splash.cpp" "${ROOT}/main/ui_lists.cpp" "${ROOT}/main/ui_streams.cpp" "${ROOT}/main/ui_dab_network.cpp" "${ROOT}/main/ui_edit.cpp" "${ROOT}/main/ui_rf.cpp" "${ROOT}/main/ui_phone.cpp" "${ROOT}/main/ui_processor.cpp" "${ROOT}/main/ui_card.cpp" "${ROOT}/main/meter_widget.cpp" "${ROOT}/main/logo/logo_images.cpp" "${ROOT}/main/logo/logo_data.S" ${FONTS})
 target_include_directories(synwave_screens PRIVATE "${ROOT}/main" "${ROOT}/core" "${ROOT}/tests")
 target_compile_options(synwave_screens PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Werror>)
 target_compile_definitions(synwave_screens PRIVATE LV_CONF_PATH="${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h")

@@ -44,6 +44,7 @@ constexpr std::uint32_t kAnalyzerMs = 2000;
 constexpr std::uint64_t kWaterfallAgainMs = 60000;  // after an answer too large, before it is asked again
 constexpr std::uint32_t kNoticesMs = 5000;
 constexpr std::uint32_t kStreamsMs = 1000;  // the streaming stations
+constexpr std::uint32_t kProcessorMeterMs = 500;  // the meters of the audio processor
 constexpr std::uint32_t kEditMs = 3000;     // what is being changed: RDS and the level timetable
 constexpr std::uint32_t kLevelsMs = 200;    // and their meters
 constexpr std::uint32_t kDiagnoseMs = 5000;     // how often the way to a silent server is looked at
@@ -97,6 +98,11 @@ std::optional<bool> g_ews_order;  // start or end, waiting
 int g_ews_write = 0;
 std::string g_ews_why;
 PreflightView g_preflight;
+ProcessorView g_processor;
+std::string g_processor_unit = "fm:1";
+std::optional<std::pair<std::string, std::string>> g_processor_order;  // path and body, waiting
+int g_processor_write = 0;
+std::string g_processor_code;
 ChainNetworkView g_chain;
 std::optional<NetSettings> g_chain_order;  // waiting
 int g_chain_write = 0;
@@ -470,7 +476,7 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         const std::lock_guard<std::mutex> lock(g_lock);
         ask_for = g_history_ask;
     }
-    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 || watched == 9 ? kNoticesMs : (watched == 8 || watched == 12 ? kStreamsMs : (watched >= 10 ? kEditMs : kAnalyzerMs)));
+    const std::uint32_t every = watched == 4 ? kHistoryMs : (watched == 7 || watched == 9 ? kNoticesMs : (watched == 8 || watched == 12 ? kStreamsMs : (watched >= 10 && watched != 16 ? kEditMs : kAnalyzerMs)));
     const std::uint64_t now = now_ms();
     if (watched < 4 || (watched == last.watched && generation == last.generation && (watched != 4 || ask_for == last.asked) &&
                         now - last.at < every)) {
@@ -550,6 +556,13 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
         if (generation == g_generation) {
             g_preflight = std::move(check);
         }
+    } else if (watched == 16) {
+        ProcessorView view = parse_processor(ask(s, kProcessorPath, nullptr, 200));
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            view.frame = std::move(g_processor.frame);  // the meters are read on their own
+            g_processor = std::move(view);
+        }
     } else if (watched == 14) {
         ProgramsView programs = parse_programs(ask(s, "/api/mux-status", nullptr, 200));
         const std::lock_guard<std::mutex> lock(g_lock);
@@ -625,6 +638,7 @@ void run(void*) {
     unsigned panel_of = 0;
     std::uint64_t panel_ms = 0;
     std::uint64_t levels_at = 0;
+    std::uint64_t processor_at = 0;
     std::uint64_t diagnosed_ms = 0;
     std::uint32_t usb_session = 0;
     for (;;) {
@@ -821,6 +835,24 @@ void run(void*) {
             if (generation == g_generation && !g_profile_order) g_profile_kept = !taken;
             continue;
         }
+        std::optional<std::pair<std::string, std::string>> processing;  // path and body
+        {
+            const std::lock_guard<std::mutex> lock(g_lock);
+            processing.swap(g_processor_order);
+        }
+        if (processing) {
+            Refusal result;
+            if (!need_person && !actor.empty()) {
+                result = parse_refusal(ask(writer, processing->first.c_str(), &processing->second, 0));
+            }
+            const std::lock_guard<std::mutex> lock(g_lock);
+            if (generation == g_generation) {
+                g_processor_write = result.done ? 2 : 3;
+                g_processor_code = result.code;
+            }
+            extra.at = 0;  // the processor is read again at once
+            continue;
+        }
         std::optional<std::pair<const char*, std::string>> tuning;  // route and body
         {
             const std::lock_guard<std::mutex> lock(g_lock);
@@ -897,6 +929,19 @@ void run(void*) {
             {
                 const std::lock_guard<std::mutex> lock(g_lock);
                 meters = g_streams.switches.levels;  // the server may have turned the fast meters off
+            }
+            if (watched == 16 && asked - processor_at >= kProcessorMeterMs) {
+                processor_at = asked;
+                std::string unit;
+                {
+                    const std::lock_guard<std::mutex> lock(g_lock);
+                    unit = g_processor_unit;
+                }
+                ProcessorFrame frame = parse_processor_frame(ask(s, processor_meters_path(unit).c_str(), nullptr, 200));
+                const std::lock_guard<std::mutex> lock(g_lock);
+                if (generation == g_generation) {
+                    g_processor.frame = std::move(frame);
+                }
             }
             if (watched == 8 && meters && asked - levels_at >= kLevelsMs) {
                 levels_at = asked;
@@ -1210,6 +1255,10 @@ void forget_locked() {
     g_ews_write = 0;
     g_ews_why.clear();
     g_preflight = PreflightView();
+    g_processor = ProcessorView();
+    g_processor_order.reset();
+    g_processor_write = 0;
+    g_processor_code.clear();
     g_chain = ChainNetworkView();
     g_chain_order.reset();
     g_chain_write = 0;
@@ -1320,6 +1369,22 @@ void rds_profile(int profile) {
 }
 
 void tune(const std::string& body) { analyzer_order("/api/analyzer/tuning", body); }
+
+void processor_unit(const std::string& unit) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    g_processor_unit = unit;
+}
+
+void processor(const std::string& path, const std::string& body) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    // only the routes of the audio processor that change it
+    if (g_processor_write == 1 || body.empty() || (path != kProcessorPresetsPath && path.rfind("/api/processor/units/", 0) != 0)) {
+        return;
+    }
+    g_processor_order = std::make_pair(path, body);
+    g_processor_write = 1;
+    g_processor_code.clear();
+}
 
 void analyzer(const std::string& path, const std::string& body) {
     // only these routes of the analyzer and of the reception: nothing else can be asked for this way
@@ -1519,6 +1584,9 @@ Snapshot snapshot(std::uint64_t now) {
         out.ews_write = g_ews_write;
         out.ews_why = g_ews_why;
         out.preflight = g_preflight;
+        out.processor = g_processor;
+        out.processor_write = g_processor_write;
+        out.processor_code = g_processor_code;
         out.chain_network = g_chain;
     }
     return out;

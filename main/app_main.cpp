@@ -413,6 +413,12 @@ Actions actions() {
             net::analyzer(path, body);
         }
     };
+    a.processor_unit = [](const std::string& unit) { net::processor_unit(unit); };
+    a.processor = [](const std::string& path, const std::string& body) {
+        if (may_write()) {
+            net::processor(path, body);
+        }
+    };
     a.set_rds_profile = [](int profile) { net::rds_profile(profile); };
     a.ews = [](bool start) {
         if (may_write()) {
@@ -655,6 +661,9 @@ Model model_of(const PanelView& usb, unsigned dropped) {
     m.ews_write = static_cast<WritePhase>(s.ews_write);
     m.ews_why = std::move(s.ews_why);
     m.preflight = std::move(s.preflight);
+    m.processor = std::move(s.processor);
+    m.processor_write = static_cast<WritePhase>(s.processor_write);
+    m.processor_code = std::move(s.processor_code);
     m.chain_network = std::move(s.chain_network);
     m.chain_write = static_cast<WritePhase>(s.chain_write);
     m.chain_answer = std::move(s.chain_answer);
