@@ -99,6 +99,8 @@ std::string g_ews_why;
 PreflightView g_preflight;
 ProcessorView g_processor;
 std::string g_processor_unit = "fm:1";
+AudioView g_audio;
+std::string g_audio_source;
 std::optional<std::pair<std::string, std::string>> g_processor_order;  // path and body, waiting
 int g_processor_write = 0;
 std::string g_processor_code;
@@ -562,6 +564,14 @@ void read_extra(const Settings& s, unsigned generation, int watched, const std::
             view.frame = std::move(g_processor.frame);  // the meters are read on their own
             g_processor = std::move(view);
         }
+    } else if (watched == 17) {
+        AudioView view = parse_audio(ask(s, "/api/audio", nullptr, 200));
+        const std::lock_guard<std::mutex> lock(g_lock);
+        if (generation == g_generation) {
+            view.metered = std::move(g_audio.metered);  // the levels are read on their own
+            view.levels = std::move(g_audio.levels);
+            g_audio = std::move(view);
+        }
     } else if (watched == 14) {
         ProgramsView programs = parse_programs(ask(s, "/api/mux-status", nullptr, 200));
         const std::lock_guard<std::mutex> lock(g_lock);
@@ -939,6 +949,21 @@ void run(void*) {
                     g_processor.frame = std::move(frame);
                 }
             }
+            if (watched == 17 && asked - processor_at >= kProcessorMeterMs) {
+                processor_at = asked;
+                std::string source;
+                {
+                    const std::lock_guard<std::mutex> lock(g_lock);
+                    source = g_audio_source;
+                }
+                if (!source.empty()) {
+                    const std::string body = ask(s, ("/api/audio/meters?source=" + source).c_str(), nullptr, 200);
+                    const std::lock_guard<std::mutex> lock(g_lock);
+                    if (generation == g_generation) {
+                        apply_audio_meters(body, g_audio);
+                    }
+                }
+            }
             if (watched == 8 && meters && asked - levels_at >= kLevelsMs) {
                 levels_at = asked;
                 const std::string body = ask(s, "/api/stations/levels", nullptr, 200);
@@ -1251,6 +1276,7 @@ void forget_locked() {
     g_ews_why.clear();
     g_preflight = PreflightView();
     g_processor = ProcessorView();
+    g_audio = AudioView();
     g_processor_order.reset();
     g_processor_write = 0;
     g_processor_code.clear();
@@ -1450,6 +1476,20 @@ void renew_holdover() {
     g_renew_note = RenewNote::None;
 }
 
+void audio_source(const std::string& source) {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    if (g_audio_source != source) {
+        g_audio_source = source;
+        g_audio.metered.clear();
+        g_audio.levels.clear();
+    }
+}
+
+std::string bearer() {
+    const std::lock_guard<std::mutex> lock(g_lock);
+    return g_session.token.empty() ? std::string() : "Bearer " + g_session.token;
+}
+
 void watch(int what) {
     if (g_watch.exchange(what) != what) {
         const std::lock_guard<std::mutex> lock(g_lock);
@@ -1515,6 +1555,7 @@ Snapshot snapshot(std::uint64_t now) {
         out.why_detail = link_detail(out.why, g_settings, facts);
     }
     out.mute = g_mute;
+    out.audio_offered = g_settings.source == Source::Usb && g_api.now().linked && g_api.now().audio;
     out.may_mute = can_ask(g_settings) && g_identity.may_mute;
     out.audit_only = can_ask(g_settings) && g_identity.audit_only();
     out.may_configure = can_ask(g_settings) && g_identity.may_configure;
@@ -1578,6 +1619,7 @@ Snapshot snapshot(std::uint64_t now) {
         out.ews_write = g_ews_write;
         out.ews_why = g_ews_why;
         out.preflight = g_preflight;
+        out.audio = g_audio;
         out.processor = g_processor;
         out.processor_write = g_processor_write;
         out.processor_code = g_processor_code;

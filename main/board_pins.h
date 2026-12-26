@@ -11,6 +11,13 @@
 #define BOARD_PIN_I2C_SDA 7
 #define BOARD_PIN_I2C_SCL 8
 
+// The codec ES8311 of the loudspeaker (its control is on the I2C above) and the switch of the amplifier.
+#define BOARD_PIN_I2S_MCLK 13
+#define BOARD_PIN_I2S_SCLK 12
+#define BOARD_PIN_I2S_LRCK 10
+#define BOARD_PIN_I2S_DOUT 9
+#define BOARD_PIN_AMPLIFIER 11
+
 // Ethernet: IP101 on RMII; the data pins are the default ones of the chip
 #define BOARD_PIN_ETH_MDC 31
 #define BOARD_PIN_ETH_MDIO 52

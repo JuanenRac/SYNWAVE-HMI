@@ -536,6 +536,7 @@ int Ui::watched() const {
         case Page::Level: return 11;
         case Page::Outputs: return 13;
         case Page::Processor: return 16;
+        case Page::Audio: return 17;
         case Page::Stations: return streams_tab_ ? 8 : 0;
         case Page::System: return 14;
         default: return 0;
@@ -791,7 +792,7 @@ void Ui::show_link() {
     const int taken = 12 + lv_obj_get_width(mute_bar_) + (model_.can_stop ? 14 + lv_obj_get_width(stop_bar_) : 0);
     lv_obj_align(link_button_, LV_ALIGN_RIGHT_MID, -(taken + 20), 0);
     const Model& m = model_;
-    if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get(), &m.processor)) {
+    if (data_simulated(m.detail, m.power, m.history, m.analyzer, m.ews, m.preflight, m.level.get(), &m.processor, &m.audio)) {
         lv_obj_remove_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(simulated_badge_, LV_OBJ_FLAG_HIDDEN);
@@ -817,6 +818,9 @@ std::string Ui::page_key() const {
     switch (page_) {
         case Page::Processor:
             add(processor_key());
+            break;
+        case Page::Audio:
+            add(audio_key());
             break;
         case Page::Signal:
             add(shape_of(m.profile.get()) + std::to_string(m.modes) + std::to_string(m.settings.menu_all) +
@@ -1134,6 +1138,10 @@ void Ui::build_page() {
     free_handlers(handlers_);
     live_.clear();
     lv_obj_clean(content_);
+    // the sound is heard only on its page: leaving it stops it
+    if (page_ != Page::Audio && !model_.listen.source.empty() && actions_.listen) {
+        actions_.listen("", "");
+    }
     url_field_ = nullptr;
     token_field_ = nullptr;
     http_switch_ = nullptr;
@@ -1156,6 +1164,7 @@ void Ui::build_page() {
         case Page::Config: build_config(); break;
         case Page::Outputs: build_outputs(); break;
         case Page::Processor: build_processor(); break;
+        case Page::Audio: build_audio(); break;
         case Page::Alarms: build_alarms(); break;
         case Page::Network: build_network(); break;
         case Page::System: build_system(); break;

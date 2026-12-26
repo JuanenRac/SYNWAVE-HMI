@@ -119,7 +119,8 @@ std::string Ui::processor_key() const {
     const ProcessorView& p = model_.processor;
     std::string key = std::to_string(p.loaded) + std::to_string(processor_fm_) + std::to_string(processor_channel_) +
                       std::to_string(static_cast<int>(model_.processor_write)) + model_.processor_code + model_.user +
-                      std::to_string(model_.may_programme) + std::to_string(model_.pin_mode) + std::to_string(model_.code_set);
+                      std::to_string(model_.may_programme) + std::to_string(model_.pin_mode) + std::to_string(model_.code_set) +
+                      std::to_string(meters_view_);
     if (const ProcessorUnit* unit = p.unit(processor_fm_, processor_channel_)) {
         key += std::to_string(unit->on) + std::to_string(unit->bypass);
         for (const ProcessorValue& value : unit->values) {
@@ -214,7 +215,7 @@ void Ui::build_processor() {
                 as_data(lv_obj_get_child(one, 0));
             }
         }
-        edit_button(buttons, tr(as_int(Text::proc_save)), may, [this, unit] {
+        symbol_button(buttons, LV_SYMBOL_SAVE, may, [this, unit] {
             value_window(tr(as_int(Text::proc_name)), "", 32, false, [this, unit](const std::string& typed) {
                 if (!typed.empty()) {
                     processor_order(kProcessorPresetsPath, processor_save_body(unit, typed));
@@ -238,7 +239,11 @@ void Ui::processor_meters(const ProcessorUnit& unit) {
     };
 
     lv_obj_t* levels = card("", colors.border);
+    view_selector(levels);
     for (const bool output : {false, true}) {
+        if (meters_view_ == (output ? 1 : 2)) {
+            continue;
+        }
         label(levels, tr(as_int(output ? Text::proc_out : Text::proc_in)), 0, colors.muted);
         for (std::size_t side = 0; side < 2; ++side) {
             lv_obj_t* holder = lv_obj_create(levels);

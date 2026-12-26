@@ -25,6 +25,8 @@
 #include "led_effects.hpp"
 #include "lists.hpp"
 #include "link_reason.hpp"
+#include "audio_link.hpp"
+#include "audio_view.hpp"
 #include "live_levels.hpp"
 #include "lvgl.h"
 #include "menu.hpp"
@@ -134,6 +136,9 @@ struct Model {
     ProcessorView processor;      // while the audio processor page is open
     WritePhase processor_write = WritePhase::Idle;  // of the last change of the audio processor
     std::string processor_code;   // why it was refused
+    AudioView audio;              // while the listen and meters page is open
+    bool audio_offered = false;   // the computer on the cable passes sound
+    ListenState listen;           // what the loudspeaker is asked to play
     Notices notices;        // while the alarms page is open
     PowerView power;        // output level, while the amplifier page is open
     bool may_change = false;  // the permission to configure itself: RDS, timetables, multiplex, tuner
@@ -212,6 +217,10 @@ struct Actions {
     // Which unit of the audio processor the meters are of, and one change of it; once confirmed.
     std::function<void(const std::string& unit)> processor_unit;
     std::function<void(const std::string& path, const std::string& body)> processor;
+    // Listen and meters: the source whose levels are read, the point to hear (empty: stop) and how loud.
+    std::function<void(const std::string& source)> audio_source;
+    std::function<void(const std::string& source, const std::string& point)> listen;
+    std::function<void(int volume)> volume;
     // The paired phones: the switch of this screen, the pairing window and removing one ("all": every one).
     std::function<void(bool on)> phone_access;
     std::function<void(bool open)> phone_window;
@@ -299,6 +308,12 @@ private:
     void processor_stage(const ProcessorUnit& unit, const ProcessorStage& stage, bool may);
     void processor_choose(bool fm, int channel);
     void processor_order(const std::string& path, const std::string& body);
+    // Listen and meters (ui_audio.cpp).
+    void build_audio();
+    void audio_choose(const std::string& source);
+    std::string audio_key() const;
+    void view_selector(lv_obj_t* parent);
+    lv_obj_t* symbol_button(lv_obj_t* parent, const char* symbol, bool on, std::function<void()> run, bool chosen = false);
     std::string processor_key() const;
     void moving(std::function<void()> draw);  // drawn now and with every reading
     std::vector<Field> config_fields() const;
@@ -488,6 +503,9 @@ private:
     std::size_t rf_part_ = 0;  // of the analyzer tab
     bool processor_fm_ = true;  // which audio processor its page shows
     int processor_channel_ = 1;
+    std::string audio_source_;
+    int meters_view_ = 0;  // 0: input and output; 1: input; 2: output
+    int volume_ = 40;      // of the loudspeaker, not kept
     std::vector<std::uint16_t> constellation_pixels_;  // of the canvas of the constellation
     std::size_t channel_ = 0;  // of the FM and DAB pages
     std::size_t config_group_ = 0;
