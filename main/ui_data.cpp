@@ -139,13 +139,7 @@ void Ui::reading_tile(lv_obj_t* parent, const char* id, Text short_name) {
         if (readings_of(model_.detail, id).empty()) {
             return std::make_pair(std::string(), colors.muted);
         }
-        Tile tile = tile_of(model_.detail, id, model_.settings.language);
-        // one word for simulated: the long one does not fit in a tile
-        const std::string longer = tr(as_int(Text::simulated));
-        const std::size_t at = tile.note.find(longer);
-        if (at != std::string::npos) {
-            tile.note.replace(at, longer.size(), tr(as_int(Text::tile_simulated)));
-        }
+        const Tile tile = tile_of(model_.detail, id, model_.settings.language);
         return std::make_pair(tile.note, tile.warn ? colors.warning : colors.muted);
     });
     lv_obj_align(said, LV_ALIGN_BOTTOM_LEFT, 0, 2);
@@ -243,14 +237,7 @@ void Ui::reading_box(lv_obj_t* parent, const Reading& reading) {
         if (r == nullptr) {
             return std::make_pair(std::string(tr(as_int(Text::not_reported))), colors.warning);
         }
-        std::string note = reading_note(*r, language);
-        // one word for simulated: the long one takes the whole tile
-        const std::string longer = tr(as_int(Text::simulated));
-        const std::size_t at = note.find(longer);
-        if (at != std::string::npos) {
-            note.replace(at, longer.size(), tr(as_int(Text::tile_simulated)));
-        }
-        return std::make_pair(note, colors.warning);
+        return std::make_pair(reading_note(*r, language), colors.warning);
     });
 }
 
@@ -281,9 +268,6 @@ bool Ui::server_page() {
             note(why_words(), colors.text);
         }
         return false;
-    }
-    if (model_.detail.simulated) {
-        note(tr(as_int(Text::simulated)), colors.warning);
     }
     return true;
 }
@@ -409,7 +393,8 @@ void Ui::build_transmitter() {
         lv_obj_set_width(said_mute, LV_PCT(100));
     }
 
-    lv_obj_t* stop = button(content_, tr(as_int(Text::stop_btn)), [this] { ask(Question::Stop); }, colors.accent, colors.on_accent);
+    lv_obj_t* stop = icon_button(content_, LV_SYMBOL_STOP, tr(as_int(Text::stop_btn)), [this] { ask(Question::Stop); }, colors.accent,
+                                 colors.on_accent);
     lv_obj_set_size(stop, LV_PCT(100), 70);
     if (!model_.can_stop) {
         lv_obj_add_state(stop, LV_STATE_DISABLED);
@@ -512,9 +497,6 @@ void Ui::build_air() {
         }
         line(box, tr(as_int(Text::arm_warnings)), warnings.empty() ? std::string("-") : warnings,
              warnings.empty() ? colors.text : colors.warning);
-        if (d.arm.simulated) {
-            words(Text::simulated, colors.warning);
-        }
         const std::string id = d.arm.id;
         const std::string digest = d.arm.digest;
         hold_button(box, tr(as_int(Text::hold_tx)), [this, id, digest] {
@@ -573,9 +555,6 @@ void Ui::build_output_level() {
         // words of the screen need the letters of its language, figures look the same in it
         lv_obj_set_style_text_font(lv_obj_get_child(lv_obj_get_child(box, -1), 1), lv_obj_get_style_text_font(link_label_, LV_PART_MAIN), 0);
     };
-    if (p.simulated && !model_.detail.simulated) {
-        label(box, tr(as_int(Text::simulated)), 0, colors.warning);
-    }
     said(Text::pw_level, p.level, colors.text);
     if (!p.configured.empty()) {
         said(Text::pw_configured, p.configured, colors.text);
@@ -628,7 +607,7 @@ std::size_t Ui::channel_tabs(const std::vector<int>& numbers) {
     return channel_;
 }
 
-// Which channel is shown, whether its snapshot is good and whether it is simulated.
+// Which channel is shown and whether its snapshot is good.
 void Ui::wave_head(bool fm, std::size_t at) {
     const Palette& colors = theme(model_.settings.theme);
     lv_obj_t* head = label(content_, "", 0, colors.warning);
@@ -1199,6 +1178,7 @@ void Ui::build_alarms() {
         lv_obj_t* box = card("", a.active ? severity_color(colors, a.severity) : colors.border);
         const std::string severity = server_word(a.severity, model_.settings.language);
         lv_obj_t* head = row(box);
+        alarm_link(head, a);
         as_data(label(head, a.code, 0, colors.text));
         label(head, severity.empty() ? a.severity : severity, 0,
               severity_color(colors, a.severity) == colors.border ? colors.muted : severity_color(colors, a.severity));
@@ -1335,9 +1315,6 @@ void Ui::build_analyzer(bool dab) {
         note(std::string(tr(as_int(Text::an_no_answer))) + "  (" + a.link + ")", colors.warning);
         return;
     }
-    if (a.simulated && !model_.detail.simulated) {  // the page already says so
-        note(tr(as_int(Text::simulated)), colors.warning);
-    }
     if (a.stale) {
         note(tr(as_int(Text::q_stale)), colors.warning);
     }
@@ -1365,9 +1342,6 @@ void Ui::build_analyzer(bool dab) {
         return;
     }
     lv_obj_t* box = card(tr(as_int(Text::w_spectrum)), colors.border);
-    if (a.simulated) {
-        label(box, tr(as_int(Text::tile_simulated)), 0, colors.warning);
-    }
     lv_obj_t* chart = lv_chart_create(box);
     lv_obj_set_size(chart, LV_PCT(100), 180);
     lv_chart_set_type(chart, LV_CHART_TYPE_BAR);
@@ -1508,9 +1482,6 @@ void Ui::waterfall() {
         lv_obj_set_width(why, LV_PCT(100));
         return;
     }
-    if (a.simulated || a.waterfall.simulated) {
-        label(box, tr(as_int(Text::tile_simulated)), 0, colors.warning);
-    }
     lv_obj_update_layout(box);
     const int wide = std::max<int>(lv_obj_get_content_width(box), static_cast<int>(kWaterfallCols));
     waterfall_pixels_.assign(static_cast<std::size_t>(wide) * kHigh, 0);
@@ -1597,9 +1568,6 @@ void Ui::build_history() {
         note(tr(as_int(Text::hi_none)), colors.muted);
         return;
     }
-    if (h.simulated && !model_.detail.simulated) {  // the page already says so
-        note(tr(as_int(Text::simulated)), colors.warning);
-    }
     const auto written = [&ask, &h](double number) {
         json::Value value;
         value.kind = json::Value::Kind::Number;
@@ -1652,9 +1620,6 @@ void Ui::build_ews() {
         return;
     }
     label(box, tr(as_int(e.active ? Text::ews_active : Text::ews_idle)), 1, e.active ? colors.danger : colors.text);
-    if (e.simulated) {
-        label(box, tr(as_int(Text::simulated)), 0, colors.warning);
-    }
     if (e.active && !e.actor.empty()) {
         as_data(label(box, e.actor + (e.until.empty() ? "" : "  >  " + e.until), 0, colors.muted));
     }
@@ -1683,9 +1648,6 @@ void Ui::build_preflight() {
     const int language = model_.settings.language;
     lv_obj_t* box = card(tr(as_int(Text::val_title)), colors.border);
     label(box, tr(as_int(p.ready ? Text::val_ready : Text::val_not_ready)), 1, p.ready ? colors.ok : colors.warning);
-    if (p.simulated) {
-        label(box, tr(as_int(Text::simulated)), 0, colors.warning);
-    }
     for (const PreflightCheck& check : p.checks) {
         const Text name = check_text(check.id);
         const std::string said = name == Text::count ? condition_text(check.id, language) : std::string(tr(as_int(name)));
@@ -1696,14 +1658,6 @@ void Ui::build_preflight() {
 }
 
 // Who made the software of the screen and where its source is.
-void Ui::build_about() {
-    const Palette& colors = theme(model_.settings.theme);
-    lv_obj_t* box = card(tr(as_int(Text::nav_about)), colors.border);
-    line(box, tr(as_int(Text::ab_author)), "JuanenRac (Electro Hobby 3D)", colors.text);
-    line(box, tr(as_int(Text::ab_license)), "GPL-3.0-or-later", colors.text);
-    line(box, tr(as_int(Text::ab_source)), "github.com/JuanenRac/SYNWAVE-HMI", colors.text);
-}
-
 void Ui::build_system() {
     const Palette& colors = theme(model_.settings.theme);
     build_programs();
@@ -1726,9 +1680,6 @@ void Ui::build_system() {
         line(server, tr(as_int(Text::health)), d.health, colors.text);
         line(server, tr(as_int(Text::server_version)), d.server_version.empty() ? "-" : d.server_version, colors.text);
         line(server, tr(as_int(Text::generation)), d.generation < 0 ? "-" : std::to_string(d.generation), colors.text);
-        if (d.simulated) {
-            label(server, tr(as_int(Text::simulated)), 0, colors.warning);
-        }
     }
 
     // the screen and the server side by side, so that the protected actions below fit without scrolling
@@ -1756,7 +1707,6 @@ void Ui::build_system() {
     code_line(guarded);
     button(content_, tr(as_int(Text::setup_title)), [this] { show(Page::Setup); }, colors.surface, colors.text);
 
-    build_about();
     note(tr(as_int(Text::no_transmit)), colors.text);
 }
 

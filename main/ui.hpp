@@ -7,6 +7,7 @@
 // the firmware and the screen simulator run the same code. Call every method from the task that owns LVGL.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -26,6 +27,7 @@
 #include "link_reason.hpp"
 #include "live_levels.hpp"
 #include "lvgl.h"
+#include "menu.hpp"
 #include "monitor.hpp"
 #include "preflight.hpp"
 #include "screen_text.hpp"
@@ -36,7 +38,8 @@
 
 namespace synwave::hmi {
 
-enum class Page { Status, Transmitter, Power, Fm, Dab, Alarms, Config, Network, System, Update, Settings, Stations, Setup, History, Rds, Level, Outputs };
+// The letters of a language in the three sizes (0 small, 1 medium, 2 large).
+const lv_font_t* screen_font(int language, int size);
 
 // What is asked before it is done. Install, Restart, Reset and PlainHttp also need the technician code first. Write and
 // Source need a person signed in (or the technician code where the server has no PIN sign in). Arm and ClearFault are
@@ -107,6 +110,8 @@ struct Model {
     WritePhase order = WritePhase::Idle;  // of the last order to arm, confirm, acknowledge or clear
     std::string order_why;
     int commissioned = -1;  // -1 not said, 0 never set up, 1 set up
+    int modes = -1;         // what the transmitter is switched on for (core/menu.hpp), -1 not said
+    FactoryProfile profile;  // what the factory made it for; as it is until something says otherwise
     HistoryView history;    // of the chart asked for
     AnalyzerView analyzer;  // while its tab is open
     StreamsView streams;    // while the streaming tab or the alarms page is open
@@ -179,6 +184,7 @@ struct Actions {
     std::function<void(const std::string& path, const std::string& body)> analyzer;
     std::function<void(bool on)> set_analyzer_screens;
     std::function<void(bool on)> set_live_meters;
+    std::function<void(bool on)> set_menu_all;  // every page, whatever is switched on
     std::function<void(bool on)> set_ews;  // whether the warning may be launched from the screen
     // Once confirmed, and as write. The server decides.
     std::function<void(bool start)> ews;
@@ -207,6 +213,9 @@ public:
     // Shows what changed.
     void update(const Model& model);
     void show(Page page);
+    Page page() const { return page_; }
+    // The first page with all the readings instead of the gauges.
+    void show_status(bool all);
     // The second part of the network page: the source of the data and the server.
     void show_server(bool server);
     // A part of the page of the amplifier and the power.
@@ -276,6 +285,19 @@ private:
     void build_ews();
     void build_preflight();
     void build_about();
+    // The first page, the groups of the menu and the path of the signal (ui_home.cpp).
+    void build_signal();
+    void build_group(Page group);
+    void gauge(lv_obj_t* parent, std::size_t index);
+    void audio_meters(lv_obj_t* parent);
+    void trend_card(lv_obj_t* parent);
+    void sample_trend();
+    void all_pages_switch();
+    Offer offer(int needs) const { return offer_of(needs, model_.profile.purpose, model_.modes, model_.settings.menu_all); }
+    bool shows(int needs) const { return offer(needs) == Offer::Shown; }
+    lv_obj_t* icon_button(lv_obj_t* parent, const char* symbol, const std::string& value, std::function<void()> action,
+                          std::uint32_t fill, std::uint32_t ink);
+    void alarm_link(lv_obj_t* parent, const AlarmRow& alarm);
     void build_stations();
     void build_streams();
     // RDS, the output level and their editors (ui_edit.cpp).
@@ -382,7 +404,7 @@ private:
     void refresh_live();
     void build_tiles();
     void reading_tile(lv_obj_t* parent, const char* id, Text short_name);
-    void menu_item(lv_obj_t* menu, Page page, Text name, const char* symbol);
+    void menu_item(lv_obj_t* menu, Page page);
     void build_menu(lv_obj_t* screen);
     void reading_box(lv_obj_t* parent, const Reading& reading);
     lv_obj_t* card(const std::string& title, std::uint32_t edge);
@@ -416,6 +438,7 @@ private:
     lv_obj_t* state_dot_ = nullptr;
     lv_obj_t* state_label_ = nullptr;
     lv_obj_t* stop_bar_ = nullptr;
+    lv_obj_t* simulated_badge_ = nullptr;  // the only notice of simulated data
     lv_obj_t* keyboard_ = nullptr;
     std::optional<double> tune_hz_, tune_span_, tune_gain_;  // changed on the tuner and not sent yet
     lv_obj_t* dialog_ = nullptr;
@@ -433,6 +456,11 @@ private:
     std::size_t channel_ = 0;  // of the FM and DAB pages
     std::size_t config_group_ = 0;
     int config_channel_ = 1;
+    bool status_all_ = false;
+    float gauge_top_ = 100.0f;                // of the forward power; only grows
+    std::array<std::int32_t, 60> trend_{};    // forward power as this screen saw it
+    std::size_t trend_count_ = 0;
+    std::uint32_t trend_at_ = 0;
     bool inputs_tab_ = false;
     bool streams_tab_ = false;
     Text pending_question_ = Text::mx_q_apply;

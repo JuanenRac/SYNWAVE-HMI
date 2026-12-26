@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The words of a reading on the screen: its name, its value and what has to be said about it. A reading without a value
-// is shown as a dash, never as 0, and one that does not come from hardware is marked as simulated.
+// is shown as a dash, never as 0.
 #pragma once
 
 #include <array>
@@ -86,7 +86,8 @@ inline std::string reading_value(const Reading& r, int language) {
     return r.value;
 }
 
-// Empty only for a valid reading of hardware.
+// What is wrong with a reading; empty for a valid one. That data is simulated is said once for the whole screen
+// (core/simulated.hpp), not beside each reading.
 inline std::string reading_note(const Reading& r, int language) {
     std::string note;
     if (r.quality != "VALID") {
@@ -97,9 +98,6 @@ inline std::string reading_note(const Reading& r, int language) {
                           : r.quality == "INVALID"      ? Text::q_invalid
                                                         : Text::unread;
         note = text(word, language);
-    }
-    if (!r.hardware) {
-        note += (note.empty() ? "" : " - ") + std::string(text(Text::simulated, language));
     }
     return note;
 }
@@ -128,7 +126,7 @@ inline Tile tile_of(const Details& d, std::string_view id, int language) {
         if (told->quality == "VALID" && found[i]->quality != "VALID") {
             told = found[i];
         }
-        tile.warn = tile.warn || found[i]->quality != "VALID" || !found[i]->hardware;
+        tile.warn = tile.warn || found[i]->quality != "VALID";
     }
     if (found.size() > kMaxTileValues) {
         tile.value += " ...";

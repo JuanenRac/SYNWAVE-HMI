@@ -15,6 +15,7 @@
 #include "freshness.hpp"
 #include "json.hpp"
 #include "led_effects.hpp"
+#include "menu.hpp"
 
 namespace synwave::hmi {
 
@@ -27,12 +28,17 @@ struct StateReport {
     bool mute_requested = false;    // a mute was asked for and accepted, and the equipment has not left service
     std::uint32_t age_ms = 0;       // age of the data when the message was sent
     int commissioned = -1;          // whether the equipment was ever set up: -1 not said, 0 no, 1 yes
+    int modes = -1;                 // what is switched on (kModeFm | kModeDab): -1 not said
 };
 
 inline std::string to_json(const StateReport& r) {
     return "{\"state\":" + json::quote(r.state) + ",\"rf\":" + json::quote(r.rf) + ",\"alarm\":" + json::quote(r.alarm) +
            ",\"mute_requested\":" + (r.mute_requested ? "true" : "false") + ",\"age_ms\":" + std::to_string(r.age_ms) +
-           (r.commissioned < 0 ? std::string() : std::string(",\"commissioned\":") + (r.commissioned != 0 ? "true" : "false")) + "}";
+           (r.commissioned < 0 ? std::string() : std::string(",\"commissioned\":") + (r.commissioned != 0 ? "true" : "false")) +
+           (r.modes < 0 ? std::string()
+                        : std::string(",\"fm_on\":") + ((r.modes & kModeFm) != 0 ? "true" : "false") + ",\"dab_on\":" +
+                              ((r.modes & kModeDab) != 0 ? "true" : "false")) +
+           "}";
 }
 
 // nullopt unless state, rf, alarm and age_ms are all there with the right type.
@@ -56,6 +62,12 @@ inline std::optional<StateReport> parse_state_report(std::string_view payload) {
     const json::Value* set_up = doc->find("commissioned");
     if (set_up != nullptr && set_up->kind == json::Value::Kind::Boolean) {
         r.commissioned = set_up->boolean ? 1 : 0;
+    }
+    // both or neither: half an answer would hide pages that are in use
+    const json::Value* fm = doc->find("fm_on");
+    const json::Value* dab = doc->find("dab_on");
+    if (fm != nullptr && fm->kind == json::Value::Kind::Boolean && dab != nullptr && dab->kind == json::Value::Kind::Boolean) {
+        r.modes = (fm->boolean ? kModeFm : 0) | (dab->boolean ? kModeDab : 0);
     }
     return r;
 }

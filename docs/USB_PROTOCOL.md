@@ -26,7 +26,7 @@ Little-endian, COBS encoded, frames separated by a `00` byte. Anything that does
 | `HELLO` | 1 | display to module | empty; sent every second until answered |
 | `HELLO_ACK` | 2 | module to display | `{"protocol":1}`, followed by the whole state |
 | `PING` / `PONG` | 3 / 4 | both | empty; one heartbeat every second |
-| `STATE` | 5 | module to display | `state`, `rf`, `alarm`, `mute_requested`, `age_ms` and, when the server says it, `commissioned` (whether the equipment was ever set up); on change and every second |
+| `STATE` | 5 | module to display | `state`, `rf`, `alarm`, `mute_requested`, `age_ms` and, when the server says it, `commissioned` (whether the equipment was ever set up) and the pair `fm_on` and `dab_on` (whether an FM or a DAB channel is switched on; both or neither, and a display that gets neither offers every page); on change and every second |
 | `COMMAND` | 6 | display to module | `{"action":"mute"}` |
 | `COMMAND_RESULT` | 7 | module to display | `status` (`accepted`, `in_progress`, `completed`, `rejected`, `failed`) and `reason` |
 | `VIEW` | 8 | display to module | `{"view":"alarms","item":null}`: the list the open page shows; `none` when it shows none |

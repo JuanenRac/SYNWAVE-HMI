@@ -1,0 +1,633 @@
+// =============================================================================
+// SYNWAVE - main/ui_home.cpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The first page (gauges, audio meters, a trend), the menu of big buttons, the signal path and the About page. Like the
+// other pages they see only the Model and the Actions of ui.hpp, whatever carries the data: the USB link with the
+// compute module or a server over the network. A figure that nobody reported is a dash and a dark gauge, never a zero.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
+#include <string>
+
+#include "meter_widget.hpp"
+#include "readings_view.hpp"
+#include "screen_text.hpp"
+#include "themes.hpp"
+#include "ui.hpp"
+
+LV_FONT_DECLARE(synwave_font_latin_s);
+LV_FONT_DECLARE(synwave_font_latin_m);
+LV_FONT_DECLARE(synwave_font_latin_l);
+
+namespace synwave::hmi {
+
+namespace {
+
+int as_int(Text id) { return static_cast<int>(id); }
+
+constexpr std::uint32_t kTrendEveryMs = 2000;
+constexpr int kArcSteps = 1000;
+constexpr float kMaxFmDeviationHz = 75000.0f;  // of broadcast FM
+
+// The number of the first valid reading of a quantity; nothing when there is none.
+std::optional<float> number_of(const Details& d, const char* id) {
+    if (!d.valid) {
+        return std::nullopt;
+    }
+    for (const Reading* r : readings_of(d, id)) {
+        if (r->quality == "VALID" && !r->value.empty()) {
+            char* end = nullptr;
+            const float value = std::strtof(r->value.c_str(), &end);
+            if (end != r->value.c_str() && std::isfinite(value)) {
+                return value;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+// The top of a scale that has no fixed one: the first round figure that holds the value.
+float round_above(float value) {
+    for (const float top : {100.0f, 300.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f, 20000.0f}) {
+        if (value <= top * 0.9f) {
+            return top;
+        }
+    }
+    return 50000.0f;
+}
+
+struct GaugeKind {
+    const char* id;
+    Text name;
+    float low, high;  // high 0: chosen from what is read
+    const char* unit;
+    float shown;      // the scale is written divided by this
+};
+
+constexpr GaugeKind kGauges[] = {
+    {"pa.forward_power", Text::tile_fwd, 0.0f, 0.0f, "W", 1.0f},
+    {"pa.vswr", Text::tile_vswr, 1.0f, 3.0f, "", 1.0f},
+    {"pa.module_temperature", Text::tile_temp, 0.0f, 100.0f, "\xC2\xB0" "C", 1.0f},
+    {"fm.deviation_peak", Text::tile_peak, 0.0f, 100000.0f, "kHz", 1000.0f},
+    {"dab.capacity_used", Text::tile_cu, 0.0f, 864.0f, "CU", 1.0f},
+};
+constexpr std::size_t kFmGauge = 3;
+constexpr std::size_t kDabGauge = 4;
+
+lv_obj_t* panel(lv_obj_t* parent, int width, int height, const Palette& colors) {
+    lv_obj_t* box = lv_obj_create(parent);
+    lv_obj_set_size(box, width, height);
+    lv_obj_set_style_bg_color(box, lv_color_hex(colors.surface), 0);
+    lv_obj_set_style_border_color(box, lv_color_hex(colors.border), 0);
+    lv_obj_set_style_border_width(box, 1, 0);
+    lv_obj_set_style_radius(box, 12, 0);
+    lv_obj_set_style_pad_all(box, 0, 0);
+    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    return box;
+}
+
+lv_obj_t* icon_of(lv_obj_t* parent, const char* symbol, const lv_font_t* font, std::uint32_t color) {
+    lv_obj_t* object = lv_label_create(parent);
+    lv_label_set_text(object, symbol);
+    lv_obj_set_style_text_font(object, font, 0);
+    lv_obj_set_style_text_color(object, lv_color_hex(color), 0);
+    return object;
+}
+
+}  // namespace
+
+lv_obj_t* Ui::icon_button(lv_obj_t* parent, const char* symbol, const std::string& value, std::function<void()> action,
+                          std::uint32_t fill, std::uint32_t ink) {
+    lv_obj_t* item = button(parent, value, std::move(action), fill, ink);
+    lv_obj_t* words = lv_obj_get_child(item, 0);
+    lv_obj_t* icon = icon_of(item, symbol, &lv_font_montserrat_24, ink);
+    lv_obj_move_to_index(icon, 0);
+    lv_obj_set_flex_flow(item, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(item, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(item, 14, 0);
+    lv_obj_align(words, LV_ALIGN_DEFAULT, 0, 0);
+    return item;
+}
+
+void Ui::show_status(bool all) {
+    status_all_ = all;
+    show(Page::Status);
+}
+
+// Kept by the screen itself while it runs, one point each two seconds: what it saw, not what the server recorded.
+void Ui::sample_trend() {
+    const std::uint32_t now = lv_tick_get();
+    if (trend_count_ != 0 && now - trend_at_ < kTrendEveryMs) {
+        return;
+    }
+    const std::optional<float> value = number_of(model_.detail, "pa.forward_power");
+    if (!value && trend_count_ == 0) {
+        return;
+    }
+    trend_at_ = now;
+    if (trend_count_ == trend_.size()) {
+        std::move(trend_.begin() + 1, trend_.end(), trend_.begin());
+        --trend_count_;
+    }
+    trend_[trend_count_++] = value ? static_cast<std::int32_t>(std::lround(*value)) : LV_CHART_POINT_NONE;
+}
+
+void Ui::gauge(lv_obj_t* parent, std::size_t index) {
+    const Palette& colors = theme(model_.settings.theme);
+    const GaugeKind& kind = kGauges[index];
+    lv_obj_t* box = panel(parent, 214, 214, colors);
+    for (std::size_t at = 0; at < kMainCount; ++at) {
+        if (std::string_view(kMainQuantities[at]) == kind.id) {
+            bind(box, LV_EVENT_CLICKED, [this, at](lv_obj_t*) { show_history(at, history_span_); });
+        }
+    }
+    lv_obj_t* name = label(box, tr(as_int(kind.name)), 0, colors.muted);
+    lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(name, 204, lv_font_get_line_height(lv_obj_get_style_text_font(name, LV_PART_MAIN)));
+    lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 6);
+
+    lv_obj_t* arc = lv_arc_create(box);
+    lv_obj_set_size(arc, 166, 166);
+    lv_obj_align(arc, LV_ALIGN_TOP_MID, 0, 40);
+    lv_arc_set_bg_angles(arc, 135, 45);
+    lv_arc_set_range(arc, 0, kArcSteps);
+    lv_arc_set_value(arc, 0);
+    lv_obj_remove_style(arc, nullptr, LV_PART_KNOB);
+    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_arc_width(arc, 14, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(arc, 14, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(arc, lv_color_hex(colors.background), LV_PART_MAIN);
+
+    lv_obj_t* value = label(arc, "-", 1, colors.text);
+    lv_obj_t* said = label(arc, "", 0, colors.warning);
+    lv_obj_t* scale = label(box, "", 0, colors.muted);
+    lv_obj_set_style_text_font(scale, &synwave_font_latin_s, 0);
+    live(value, [this, index, arc, value, said, scale, &colors] {
+        const GaugeKind& shown = kGauges[index];
+        const std::optional<float> read = number_of(model_.detail, shown.id);
+        float high = shown.high;
+        if (high == 0.0f) {
+            // it only grows while the screen runs, so that the needle does not jump with the scale
+            gauge_top_ = std::max(gauge_top_, round_above(read.value_or(0.0f)));
+            high = gauge_top_;
+        }
+        const float part = read ? std::clamp((*read - shown.low) / (high - shown.low), 0.0f, 1.0f) : 0.0f;
+        lv_arc_set_value(arc, static_cast<std::int32_t>(std::lround(part * kArcSteps)));
+        const bool over = read && std::string_view(shown.id) == "fm.deviation_peak" && *read > kMaxFmDeviationHz;
+        lv_obj_set_style_arc_color(arc, lv_color_hex(over ? colors.warning : colors.accent), LV_PART_INDICATOR);
+        lv_obj_set_style_arc_opa(arc, read ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_INDICATOR);
+        const Tile tile = tile_of(model_.detail, shown.id, model_.settings.language);
+        std::string words = "-";
+        if (read) {
+            const auto found = readings_of(model_.detail, shown.id);
+            if (std::string_view(shown.id) == "fm.deviation_peak") {
+                char figure[24];
+                std::snprintf(figure, sizeof figure, "%.1f kHz", static_cast<double>(*read) / 1000.0);
+                words = figure;
+            } else {
+                words = found.front()->value;
+            }
+        }
+        std::string note;
+        if (readings_of(model_.detail, shown.id).empty()) {
+            note = "";
+        } else if (tile.warn) {
+            note = tile.note;
+        }
+        if (note != lv_label_get_text(said)) {
+            lv_label_set_text(said, note.c_str());
+        }
+        lv_obj_align(value, LV_ALIGN_CENTER, 0, -8);
+        lv_obj_align(said, LV_ALIGN_CENTER, 0, 24);
+        const std::string range = std::to_string(static_cast<int>(shown.low / shown.shown)) + " - " +
+                                  std::to_string(static_cast<int>(high / shown.shown)) + (shown.unit[0] == '\0' ? "" : " ") + shown.unit;
+        if (range != lv_label_get_text(scale)) {
+            lv_label_set_text(scale, range.c_str());
+        }
+        lv_obj_align(scale, LV_ALIGN_BOTTOM_MID, 0, -4);
+        return std::make_pair(words, read ? colors.text : colors.muted);
+    });
+}
+
+// The two channels of the FM audio input as segmented meters.
+void Ui::audio_meters(lv_obj_t* parent) {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_t* box = panel(parent, 530, 140, colors);
+    lv_obj_t* title = label(box, tr(as_int(Text::home_audio)), 0, colors.muted);
+    lv_obj_set_pos(title, 12, 6);
+    constexpr int kBarWidth = 456;
+    lv_obj_t* bars[2] = {};
+    for (int side = 0; side < 2; ++side) {
+        lv_obj_t* letter = label(box, side == 0 ? "L" : "R", 1, colors.text);
+        lv_obj_set_pos(letter, 14, 34 + side * 38);
+        bars[side] = meter_bar_create(box, kBarWidth, 28);
+        lv_obj_set_pos(bars[side], 48, 34 + side * 38);
+    }
+    lv_obj_set_pos(meter_scale_create(box, kBarWidth, colors.muted, &synwave_font_latin_s), 28, 110);
+    lv_obj_t* left = bars[0];
+    lv_obj_t* right = bars[1];
+    live_.push_back([this, left, right] {
+        const std::optional<float> l = number_of(model_.detail, "fm.audio_level_left");
+        const std::optional<float> r = number_of(model_.detail, "fm.audio_level_right");
+        meter_bar_set(left, l, l);
+        meter_bar_set(right, r, r);
+    });
+    live_.back()();
+}
+
+void Ui::trend_card(lv_obj_t* parent) {
+    const Palette& colors = theme(model_.settings.theme);
+    const int width = shows(kModeFm) ? 342 : 880;
+    lv_obj_t* box = panel(parent, width, 140, colors);
+    bind(box, LV_EVENT_CLICKED, [this](lv_obj_t*) { show_history(0, history_span_); });
+    lv_obj_t* title = label(box, tr(as_int(Text::tile_fwd)), 0, colors.muted);
+    lv_obj_set_pos(title, 12, 6);
+    lv_obj_t* chart = lv_chart_create(box);
+    lv_obj_set_size(chart, width - 24, 96);
+    lv_obj_set_pos(chart, 12, 36);
+    lv_obj_remove_flag(chart, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(chart, lv_color_hex(colors.background), 0);
+    lv_obj_set_style_border_width(chart, 0, 0);
+    lv_obj_set_style_pad_all(chart, 4, 0);
+    lv_obj_set_style_size(chart, 0, 0, LV_PART_INDICATOR);
+    lv_obj_set_style_line_width(chart, 3, LV_PART_ITEMS);
+    lv_obj_set_style_line_color(chart, lv_color_hex(colors.border), LV_PART_MAIN);
+    lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_div_line_count(chart, 3, 0);
+    lv_chart_set_point_count(chart, static_cast<std::uint32_t>(trend_.size()));
+    lv_chart_series_t* series = lv_chart_add_series(chart, lv_color_hex(colors.accent), LV_CHART_AXIS_PRIMARY_Y);
+    live_.push_back([this, chart, series] {
+        for (std::size_t i = 0; i < trend_.size(); ++i) {
+            // the newest point at the right end
+            const std::size_t empty = trend_.size() - trend_count_;
+            lv_chart_set_value_by_id(chart, series, static_cast<std::uint32_t>(i), i < empty ? LV_CHART_POINT_NONE : trend_[i - empty]);
+        }
+        lv_chart_set_range(chart, LV_CHART_AXIS_PRIMARY_Y, 0, static_cast<std::int32_t>(gauge_top_));
+        lv_chart_refresh(chart);
+    });
+    live_.back()();
+}
+
+void Ui::build_status() {
+    const Palette& colors = theme(model_.settings.theme);
+    const bool readings = model_.server_set && !model_.audit_only && model_.detail.valid;
+    if (readings) {
+        // the state is in the bar; the page is for the readings
+        lv_obj_set_style_pad_all(content_, 2, 0);
+        lv_obj_set_style_pad_ver(content_, 8, 0);
+        lv_obj_set_style_pad_row(content_, 8, 0);
+    } else {
+        std::pair<Text, std::uint32_t> state{Text::st_unknown, colors.muted};
+        const char* symbol = LV_SYMBOL_WARNING;
+        switch (model_.state) {
+            case EquipmentState::Standby: state = {Text::st_standby, colors.text}; symbol = LV_SYMBOL_PAUSE; break;
+            case EquipmentState::Transmitting: state = {Text::st_tx, colors.ok}; symbol = LV_SYMBOL_GPS; break;
+            case EquipmentState::RfMuted: state = {Text::st_muted, colors.warning}; symbol = LV_SYMBOL_MUTE; break;
+            case EquipmentState::Alarm: state = {Text::st_alarm, colors.danger}; symbol = LV_SYMBOL_BELL; break;
+            case EquipmentState::Unknown: break;
+        }
+        lv_obj_t* banner = lv_obj_create(content_);
+        lv_obj_set_size(banner, LV_PCT(100), 200);
+        lv_obj_set_style_bg_color(banner, lv_color_hex(colors.surface), 0);
+        lv_obj_set_style_border_color(banner, lv_color_hex(state.second), 0);
+        lv_obj_set_style_border_width(banner, 3, 0);
+        lv_obj_set_style_radius(banner, 10, 0);
+        lv_obj_set_flex_flow(banner, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(banner, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(banner, 18, 0);
+        lv_obj_remove_flag(banner, LV_OBJ_FLAG_SCROLLABLE);
+        icon_of(banner, symbol, &lv_font_montserrat_32, state.second);
+        label(banner, tr(as_int(state.first)), 2, state.second);
+    }
+
+    if (model_.mute != NetMute::None) {
+        Text said = Text::mute_pending;
+        std::uint32_t color = colors.warning;
+        if (model_.mute == NetMute::Confirmed) {
+            said = Text::mute_confirmed;
+            color = colors.ok;
+        } else if (model_.mute == NetMute::Unconfirmed) {
+            said = Text::mute_unconfirmed;
+            color = colors.danger;
+        } else if (model_.mute == NetMute::Failed) {
+            said = Text::mute_failed;
+            color = colors.danger;
+        }
+        note(tr(as_int(said)), color);
+    }
+    if (model_.stop_failed && model_.mute != NetMute::Failed) {
+        note(tr(as_int(Text::mute_failed)), colors.warning);
+    }
+
+    if (!readings) {
+        server_page();  // says why there are no readings
+        // it silences, it never starts anything; with readings on the page the one of the bar is enough
+        lv_obj_t* mute = icon_button(content_, LV_SYMBOL_MUTE, tr(as_int(Text::mute_btn)), [this] { ask(Question::Mute); },
+                                     colors.accent, colors.on_accent);
+        lv_obj_set_size(mute, LV_PCT(100), 70);
+        if (!model_.can_mute) {
+            lv_obj_add_state(mute, LV_STATE_DISABLED);
+        }
+    } else if (status_all_) {
+        icon_button(content_, LV_SYMBOL_LEFT, tr(as_int(Text::home_gauges)), [this] { show_status(false); }, colors.surface,
+                    colors.text);
+        build_tiles();
+    } else {
+        const auto strip = [this](int height) {
+            lv_obj_t* object = row(content_);
+            lv_obj_set_height(object, height);
+            lv_obj_set_flex_flow(object, LV_FLEX_FLOW_ROW);
+            lv_obj_set_style_pad_column(object, 8, 0);
+            return object;
+        };
+        lv_obj_t* top = strip(214);
+        for (std::size_t i = 0; i < kFmGauge; ++i) {
+            gauge(top, i);
+        }
+        gauge(top, shows(kModeFm) ? kFmGauge : kDabGauge);
+        lv_obj_t* middle = strip(140);
+        if (shows(kModeFm)) {
+            audio_meters(middle);
+        }
+        trend_card(middle);
+        lv_obj_t* bottom = strip(108);
+        reading_tile(bottom, "pa.reflected_power", Text::tile_ref);
+        reading_tile(bottom, "supply.total_power", Text::tile_load);
+        reading_tile(bottom, "frequency.carrier", Text::tile_carrier);
+        lv_obj_t* all = icon_button(bottom, LV_SYMBOL_LIST, tr(as_int(Text::readings)), [this] { show_status(true); },
+                                    colors.surface, colors.text);
+        lv_obj_set_height(all, 108);
+        lv_obj_set_flex_grow(all, 1);
+    }
+    note(tr(as_int(Text::no_transmit)), colors.muted);
+}
+
+// The switch that brings back what the mode leaves out. It is kept with the settings.
+void Ui::all_pages_switch() {
+    toggle(content_, tr(as_int(Text::menu_all)), model_.settings.menu_all, [this](bool on) {
+        if (actions_.set_menu_all) {
+            actions_.set_menu_all(on);
+        }
+    });
+}
+
+void Ui::alarm_link(lv_obj_t* parent, const AlarmRow& alarm) {
+    const std::optional<Page> found = alarm_page(alarm.code, alarm.source);
+    if (!found) {
+        return;
+    }
+    const Palette& colors = theme(model_.settings.theme);
+    const Page page = *found;
+    if (page_offer(page, model_.profile.purpose, model_.modes, true) == Offer::Unavailable) {
+        return;  // there is nothing to open on this equipment
+    }
+    const Text name = page == Page::Rds          ? Text::nav_rds
+                      : page == Page::Dab        ? Text::nav_dab
+                      : page == Page::Fm         ? Text::nav_fm
+                      : page == Page::Power      ? Text::nav_pa
+                                                 : Text::nav_tx;
+    lv_obj_t* open = icon_button(parent, LV_SYMBOL_RIGHT, tr(as_int(name)), [this, page] { show(page); }, colors.surface,
+                                 colors.text);
+    lv_obj_set_style_pad_ver(open, 6, 0);
+}
+
+// The buttons of one group, as large tiles.
+void Ui::build_group(Page group) {
+    const Palette& colors = theme(model_.settings.theme);
+    struct Face {
+        Page page;
+        Text name;
+        const char* symbol;
+    };
+    static constexpr Face kFaces[] = {
+        {Page::Transmitter, Text::nav_tx, LV_SYMBOL_GPS},
+        {Page::Power, Text::nav_pa, LV_SYMBOL_CHARGE},
+        {Page::History, Text::hi_title, LV_SYMBOL_IMAGE},
+        {Page::Config, Text::nav_config, LV_SYMBOL_EDIT},
+        {Page::Network, Text::nav_network, LV_SYMBOL_WIFI},
+        {Page::System, Text::nav_system, LV_SYMBOL_DRIVE},
+        {Page::Update, Text::nav_update, LV_SYMBOL_DOWNLOAD},
+        {Page::Settings, Text::nav_settings, LV_SYMBOL_SETTINGS},
+        {Page::Setup, Text::setup_title, LV_SYMBOL_OK},
+        {Page::About, Text::nav_about, LV_SYMBOL_LIST},
+    };
+    lv_obj_set_style_pad_all(content_, 10, 0);
+    lv_obj_t* grid = row(content_);
+    lv_obj_set_style_pad_column(grid, 12, 0);
+    lv_obj_set_style_pad_row(grid, 12, 0);
+    for (const Face& face : kFaces) {
+        const MenuEntry* entry = entry_of(face.page);
+        if (entry == nullptr || entry->parent != group || offer(entry->needs) == Offer::Hidden) {
+            continue;
+        }
+        const Page page = face.page;
+        lv_obj_t* item = lv_button_create(grid);
+        lv_obj_set_size(item, 207, 150);
+        lv_obj_set_style_bg_color(item, lv_color_hex(colors.surface), 0);
+        lv_obj_set_style_shadow_width(item, 0, 0);
+        lv_obj_set_style_radius(item, 14, 0);
+        lv_obj_set_style_border_width(item, 2, 0);
+        lv_obj_set_style_border_color(item, lv_color_hex(colors.border), 0);
+        lv_obj_set_style_pad_all(item, 6, 0);
+        lv_obj_set_style_pad_row(item, 14, 0);
+        lv_obj_set_flex_flow(item, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(item, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_remove_flag(item, LV_OBJ_FLAG_SCROLLABLE);
+        if (offer(entry->needs) == Offer::Unavailable) {
+            lv_obj_add_state(item, LV_STATE_DISABLED);
+            lv_obj_set_style_opa(item, LV_OPA_50, 0);
+        }
+        icon_of(item, face.symbol, &lv_font_montserrat_32, colors.accent);
+        lv_obj_t* words = label(item, tr(as_int(face.name)), 0, colors.text);
+        lv_label_set_long_mode(words, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(words, LV_PCT(100));
+        lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
+        bind(item, LV_EVENT_CLICKED, [this, page](lv_obj_t*) { show(page); });
+    }
+}
+
+// The path of the signal, each block a button to its page. The lamps and the lines of the RF side follow the state of
+// the equipment; without fresh data they are grey.
+void Ui::build_signal() {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_set_style_pad_all(content_, 10, 0);
+    lv_obj_set_style_pad_row(content_, 8, 0);
+    const Offer fm_offer = offer(kModeFm);
+    const Offer dab_offer = offer(kModeDab);
+    const bool fm = fm_offer != Offer::Hidden;
+    const bool dab = dab_offer != Offer::Hidden;
+    const bool known = model_.linked && model_.state != EquipmentState::Unknown;
+    std::uint32_t tone = colors.border;
+    if (known) {
+        tone = model_.state == EquipmentState::Transmitting ? colors.ok
+               : model_.state == EquipmentState::Alarm      ? colors.danger
+               : model_.state == EquipmentState::RfMuted    ? colors.warning
+                                                            : colors.text;
+    }
+    lv_obj_t* board = lv_obj_create(content_);
+    lv_obj_remove_style_all(board);
+    lv_obj_set_size(board, 864, 420);
+    lv_obj_remove_flag(board, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(board, LV_OBJ_FLAG_CLICKABLE);
+
+    // the lines keep a pointer to their points
+    static const lv_point_precise_t kTopIn[] = {{148, 90}, {179, 90}};
+    static const lv_point_precise_t kTopJoin[] = {{327, 90}, {343, 90}, {343, 195}, {358, 195}};
+    static const lv_point_precise_t kLowIn[] = {{148, 320}, {179, 320}};
+    static const lv_point_precise_t kLowJoin[] = {{327, 320}, {343, 320}, {343, 225}, {358, 225}};
+    // without the multiplex the stations and inputs go straight to the transmitter
+    static const lv_point_precise_t kStraight[] = {{148, 320}, {343, 320}, {343, 225}, {358, 225}};
+    static const lv_point_precise_t kToPower[] = {{506, 210}, {537, 210}};
+    static const lv_point_precise_t kToAir[] = {{685, 210}, {716, 210}};
+    const auto wire = [board](const lv_point_precise_t* points, std::uint32_t count, std::uint32_t color) {
+        lv_obj_t* line = lv_line_create(board);
+        lv_line_set_points(line, points, count);
+        lv_obj_set_style_line_width(line, 6, 0);
+        lv_obj_set_style_line_color(line, lv_color_hex(color), 0);
+        lv_obj_set_style_line_rounded(line, true, 0);
+    };
+    const std::uint32_t air = model_.state == EquipmentState::Transmitting && known ? colors.ok : colors.border;
+    if (fm_offer == Offer::Shown) {
+        wire(kTopIn, 2, colors.border);
+        wire(kTopJoin, 4, air);
+    }
+    if (dab_offer == Offer::Shown) {
+        wire(kLowIn, 2, colors.border);
+        wire(kLowJoin, 4, air);
+    } else {
+        wire(kStraight, 4, air);
+    }
+    wire(kToPower, 2, air);
+    wire(kToAir, 2, air);
+
+    const auto block = [this, board, &colors](int x, int y, const char* symbol, Text name, std::uint32_t lamp,
+                                              std::function<std::string()> figure, std::function<void()> open,
+                                              Offer offered = Offer::Shown) {
+        lv_obj_t* item = lv_button_create(board);
+        lv_obj_set_pos(item, x, y);
+        lv_obj_set_size(item, 148, 180);
+        lv_obj_set_style_bg_color(item, lv_color_hex(colors.surface), 0);
+        lv_obj_set_style_shadow_width(item, 0, 0);
+        lv_obj_set_style_radius(item, 14, 0);
+        lv_obj_set_style_border_width(item, 3, 0);
+        lv_obj_set_style_border_color(item, lv_color_hex(lamp), 0);
+        lv_obj_set_style_pad_all(item, 0, 0);
+        lv_obj_remove_flag(item, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_t* dot = lv_obj_create(item);
+        lv_obj_remove_style_all(dot);
+        lv_obj_set_size(dot, 14, 14);
+        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(dot, lv_color_hex(lamp), 0);
+        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+        lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, -8, 8);
+        lv_obj_align(icon_of(item, symbol, &lv_font_montserrat_32, colors.accent), LV_ALIGN_TOP_MID, 0, 16);
+        lv_obj_t* words = label(item, tr(as_int(name)), 0, colors.text);
+        lv_label_set_long_mode(words, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(words, 136);
+        lv_obj_set_style_text_align(words, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_align(words, LV_ALIGN_TOP_MID, 0, 62);
+        lv_obj_t* value = label(item, "", 0, colors.muted);
+        lv_obj_set_style_text_font(value, &synwave_font_latin_s, 0);
+        lv_label_set_long_mode(value, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(value, 136, lv_font_get_line_height(&synwave_font_latin_s));
+        lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_align(value, LV_ALIGN_BOTTOM_MID, 0, -8);
+        if (offered == Offer::Unavailable) {
+            lv_obj_add_state(item, LV_STATE_DISABLED);
+            lv_obj_set_style_opa(item, LV_OPA_50, 0);
+            lv_obj_set_style_border_color(item, lv_color_hex(colors.border), 0);
+            return;
+        }
+        live(value, [figure = std::move(figure), &colors] { return std::make_pair(figure(), colors.muted); });
+        bind(item, LV_EVENT_CLICKED, [open = std::move(open)](lv_obj_t*) { open(); });
+    };
+    // the figure of one quantity, empty when nobody reports it
+    const auto reading = [this](const char* id) {
+        return [this, id]() -> std::string {
+            if (!model_.detail.valid) {
+                return "-";
+            }
+            const auto found = readings_of(model_.detail, id);
+            return found.empty() || found.front()->value.empty() || found.front()->quality != "VALID" ? std::string("-")
+                                                                                                     : found.front()->value;
+        };
+    };
+    const auto nothing = [] { return std::string(); };
+    if (fm) {
+        block(0, 0, LV_SYMBOL_AUDIO, Text::sg_audio, colors.border, reading("fm.audio_level_left"), [this] { show_fm(1); }, fm_offer);
+        block(179, 0, LV_SYMBOL_KEYBOARD, Text::nav_rds, colors.border, nothing, [this] { show(Page::Rds); }, fm_offer);
+    }
+    block(0, 230, LV_SYMBOL_VOLUME_MAX, Text::nav_stations, colors.border, nothing, [this] { show_stations(false); });
+    if (dab) {
+        block(179, 230, LV_SYMBOL_LIST, Text::sg_mux, colors.border, reading("dab.capacity_used"), [this] { show_dab(0); }, dab_offer);
+    }
+    block(358, 120, LV_SYMBOL_GPS, Text::nav_tx, tone, reading("frequency.carrier"), [this] { show(Page::Transmitter); });
+    block(537, 120, LV_SYMBOL_CHARGE, Text::sg_pa, tone, reading("pa.forward_power"), [this] { show_power(0); });
+    block(716, 120, LV_SYMBOL_SHUFFLE, Text::nav_outputs, tone, reading("pa.vswr"), [this] { show(Page::Outputs); });
+    note(tr(as_int(Text::sg_hint)), colors.muted);
+    if (fm_offer == Offer::Unavailable || dab_offer == Offer::Unavailable) {
+        note(tr(as_int(Text::fac_none)), colors.warning);
+    }
+    all_pages_switch();
+}
+
+void Ui::build_about() {
+    const Palette& colors = theme(model_.settings.theme);
+    lv_obj_set_style_pad_all(content_, 16, 0);
+    lv_obj_set_style_pad_row(content_, 12, 0);
+    lv_obj_t* head = panel(content_, LV_PCT(100), 120, colors);
+    lv_obj_t* brand = lv_obj_create(head);
+    lv_obj_remove_style_all(brand);
+    lv_obj_set_size(brand, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(brand, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(brand, 6, 0);
+    const std::pair<const char*, std::uint32_t> parts[] = {{"SYN", colors.text}, {"WAVE", colors.accent}, {" HMI", colors.muted}};
+    for (const auto& part : parts) {
+        lv_obj_t* words = label(brand, part.first, 2, part.second);
+        lv_obj_set_style_text_font(words, &synwave_font_latin_l, 0);
+    }
+    lv_obj_align(brand, LV_ALIGN_LEFT_MID, 20, -12);
+    lv_obj_t* subtitle = label(head, tr(as_int(Text::subtitle)), 0, colors.muted);
+    lv_obj_align(subtitle, LV_ALIGN_LEFT_MID, 22, 32);
+    lv_obj_t* version = label(head, model_.version, 1, colors.text);
+    lv_obj_set_style_text_font(version, &synwave_font_latin_m, 0);
+    lv_obj_align(version, LV_ALIGN_RIGHT_MID, -24, 0);
+
+    lv_obj_t* project = card(tr(as_int(Text::nav_about)), colors.border);
+    line(project, tr(as_int(Text::version)), model_.version, colors.text);
+    line(project, tr(as_int(Text::ab_license)), "GPL-3.0-or-later", colors.text);
+    line(project, tr(as_int(Text::ab_author)), "JuanenRac (Electro Hobby 3D)", colors.text);
+    line(project, tr(as_int(Text::ab_source)), "github.com/JuanenRac/SYNWAVE-HMI", colors.text);
+
+    const Details& d = model_.detail;
+    lv_obj_t* equipment = card(tr(as_int(Text::nav_config)), colors.border);
+    line(equipment, tr(as_int(Text::about_board)), model_.board, colors.text);
+    const bool fm_made = offer_of(kModeFm, model_.profile.purpose, -1, false) == Offer::Shown;
+    const bool dab_made = offer_of(kModeDab, model_.profile.purpose, -1, false) == Offer::Shown;
+    line(equipment, tr(as_int(Text::fac_purpose)), fm_made && dab_made ? "FM + DAB" : (fm_made ? "FM" : "DAB"), colors.text);
+    line(equipment, tr(as_int(Text::fac_model)), model_.profile.power_model.empty() ? "-" : model_.profile.power_model, colors.text);
+    line(equipment, tr(as_int(Text::data_source)),
+         tr(as_int(model_.settings.source == Source::Usb ? Text::src_usb : Text::src_net)), colors.text);
+    line(equipment, tr(as_int(Text::nav_server)), model_.settings.server_url.empty() ? "-" : model_.settings.server_url, colors.text);
+    const bool answered = model_.server_set && d.valid;
+    line(equipment, tr(as_int(Text::server_version)), answered && !d.server_version.empty() ? d.server_version : "-", colors.text);
+    line(equipment, tr(as_int(Text::health)), answered && !d.health.empty() ? d.health : "-", colors.text);
+    line(equipment, tr(as_int(Text::uptime)), shown_uptime(model_.uptime_s), colors.text);
+
+    lv_obj_t* pair = row(content_);
+    lv_obj_set_flex_flow(pair, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(pair, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    for (lv_obj_t* half : {project, equipment}) {
+        lv_obj_set_parent(half, pair);
+        lv_obj_set_flex_grow(half, 1);
+    }
+}
+
+}  // namespace synwave::hmi

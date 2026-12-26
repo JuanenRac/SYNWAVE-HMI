@@ -198,9 +198,6 @@ void Ui::build_rds() {
     edit_reason(Editing::Rds);
 
     lv_obj_t* head = card(tr(as_int(Text::ed_on_air)), colors.accent);
-    if (model_.detail.simulated) {
-        label(head, tr(as_int(Text::simulated)), 0, colors.warning);
-    }
     lv_obj_t* station = label(head, doc->on_ps.empty() ? std::string("-") : doc->on_ps, 1, colors.text);
     lv_obj_set_style_text_font(station, &synwave_font_latin_m, 0);
     data_text(wrapped(head, doc->on_rt, colors.muted));
@@ -685,9 +682,6 @@ void Ui::build_level() {
     const auto db = [](const std::optional<double>& value) { return value ? edit::plain(*value, 1) + " dB" : std::string(); };
 
     lv_obj_t* head = card(tr(as_int(Text::pw_title)), colors.accent);
-    if (doc->simulated) {
-        label(head, tr(as_int(Text::simulated)), 0, colors.warning);
-    }
     edit_row(head, tr(as_int(Text::pw_level)), db(doc->level), true);
     edit_row(head, tr(as_int(Text::pw_configured)), db(doc->configured), true);
     if (doc->limit) {
