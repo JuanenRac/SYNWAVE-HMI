@@ -55,7 +55,7 @@ void Ui::phone_window() {
     };
     lv_obj_t* head = row(dialog_);
     label(head, phone_text(PhoneText::title, language), 1, colors.text);
-    button(head, phone_text(PhoneText::close, language),
+    sign(button(head, phone_text(PhoneText::close, language),
            [this] {
                if (model_.phone.open && actions_.phone_window) {
                    actions_.phone_window(false);
@@ -63,7 +63,7 @@ void Ui::phone_window() {
                phone_remove_.clear();
                close_dialog();
            },
-           colors.border, 0xFFFFFF);
+           colors.border, 0xFFFFFF), LV_SYMBOL_CLOSE, true);
     toggle(dialog_, phone_text(PhoneText::access, language), phone.enabled, [this](bool on) {
         if (actions_.phone_access) {
             actions_.phone_access(on);
