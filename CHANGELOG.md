@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 - USB link, `CONFIG` (display settings from the equipment): after the greeting `synwave-hmi-link` gives the display the front LED settings (on or off, brightness, current limit of at most 400 mA) and, only if set, the lock time of the screen; the display checks the version and CRC and answers whether it applied them. Set in `hmi-link.conf`; `panel.config=0` turns it off. An older display drops it.
 - USB link, `LED_STATE`: the display says every second what its front LEDs show (state, colour, brightness, estimated current), when asked (`led.report`). The firmware has no LED strip driver yet and says so (`driver: false`, nothing lit). The current is not compared with any measurement.
 - The `udev` rule of the display is now tied to one physical USB port as well as to vendor and product. The shipped file matches nothing until `tools/make_udev_rule.py` writes it with the port of the computer: an installation that copied the old file has to write it again.
+- Fixed: the display restarted over and over at start. The main task ran out of stack before the screen was up; it now has 24 KB and the server task 16 KB. The firmware build checks the stack frames of both tasks.
 - The notes of the emergency warning say that SYNWAVE-SERVER now has its routes, and no longer name an area the server does not set.
 - README files and architecture page (eight languages) brought up to date with what is merged. CodeQL action of the shared workflow brought up to date.
 

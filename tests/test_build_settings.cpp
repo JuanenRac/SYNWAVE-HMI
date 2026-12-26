@@ -60,6 +60,7 @@ static void check_sdkconfig(const fs::path& root) {
     CHECK(has_line(all, "CONFIG_PARTITION_TABLE_OFFSET=0x10000"));
     CHECK(has_line(all, "CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y"));
     CHECK(has_line(all, "CONFIG_ESP_CONSOLE_SECONDARY_NONE=y"));
+    CHECK(has_line(all, "CONFIG_ESP_MAIN_TASK_STACK_SIZE=24576"));
     // Secure boot and flash encryption burn fuses for good: never enabled during development.
     for (const std::string& line : all) {
         CHECK(line != "CONFIG_SECURE_BOOT=y");

@@ -46,6 +46,7 @@ jobs:
           cp build/merged.bin "out/synwave-hmi-$version-esp32p4-complete.bin"
           (cd out && sha256sum ./*.bin > SHA256SUMS)
           idf.py size
+          python3 tools/check_task_stacks.py riscv32-esp-elf-objdump build/synwave_hmi.elf sdkconfig
 
       - name: Keep the images
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

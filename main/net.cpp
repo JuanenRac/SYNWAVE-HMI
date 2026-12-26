@@ -1231,7 +1231,7 @@ void sign_out() { queue_account({3, {}, {}, {}, {}}); }
 
 void start(const Settings& settings) {
     configure(settings);
-    xTaskCreate(run, "server", 10240, nullptr, 5, nullptr);
+    xTaskCreate(run, "server", 16384, nullptr, 5, nullptr);
     xTaskCreate(run_levels, "levels", 8192, nullptr, 4, nullptr);
 }
 

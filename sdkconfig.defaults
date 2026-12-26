@@ -23,8 +23,9 @@ CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 
-# The link loop runs in the main task and reads JSON messages.
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# The main task builds the data of the screen, which is large: with 8 KB the display restarted over and over at start.
+# tools/check_task_stacks.py holds the frames of the built program to half of this.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=24576
 
 # The screen (LVGL 9): 16 bits, its memory from the external RAM first (main/board.c).
 CONFIG_LV_COLOR_DEPTH_16=y
